@@ -89,12 +89,25 @@ async function signOut() {
     }
 }
 
+const ALLOWED_PROFILE_UPDATE_FIELDS = new Set(['name', 'lastname', 'img', 'notifications_enabled'])
+
 async function updateProfile(updates) {
     if (!user.value) return { error: 'not logged in' }
 
+    // กรองเฉพาะฟิลด์ที่อนุญาตให้ผู้ใช้แก้ไขเองได้ (กันการส่ง role หรือ teacher_status ปนเข้ามา)
+    const safeUpdates = {}
+    for (const [key, val] of Object.entries(updates || {})) {
+        if (ALLOWED_PROFILE_UPDATE_FIELDS.has(key)) {
+            safeUpdates[key] = val
+        }
+    }
+    if (Object.keys(safeUpdates).length === 0) {
+        return { error: new Error('ไม่มีข้อมูลที่อนุญาตให้แก้ไข') }
+    }
+
     const { data, error } = await supabase
         .from('profiles')
-        .update(updates)
+        .update(safeUpdates)
         .eq('id', user.value.id)
         .select()
         .maybeSingle()

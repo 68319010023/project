@@ -9,12 +9,28 @@
   --gray: #666666;
   --purple-light: #e8d5f2;
   --purple: #c4a7d6;
+  --purple-dark: #5b3a7a;
   --orange: #ff9800;
+  --orange-dark: #b45309;
   --green-dark: #1b5e20;
-  --red: #f44336;
+  --red: #dc2626;
+  --danger: #dc2626;
+  --danger-text: #b91c1c;
+  --navbar-height: 60px;
+}
+
+@media (min-width: 768px) {
+  :root {
+    --navbar-height: 68px;
+  }
 }
 
 @layer base {
+  html {
+    scroll-behavior: smooth;
+    scroll-padding-top: calc(var(--navbar-height) + 16px);
+  }
+
   body {
     @apply m-0 bg-gray-light text-dark font-body text-body antialiased;
   }
@@ -24,21 +40,55 @@
   h3 {
     @apply font-heading;
   }
+
+  ::selection {
+    background: var(--purple-light);
+    color: var(--dark);
+  }
+
+  /* Consistent Neubrutalist keyboard focus indicator */
+  *:focus-visible {
+    outline: 3px solid var(--purple-dark);
+    outline-offset: 2px;
+  }
+
+  header *:focus-visible,
+  .bg-dark *:focus-visible {
+    outline-color: var(--orange);
+  }
 }
-
-
-
 
 @layer utilities {
   .text-outline {
     color: #fff;
-    -webkit-text-fill-color: #fff; 
+    -webkit-text-fill-color: #fff;
     -webkit-text-stroke: 1.8px var(--dark);
     paint-order: stroke fill;
   }
-}
-html {
-  scroll-behavior: smooth;
+
+  .skip-link {
+    position: fixed;
+    top: -100px;
+    left: 12px;
+    z-index: 80;
+    padding: 10px 16px;
+    background: var(--orange);
+    color: var(--dark);
+    font-family: 'Mitr', 'Noto Sans Thai', sans-serif;
+    font-size: 14px;
+    font-weight: 700;
+    border: 3px solid var(--dark);
+    border-radius: 12px;
+    box-shadow: 4px 4px 0 var(--dark);
+    text-decoration: none;
+    transition: top 0.15s ease;
+  }
+
+  .skip-link:focus-visible {
+    top: 12px;
+    outline: 3px solid var(--white);
+    outline-offset: 2px;
+  }
 }
 
 @keyframes nav-bounce {
@@ -102,7 +152,7 @@ html {
   background: var(--white);
   border: 2px solid var(--dark);
   border-radius: 9px;
-  box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.16);
+  box-shadow: 3px 3px 0 var(--dark);
   transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease;
 }
 
@@ -116,12 +166,12 @@ html {
 
 .auth-home-link:hover {
   background: var(--orange);
-  box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.16);
+  box-shadow: 1px 1px 0 var(--dark);
   transform: translate(2px, 2px);
 }
 
 .auth-home-link:focus-visible {
-  outline: 3px solid var(--purple);
+  outline: 3px solid var(--purple-dark);
   outline-offset: 3px;
 }
 
@@ -144,12 +194,6 @@ html {
 
 .error-pop {
   animation: error-pop 0.32s ease-out;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .error-pop {
-    animation: none;
-  }
 }
 
 .reveal {
@@ -175,131 +219,142 @@ html {
 .animate-wave {
   animation: wave 2s infinite;
 }
+
 @keyframes floatSlow {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); } /* ปรับความสูงที่ต้องการลอยขึ้น */
+  50% { transform: translateY(-8px); }
 }
 
 .animate-float-slow {
-  animation: floatSlow 5s ease-in-out infinite; /* 5s คือเวลาครบรอบ ปรับให้ช้า-เร็วได้ */
+  animation: floatSlow 5s ease-in-out infinite;
 }
 
-.slide-down-enter-active, .slide-down-leave-active {
-    transition: all 0.2s ease;
+.slide-down-enter-active,
+.slide-down-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
-.slide-down-enter-from, .slide-down-leave-to {
-    opacity: 0;
-    transform: translateY(-8px);
+.slide-down-enter-from,
+.slide-down-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
 }
 
 @keyframes bell-ring {
-    0%, 92%, 100% { transform: rotate(0deg); }
-    93% { transform: rotate(12deg); }
-    94% { transform: rotate(-10deg); }
-    95% { transform: rotate(8deg); }
-    96% { transform: rotate(-6deg); }
-    97% { transform: rotate(3deg); }
-    98% { transform: rotate(0deg); }
+  0%, 92%, 100% { transform: rotate(0deg); }
+  93% { transform: rotate(12deg); }
+  94% { transform: rotate(-10deg); }
+  95% { transform: rotate(8deg); }
+  96% { transform: rotate(-6deg); }
+  97% { transform: rotate(3deg); }
+  98% { transform: rotate(0deg); }
 }
 .animate-bell-ring {
-    animation: bell-ring 4s ease-in-out infinite;
+  animation: bell-ring 4s ease-in-out infinite;
 }
+
 @keyframes scroll-btn-bounce-in {
-    0% {
-        opacity: 0;
-        transform: scale(0.3) translateY(20px);
-    }
-    60% {
-        opacity: 1;
-        transform: scale(1.15) translateY(-4px);
-    }
-    100% {
-        opacity: 1;
-        transform: scale(1) translateY(0);
-    }
+  0% {
+    opacity: 0;
+    transform: scale(0.3) translateY(20px);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.15) translateY(-4px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
 }
 
 @keyframes arrow-float {
-    0%, 100% {
-        transform: translateY(0);
-    }
-    50% {
-        transform: translateY(-3px);
-    }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
 }
 
 .animate-arrow-float {
-    animation: arrow-float 1.5s ease-in-out infinite;
+  animation: arrow-float 1.5s ease-in-out infinite;
 }
+
 .fade-scale-enter-active {
-    animation: scroll-btn-bounce-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+  animation: scroll-btn-bounce-in 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
-
 .fade-scale-leave-active {
-    transition: opacity 0.15s ease, transform 0.15s ease;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+.fade-scale-leave-to {
+  opacity: 0;
+  transform: scale(0.7) translateY(10px);
 }
 
-.fade-scale-leave-to {
-    opacity: 0;
-    transform: scale(0.7) translateY(10px);
-}
 @keyframes bounce-slow {
-    0%, 100% { transform: translateY(0); }
-    50% { transform: translateY(-6px); }
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
 }
 .animate-bounce-slow {
-    animation: bounce-slow 2s ease-in-out infinite;
+  animation: bounce-slow 2s ease-in-out infinite;
 }
+
 .fade-hint-enter-active,
 .fade-hint-leave-active {
-    transition: opacity 0.3s ease, transform 0.3s ease;
+  transition: opacity 0.25s ease, transform 0.25s ease;
 }
 .fade-hint-enter-from,
 .fade-hint-leave-to {
-    opacity: 0;
-    transform: translateY(6px);
+  opacity: 0;
+  transform: translateY(6px);
 }
+
+/* Toast transitions */
+.toast-enter-active {
+  transition: opacity 0.22s ease, transform 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.toast-leave-active {
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+.toast-enter-from {
+  opacity: 0;
+  transform: translateX(24px) scale(0.96);
+}
+.toast-leave-to {
+  opacity: 0;
+  transform: translateX(24px) scale(0.96);
+}
+.toast-move {
+  transition: transform 0.22s ease;
+}
+
 /* Modal: พื้นหลังเทาเฟดเข้า/ออก */
 .modal-enter-active { transition: opacity 0.2s ease; }
 .modal-leave-active { transition: opacity 0.15s ease; }
 .modal-enter-from,
 .modal-leave-to { opacity: 0; }
 
-/* Modal: การ์ดเด้งขึ้นมา (curve เดียวกับ fade-scale) ตอนปิดหดเบาๆ */
+/* Modal: การ์ดเด้งขึ้นมา ตอนปิดหดเบาๆ */
 .modal-enter-active .modal-card {
-    transition: transform 0.35s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
+  transition: transform 0.32s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.2s ease;
 }
 .modal-leave-active .modal-card {
-    transition: transform 0.15s ease, opacity 0.15s ease;
+  transition: transform 0.15s ease, opacity 0.15s ease;
 }
 .modal-enter-from .modal-card {
-    transform: scale(0.85) translateY(24px);
-    opacity: 0;
+  transform: scale(0.9) translateY(18px);
+  opacity: 0;
 }
 .modal-leave-to .modal-card {
-    transform: scale(0.95);
-    opacity: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-    .modal-enter-active,
-    .modal-leave-active,
-    .modal-enter-active .modal-card,
-    .modal-leave-active .modal-card {
-        transition: none;
-    }
+  transform: scale(0.96);
+  opacity: 0;
 }
 
 @keyframes modalIn {
-    from {
-        opacity: 0;
-        transform: translateY(8px) scale(0.96);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0) scale(1);
-    }
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* ===== หน้ารออนุมัติครู (TeacherPendingView) ===== */
@@ -410,103 +465,125 @@ html {
   50% { transform: translate(8px, -12px); }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .pending-pop-in, .pending-fade-up, .pending-hourglass, .pending-ring,
-  .pending-shake, .pending-step-pop, .pending-step-pulse, .pending-shimmer,
-  .pending-dots i, .pending-float-a, .pending-float-b, .pending-float-c {
-    animation: none !important;
-  }
-}
-
+/* ---- Marquee & Floating Cards ---- */
 .marquee {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
+  mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
 }
 .marquee-track {
-    animation: marquee-left 45s linear infinite;
+  animation: marquee-left 45s linear infinite;
 }
 .float-wrap {
-    animation: card-float 6s ease-in-out infinite alternate;
+  animation: card-float 6s ease-in-out infinite alternate;
 }
 @keyframes card-float {
-    from { transform: translateY(-9px); }
-    to { transform: translateY(9px); }
+  from { transform: translateY(-9px); }
+  to { transform: translateY(9px); }
 }
 @keyframes marquee-left {
-    from { transform: translateX(0); }
-    to { transform: translateX(-50%); }
-}
-@media (prefers-reduced-motion: reduce) {
-    .marquee-track, .float-wrap { animation: none; }
-    .marquee { overflow-x: auto; }
-}
-
-.marquee {
-    -webkit-mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-    mask-image: linear-gradient(to right, transparent, #000 5%, #000 95%, transparent);
-}
-.marquee-track {
-    animation: marquee-left 45s linear infinite;
-}
-.float-wrap {
-    animation: card-float 6s ease-in-out infinite alternate;
-}
-@keyframes card-float {
-    from { transform: translateY(-9px); }
-    to { transform: translateY(9px); }
-}
-@keyframes marquee-left {
-    from { transform: translateX(0); }
-    to { transform: translateX(-50%); }
-}
-@media (prefers-reduced-motion: reduce) {
-    .marquee-track, .float-wrap { animation: none; }
-    .marquee { overflow-x: auto; }
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
 }
 
 /* ---- มาสคอตใต้หัวข้อ FAQ ---- */
 .mascot-stage {
-    perspective: 600px;
-    width: 280px;
+  perspective: 600px;
+  width: 280px;
 }
 .mascot-float {
-    animation: mascot-float 3.6s ease-in-out infinite;
+  animation: mascot-float 3.6s ease-in-out infinite;
 }
 .mascot-img {
-    transition: transform 0.15s ease-out, filter 0.2s;
-    transform-style: preserve-3d;
-    filter: drop-shadow(4px 4px 0 rgba(0, 0, 0, 0.2));
+  transition: transform 0.15s ease-out, filter 0.2s;
+  transform-style: preserve-3d;
+  filter: drop-shadow(4px 4px 0 rgba(26, 26, 26, 0.22));
 }
 .mascot-img:hover {
-    filter: drop-shadow(6px 6px 0 rgba(0, 0, 0, 0.25));
+  filter: drop-shadow(6px 6px 0 rgba(26, 26, 26, 0.28));
 }
 .mascot-shadow {
-    width: 110px;
-    height: 12px;
-    margin: 6px auto 0;
-    border-radius: 50%;
-    background: rgba(0, 0, 0, 0.18);
-    animation: mascot-shadow 3.6s ease-in-out infinite;
+  width: 110px;
+  height: 12px;
+  margin: 6px auto 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.18);
+  animation: mascot-shadow 3.6s ease-in-out infinite;
 }
 .mascot-bounce {
-    animation: mascot-bounce 0.55s cubic-bezier(0.3, 1.6, 0.5, 1);
+  animation: mascot-bounce 0.55s cubic-bezier(0.3, 1.6, 0.5, 1);
 }
 
 @keyframes mascot-float {
-    0%, 100% { transform: translateY(0) rotate(-2deg); }
-    50% { transform: translateY(-14px) rotate(2deg); }
+  0%, 100% { transform: translateY(0) rotate(-2deg); }
+  50% { transform: translateY(-14px) rotate(2deg); }
 }
 @keyframes mascot-shadow {
-    0%, 100% { transform: scaleX(1); opacity: 0.18; }
-    50% { transform: scaleX(0.75); opacity: 0.1; }
+  0%, 100% { transform: scaleX(1); opacity: 0.18; }
+  50% { transform: scaleX(0.75); opacity: 0.1; }
 }
 @keyframes mascot-bounce {
-    0% { transform: scale(1); }
-    30% { transform: scale(0.85, 1.12); }
-    60% { transform: scale(1.12, 0.9); }
-    100% { transform: scale(1); }
+  0% { transform: scale(1); }
+  30% { transform: scale(0.85, 1.12); }
+  60% { transform: scale(1.12, 0.9); }
+  100% { transform: scale(1); }
 }
 
+/* Unified Reduced-Motion Override */
 @media (prefers-reduced-motion: reduce) {
-    .mascot-float, .mascot-shadow, .mascot-bounce { animation: none; }
+  html {
+    scroll-behavior: auto;
+  }
+
+  .reveal {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+
+  .nav-link-bounce:hover,
+  .error-pop,
+  .animate-wave,
+  .animate-float-slow,
+  .animate-bell-ring,
+  .animate-arrow-float,
+  .animate-bounce-slow,
+  .fade-scale-enter-active,
+  .pending-pop-in,
+  .pending-fade-up,
+  .pending-hourglass,
+  .pending-ring,
+  .pending-shake,
+  .pending-step-pop,
+  .pending-step-pulse,
+  .pending-shimmer,
+  .pending-dots i,
+  .pending-float-a,
+  .pending-float-b,
+  .pending-float-c,
+  .marquee-track,
+  .float-wrap,
+  .mascot-float,
+  .mascot-shadow,
+  .mascot-bounce {
+    animation: none !important;
+  }
+
+  .modal-enter-active,
+  .modal-leave-active,
+  .modal-enter-active .modal-card,
+  .modal-leave-active .modal-card,
+  .toast-enter-active,
+  .toast-leave-active,
+  .toast-move,
+  .slide-down-enter-active,
+  .slide-down-leave-active,
+  .fade-scale-leave-active,
+  .fade-hint-enter-active,
+  .fade-hint-leave-active {
+    transition: none !important;
+  }
+
+  .marquee {
+    overflow-x: auto;
+  }
 }

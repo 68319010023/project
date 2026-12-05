@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { supabase } from '../../lib/supabase.js'
 import { getClassroomColorById } from '../../lib/classroomColors'
@@ -9,9 +9,9 @@ import {
 } from 'lucide-vue-next'
 
 const route = useRoute()
-const classroomId = route.params.id
-const studentId = route.params.studentId
-const roomColor = getClassroomColorById(classroomId)
+const classroomId = computed(() => String(route.params.id || ''))
+const studentId = computed(() => String(route.params.studentId || ''))
+const roomColor = computed(() => getClassroomColorById(classroomId.value))
 
 const loading = ref(true)
 const notFound = ref(false)
@@ -30,7 +30,6 @@ const studentName = computed(() =>
   student.value ? `${student.value.name ?? ''} ${student.value.lastname ?? ''}`.trim() : '...'
 )
 
-// ---------- สร้างแถวงาน (การบ้าน + Quiz) ----------
 function buildRow(kind, item, sub) {
   const max = Number(item.max_score) || 100
   const due = item.due_date ? new Date(item.due_date) : null
@@ -61,11 +60,10 @@ function buildRow(kind, item, sub) {
 const STATUS_META = {
   graded: { label: 'ตรวจแล้ว', cls: 'bg-green-100 text-green-dark' },
   waiting: { label: 'รอตรวจ', cls: 'bg-orange text-dark' },
-  missing: { label: 'ไม่ได้ส่ง', cls: 'bg-[#ffcdd2] text-[#c62828]' },
+  missing: { label: 'ไม่ได้ส่ง', cls: 'bg-[#ffcdd2] text-danger-text' },
   upcoming: { label: 'ยังไม่ถึงกำหนด', cls: 'bg-gray-light text-gray' },
 }
 
-// ---------- สถิติ ----------
 const counted = computed(() => rows.value.filter((r) => r.status !== 'upcoming'))
 const submittedCount = computed(() => counted.value.filter((r) => r.status !== 'missing').length)
 const lateCount = computed(() => rows.value.filter((r) => r.late).length)
@@ -88,8 +86,8 @@ const sortedRows = computed(() =>
   })
 )
 
-// ---------- AI วิเคราะห์ ----------
-const analysis = ref(undefined) // undefined = กำลังโหลด, null = ยังไม่มี
+// ---------- AI วิเคราะห์ (Opt-in ไม่ยิงอัตโนมัติตอนเปิดหน้า) ----------
+const analysis = ref(undefined) // undefined = กำลังโหลด cache, null = ยังไม่มีผล
 const analyzing = ref(false)
 const analysisError = ref('')
 
@@ -100,11 +98,12 @@ const isStale = computed(() => {
 })
 
 async function loadAnalysis() {
+  analysis.value = undefined
   const { data, error } = await supabase
     .from('ai_analysis_cache')
     .select('result, confidence, created_at')
-    .eq('student_id', studentId)
-    .eq('classroom_id', classroomId)
+    .eq('student_id', studentId.value)
+    .eq('classroom_id', classroomId.value)
     .eq('analysis_type', 'weakness')
     .maybeSingle()
   if (error) console.error('loadAnalysis error:', error)
@@ -117,7 +116,7 @@ async function runAnalysis() {
   analysisError.value = ''
   try {
     const { data, error } = await supabase.functions.invoke('analyze-weakness', {
-      body: { student_id: studentId, classroom_id: classroomId },
+      body: { student_id: studentId.value, classroom_id: classroomId.value },
     })
     if (error) throw error
     if (data?.ok) {
@@ -131,22 +130,27 @@ async function runAnalysis() {
     }
   } catch (e) {
     console.error('analyze-weakness error:', e)
-    analysisError.value = 'วิเคราะห์ไม่สำเร็จ ลองใหม่อีกครั้ง'
+    const serverBody = await e?.context?.json?.().catch(() => null)
+    analysisError.value = serverBody?.error || 'วิเคราะห์ไม่สำเร็จ ลองใหม่อีกครั้ง'
   } finally {
     analyzing.value = false
   }
 }
 
-// ---------- โหลดข้อมูล ----------
 async function load() {
+  loading.value = true
+  notFound.value = false
+  analysisError.value = ''
+  rows.value = []
+
   const { data: { user } } = await supabase.auth.getUser()
 
   const [{ data: cls }, { data: enr }, { data: prof }] = await Promise.all([
-    supabase.from('classrooms').select('id, name, teacher_id').eq('id', classroomId).maybeSingle(),
+    supabase.from('classrooms').select('id, name, teacher_id').eq('id', classroomId.value).maybeSingle(),
     supabase.from('classroom_enrollments').select('id')
-      .eq('classroom_id', classroomId).eq('student_id', studentId)
+      .eq('classroom_id', classroomId.value).eq('student_id', studentId.value)
       .eq('status', 'accepted').maybeSingle(),
-    supabase.from('profiles').select('name, lastname, img').eq('id', studentId).maybeSingle(),
+    supabase.from('profiles').select('name, lastname, img').eq('id', studentId.value).maybeSingle(),
   ])
 
   if (!cls || !user || cls.teacher_id !== user.id || !enr || !prof) {
@@ -157,8 +161,8 @@ async function load() {
   student.value = prof
 
   const [{ data: assignments }, { data: quizzes }] = await Promise.all([
-    supabase.from('assignments').select('id, title, due_date, max_score').eq('classroom_id', classroomId),
-    supabase.from('quizzes').select('id, title, due_date, max_score').eq('classroom_id', classroomId),
+    supabase.from('assignments').select('id, title, due_date, max_score').eq('classroom_id', classroomId.value),
+    supabase.from('quizzes').select('id, title, due_date, max_score').eq('classroom_id', classroomId.value),
   ])
   const aIds = (assignments ?? []).map((a) => a.id)
   const qIds = (quizzes ?? []).map((q) => q.id)
@@ -167,12 +171,12 @@ async function load() {
     aIds.length
       ? supabase.from('assignment_submissions')
           .select('assignment_id, score, submitted_at')
-          .eq('student_id', studentId).in('assignment_id', aIds)
+          .eq('student_id', studentId.value).in('assignment_id', aIds)
       : Promise.resolve({ data: [] }),
     qIds.length
       ? supabase.from('quiz_submissions')
           .select('quiz_id, score, is_graded, submitted_at')
-          .eq('student_id', studentId).in('quiz_id', qIds)
+          .eq('student_id', studentId.value).in('quiz_id', qIds)
       : Promise.resolve({ data: [] }),
   ])
 
@@ -184,7 +188,7 @@ async function load() {
   ]
 }
 
-onMounted(async () => {
+async function initPage() {
   try {
     await load()
   } catch (e) {
@@ -194,127 +198,156 @@ onMounted(async () => {
     loading.value = false
   }
   if (notFound.value) return
-
+  // โหลดเฉพาะ cache ที่มีอยู่แล้ว (ไม่ยิง AI อัตโนมัติโดยไม่ให้ครูกดยืนยัน)
   await loadAnalysis()
-  // เปิดครั้งแรกแล้วยังไม่มีผล และมีข้อมูลให้วิเคราะห์ → สร้างให้เลย
-  if (analysis.value === null && counted.value.length > 0) runAnalysis()
-})
+}
+
+onMounted(initPage)
+watch([classroomId, studentId], initPage)
 </script>
 
 <template>
   <div class="bg-gray-light min-h-screen font-mitr">
     <AppNavbar :show-search="false" :breadcrumb="[
       { label: 'หน้ารวมห้องเรียน', to: '/teacher' },
-      { label: classroom?.name ?? '...', to: `/classroom/${classroomId}` },
+      { label: classroom?.name ?? '...', to: { name: 'classroom-detail', params: { id: classroomId }, query: { tab: 'members' } } },
       { label: studentName },
     ]" />
 
     <!-- ===== หัวโปรไฟล์ ===== -->
-    <div class="relative overflow-hidden border-b-[3px] border-dark px-4 sm:px-6 py-6 sm:py-8"
+    <div class="relative overflow-hidden border-b-3 border-dark px-4 sm:px-6 py-6 sm:py-8"
       :style="{ background: `linear-gradient(135deg, ${roomColor.from} 0%, ${roomColor.to} 100%)` }">
       <div class="absolute inset-0 pointer-events-none opacity-[0.12]"
         style="background-image: radial-gradient(#1a1a1a 1.5px, transparent 1.5px); background-size: 18px 18px;" />
       <div class="max-w-[1000px] mx-auto relative">
         <router-link :to="{ name: 'classroom-detail', params: { id: classroomId }, query: { tab: 'members' } }"
-          class="inline-flex items-center gap-1.5 mb-4 h-8 px-3 rounded-full border-2 border-dark bg-white text-[12.5px] font-bold text-dark
-                 shadow-[3px_3px_0_#1a1a1a] hover:-translate-y-0.5 transition">
+          class="inline-flex items-center gap-1.5 mb-4 h-9 px-3.5 rounded-full border-2 border-dark bg-white text-[12.5px] font-bold text-dark
+                 shadow-offset-sm hover:-translate-y-0.5 transition">
           <ArrowLeft :size="14" :stroke-width="3" />
           กลับห้องเรียน
         </router-link>
 
         <div v-if="loading" class="h-[64px] rounded-2xl bg-white/40 animate-pulse" />
         <div v-else-if="student" class="flex items-center gap-4">
-          <div class="w-16 h-16 shrink-0 rounded-full border-[3px] border-dark overflow-hidden bg-purple-light
-                      flex items-center justify-center font-mali font-bold text-[20px] shadow-[3px_3px_0_#1a1a1a]">
+          <div class="w-16 h-16 shrink-0 rounded-full border-3 border-dark overflow-hidden bg-purple-light
+                      flex items-center justify-center font-mali font-bold text-[20px] shadow-offset-sm">
             <img v-if="student.img" :src="student.img" class="w-full h-full object-cover" alt="นักเรียน" />
-            <span v-else>{{ (student.name?.[0] ?? '') + (student.lastname?.[0] ?? '') }}</span>
+            <span v-else>{{ ((student.name?.[0] ?? '') + (student.lastname?.[0] ?? '')) || '?' }}</span>
           </div>
           <div class="min-w-0">
-            <p class="text-[12px] font-bold text-dark/70 font-mono uppercase">ภาพรวมนักเรียน</p>
             <h1 class="font-mali font-bold text-[24px] sm:text-3xl text-dark break-words">{{ studentName }}</h1>
+            <p class="text-[12.5px] font-semibold text-dark/75 mt-0.5">ภาพรวมผลการเรียนในห้อง {{ classroom?.name }}</p>
           </div>
         </div>
       </div>
     </div>
 
     <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
-      <p v-if="notFound" class="text-center text-gray text-[14px] py-16">
-        ไม่พบนักเรียนคนนี้ในห้องเรียนของคุณ
-      </p>
+      <!-- Skeleton body while loading -->
+      <div v-if="loading" class="space-y-6 animate-pulse">
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+          <div v-for="n in 5" :key="n" class="h-[74px] bg-white border-3 border-dark rounded-2xl" />
+        </div>
+        <div class="h-[140px] bg-white border-3 border-dark rounded-2xl" />
+        <div class="space-y-3">
+          <div v-for="n in 4" :key="n" class="h-[68px] bg-white border-3 border-dark rounded-xl" />
+        </div>
+      </div>
 
-      <template v-else-if="!loading">
+      <div v-else-if="notFound" class="flex flex-col items-center gap-4 text-center py-16">
+        <div class="bg-white border-3 border-dark rounded-2xl shadow-offset p-8 max-w-md w-full flex flex-col items-center gap-4">
+          <p class="font-mali font-bold text-lg text-dark">ไม่พบนักเรียนคนนี้ในห้องเรียนของคุณ</p>
+          <router-link :to="{ name: 'classroom-detail', params: { id: classroomId }, query: { tab: 'members' } }"
+            class="px-5 py-2.5 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[14px] shadow-offset-sm hover:-translate-y-0.5 transition">
+            กลับไปรายชื่อสมาชิก
+          </router-link>
+        </div>
+      </div>
+
+      <template v-else>
         <!-- ===== สถิติ ===== -->
         <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3 mb-8">
-          <div class="bg-white border-[3px] border-dark rounded-2xl px-4 py-3 shadow-[4px_4px_0_#1a1a1a]">
-            <p class="text-[22px] leading-none font-bold">{{ submittedCount }}/{{ counted.length }}</p>
+          <div class="bg-white border-3 border-dark rounded-2xl px-4 py-3 shadow-offset-sm">
+            <p class="text-[22px] leading-none font-bold tabular-nums">{{ submittedCount }}/{{ counted.length }}</p>
             <p class="text-[12px] text-gray mt-1.5">ส่งแล้ว</p>
           </div>
-          <div class="border-[3px] border-dark rounded-2xl px-4 py-3 shadow-[4px_4px_0_#1a1a1a]"
+          <div class="border-3 border-dark rounded-2xl px-4 py-3 shadow-offset-sm"
             :class="lateCount > 0 ? 'bg-[#ffd699]' : 'bg-white'">
-            <p class="text-[22px] leading-none font-bold">{{ lateCount }}</p>
-            <p class="text-[12px] text-gray mt-1.5">ส่งล่าช้า</p>
+            <p class="text-[22px] leading-none font-bold tabular-nums">{{ lateCount }}</p>
+            <p class="text-[12px] text-dark/75 mt-1.5">ส่งล่าช้า</p>
           </div>
-          <div class="border-[3px] border-dark rounded-2xl px-4 py-3 shadow-[4px_4px_0_#1a1a1a]"
+          <div class="border-3 border-dark rounded-2xl px-4 py-3 shadow-offset-sm"
             :class="missingCount > 0 ? 'bg-[#ffcdd2]' : 'bg-white'">
-            <p class="text-[22px] leading-none font-bold">{{ missingCount }}</p>
-            <p class="text-[12px] text-gray mt-1.5">ไม่ได้ส่ง</p>
+            <p class="text-[22px] leading-none font-bold tabular-nums">{{ missingCount }}</p>
+            <p class="text-[12px] text-dark/75 mt-1.5">ไม่ได้ส่ง</p>
           </div>
-          <div class="bg-white border-[3px] border-dark rounded-2xl px-4 py-3 shadow-[4px_4px_0_#1a1a1a]">
-            <p class="text-[22px] leading-none font-bold">{{ avgAssignment !== null ? avgAssignment + '%' : '-' }}</p>
+          <div class="bg-white border-3 border-dark rounded-2xl px-4 py-3 shadow-offset-sm">
+            <p class="text-[22px] leading-none font-bold tabular-nums">{{ avgAssignment !== null ? avgAssignment + '%' : '-' }}</p>
             <p class="text-[12px] text-gray mt-1.5">เฉลี่ยการบ้าน</p>
           </div>
-          <div class="bg-white border-[3px] border-dark rounded-2xl px-4 py-3 shadow-[4px_4px_0_#1a1a1a]">
-            <p class="text-[22px] leading-none font-bold">{{ avgQuiz !== null ? avgQuiz + '%' : '-' }}</p>
+          <div class="bg-white border-3 border-dark rounded-2xl px-4 py-3 shadow-offset-sm col-span-2 sm:col-span-1">
+            <p class="text-[22px] leading-none font-bold tabular-nums">{{ avgQuiz !== null ? avgQuiz + '%' : '-' }}</p>
             <p class="text-[12px] text-gray mt-1.5">เฉลี่ย Quiz</p>
           </div>
         </div>
 
-        <!-- ===== AI วิเคราะห์จุดอ่อน ===== -->
+        <!-- ===== AI วิเคราะห์จุดอ่อน (Opt-in) ===== -->
         <div class="mb-8">
-          <div class="flex items-center justify-between gap-2 mb-3">
+          <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
             <h2 class="font-mali font-bold text-[17px] inline-flex items-center gap-2">
               <Sparkles :size="17" :stroke-width="2.5" />
               AI วิเคราะห์จุดอ่อน
             </h2>
-            <button type="button" @click="runAnalysis" :disabled="analyzing || counted.length === 0"
-              class="inline-flex items-center gap-1 text-[12px] font-bold border-2 border-dark rounded-lg px-2.5 py-1.5 bg-white
-                     hover:-translate-y-0.5 transition disabled:opacity-50 disabled:pointer-events-none">
-              <RefreshCw :size="12" :stroke-width="2.5" :class="analyzing ? 'animate-spin' : ''" />
+            <button v-if="analysis" type="button" @click="runAnalysis" :disabled="analyzing || counted.length === 0"
+              class="inline-flex items-center gap-1.5 text-[12.5px] font-bold border-2 border-dark rounded-xl px-3 py-1.5 bg-white
+                     shadow-offset-xs hover:-translate-y-0.5 transition disabled:opacity-50 disabled:pointer-events-none">
+              <RefreshCw :size="13" :stroke-width="2.5" :class="analyzing ? 'animate-spin' : ''" />
               วิเคราะห์ใหม่
             </button>
           </div>
 
-          <p v-if="analysisError && !analyzing"
-            class="mb-2 text-[12px] text-red-600 font-semibold bg-red-50 border-2 border-[#f44336] rounded-lg px-3 py-2">
+          <p v-if="analysisError && !analyzing" role="alert"
+            class="mb-2 text-[12.5px] text-danger-text font-semibold bg-red-50 border-2 border-danger rounded-xl px-3.5 py-2">
             {{ analysisError }}
           </p>
 
           <p v-if="isStale && !analyzing"
-            class="mb-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-dark bg-[#fff0d6] border-2 border-dark rounded-lg px-3 py-2">
-            <AlertTriangle :size="13" :stroke-width="2.5" />
+            class="mb-2 inline-flex items-center gap-1.5 text-[12px] font-semibold text-dark bg-[#fff0d6] border-2 border-dark rounded-xl px-3 py-2">
+            <AlertTriangle :size="14" :stroke-width="2.5" class="shrink-0" />
             มีงานเพิ่มหรืออัปเดตหลังวิเคราะห์ครั้งล่าสุด กด "วิเคราะห์ใหม่" เพื่อรวมข้อมูลล่าสุด
           </p>
 
           <div v-if="analyzing || analysis === undefined"
-            class="rounded-2xl border-[3px] border-dark bg-purple-light p-5 flex items-center gap-3">
+            class="rounded-2xl border-3 border-dark bg-purple-light p-5 flex items-center gap-3" aria-live="polite">
             <RefreshCw :size="16" :stroke-width="2.5" class="shrink-0 animate-spin" />
-            <p class="text-[13px] text-dark">AI กำลังวิเคราะห์... อาจใช้เวลาสักครู่</p>
+            <p class="text-[13px] text-dark">
+              {{ analyzing ? 'AI กำลังวิเคราะห์... อาจใช้เวลาสักครู่' : 'กำลังตรวจสอบผลวิเคราะห์เดิม...' }}
+            </p>
           </div>
 
-          <p v-else-if="analysis === null"
-            class="bg-white border-[3px] border-dashed border-dark/30 rounded-2xl p-6 text-center text-gray text-[13px]">
-            <template v-if="counted.length === 0">ยังไม่มีงานที่ถึงกำหนดหรือส่งแล้ว จึงยังวิเคราะห์ไม่ได้</template>
-            <template v-else>ยังไม่มีผลวิเคราะห์ กด "วิเคราะห์ใหม่" เพื่อสร้าง</template>
-          </p>
+          <div v-else-if="analysis === null"
+            class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-6 text-center text-gray text-[13px] flex flex-col items-center gap-3">
+            <template v-if="counted.length === 0">
+              <p>ยังไม่มีงานที่ถึงกำหนดหรือส่งแล้ว จึงยังวิเคราะห์ไม่ได้</p>
+            </template>
+            <template v-else>
+              <p>ยังไม่มีผลวิเคราะห์สำหรับนักเรียนคนนี้ กดปุ่มด้านล่างเพื่อให้ AI วิเคราะห์จุดแข็งและจุดที่ควรพัฒนา</p>
+              <button type="button" @click="runAnalysis"
+                class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[13px] shadow-offset-sm hover:-translate-y-0.5 transition">
+                <Sparkles :size="15" :stroke-width="2.5" />
+                วิเคราะห์จุดอ่อนด้วย AI
+              </button>
+            </template>
+          </div>
 
-          <div v-else class="rounded-2xl border-[3px] border-dark bg-purple-light shadow-[5px_5px_0_#1a1a1a] p-5 flex flex-col gap-3.5">
+          <div v-else class="rounded-2xl border-3 border-dark bg-purple-light shadow-offset p-5 flex flex-col gap-3.5">
             <p class="text-[14px] text-dark leading-relaxed">{{ analysis.result.summary }}</p>
 
             <div v-if="analysis.result.weaknesses?.length">
               <p class="text-[12px] font-bold text-dark mb-1.5">จุดที่ควรพัฒนา</p>
               <ul class="flex flex-col gap-2">
                 <li v-for="(w, i) in analysis.result.weaknesses" :key="i"
-                  class="bg-white border-2 border-dark rounded-lg px-3 py-2">
+                  class="bg-white border-2 border-dark rounded-xl px-3 py-2">
                   <p class="text-[13px] font-bold text-dark">{{ w.topic }}</p>
                   <p class="text-[12px] text-gray mt-0.5">{{ w.evidence }}</p>
                 </li>
@@ -335,7 +368,7 @@ onMounted(async () => {
               </ul>
             </div>
 
-            <p class="text-[11px] text-gray border-t-2 border-dashed border-dark/20 pt-2.5">
+            <p class="text-[11px] text-dark/70 border-t-2 border-dashed border-dark/20 pt-2.5">
               วิเคราะห์จากงานทั้งหมดของนักเรียนคนนี้ในห้องนี้ · {{ formatDate(analysis.created_at) }}
               <template v-if="Number(analysis.confidence) < 0.5"> · ข้อมูลน้อย ผลอาจไม่แม่นยำ</template>
               · AI อาจคลาดเคลื่อน ครูควรใช้ดุลยพินิจ
@@ -346,11 +379,11 @@ onMounted(async () => {
         <!-- ===== รายการงานทั้งหมด ===== -->
         <h2 class="font-mali font-bold text-[17px] mb-3">
           งานทั้งหมด
-          <span class="text-[13px] text-gray font-mitr font-normal">({{ rows.length }} ชิ้น)</span>
+          <span class="text-[13px] text-gray font-mitr font-normal tabular-nums">({{ rows.length }} ชิ้น)</span>
         </h2>
 
         <p v-if="rows.length === 0"
-          class="bg-white border-[3px] border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px]">
+          class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px]">
           ยังไม่มีงานในห้องนี้
         </p>
 
@@ -360,31 +393,35 @@ onMounted(async () => {
               :to="r.kind === 'assignment'
                 ? { name: 'teacher-assignment-detail', params: { id: classroomId, assignmentId: r.id } }
                 : { name: 'teacher-quiz-detail', params: { id: classroomId, quizId: r.id } }"
-              class="flex items-center gap-3 bg-white border-[3px] border-dark rounded-xl px-4 py-3 shadow-[3px_3px_0_#1a1a1a]
-                     hover:-translate-y-0.5 transition">
-              <div class="w-9 h-9 shrink-0 rounded-lg border-2 border-dark flex items-center justify-center"
-                :class="r.kind === 'assignment' ? 'bg-orange' : 'bg-purple-light'">
-                <ClipboardList v-if="r.kind === 'assignment'" :size="16" :stroke-width="2.5" />
-                <FileQuestion v-else :size="16" :stroke-width="2.5" />
+              class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 bg-white border-3 border-dark rounded-xl px-4 py-3 shadow-offset-sm
+                     hover:-translate-y-0.5 hover:shadow-offset transition">
+              <div class="flex items-center gap-3 min-w-0 flex-1">
+                <div class="w-9 h-9 shrink-0 rounded-lg border-2 border-dark flex items-center justify-center"
+                  :class="r.kind === 'assignment' ? 'bg-orange' : 'bg-purple-light'">
+                  <ClipboardList v-if="r.kind === 'assignment'" :size="16" :stroke-width="2.5" />
+                  <FileQuestion v-else :size="16" :stroke-width="2.5" />
+                </div>
+
+                <div class="min-w-0 flex-1">
+                  <p class="text-[13.5px] font-bold text-dark truncate">{{ r.title }}</p>
+                  <p class="text-[11.5px] text-gray font-mono truncate">
+                    <template v-if="r.due">กำหนด {{ formatDate(r.due) }}</template>
+                    <template v-if="r.submittedAt"> · ส่ง {{ formatDate(r.submittedAt) }}</template>
+                  </p>
+                </div>
               </div>
 
-              <div class="min-w-0 flex-1">
-                <p class="text-[13.5px] font-bold text-dark truncate">{{ r.title }}</p>
-                <p class="text-[11.5px] text-gray font-mono truncate">
-                  <template v-if="r.due">กำหนด {{ formatDate(r.due) }}</template>
-                  <template v-if="r.submittedAt"> · ส่ง {{ formatDate(r.submittedAt) }}</template>
-                </p>
+              <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap sm:shrink-0 pl-12 sm:pl-0">
+                <span v-if="r.late" class="text-[11px] font-bold text-danger-text whitespace-nowrap">ส่งล่าช้า</span>
+                <span v-if="r.score !== null"
+                  class="font-mono text-[11px] font-bold border-2 border-dark rounded-lg px-2 py-0.5 bg-white tabular-nums whitespace-nowrap">
+                  {{ r.score }}/{{ r.max }}
+                </span>
+                <span class="border-2 border-dark rounded-lg px-2 py-0.5 font-mono text-[10.5px] font-bold whitespace-nowrap"
+                  :class="STATUS_META[r.status].cls">
+                  {{ STATUS_META[r.status].label }}
+                </span>
               </div>
-
-              <span v-if="r.late" class="shrink-0 text-[10.5px] font-bold text-red-600">ส่งล่าช้า</span>
-              <span v-if="r.score !== null"
-                class="shrink-0 font-mono text-[11px] font-bold border-2 border-dark rounded-lg px-2 py-0.5 bg-white">
-                {{ r.score }}/{{ r.max }}
-              </span>
-              <span class="shrink-0 border-2 border-dark rounded-lg px-2 py-0.5 font-mono text-[10px] font-bold"
-                :class="STATUS_META[r.status].cls">
-                {{ STATUS_META[r.status].label }}
-              </span>
             </router-link>
           </li>
         </ul>

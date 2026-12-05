@@ -1,7 +1,10 @@
-import { ref, computed } from 'vue'
+import { ref, computed, unref } from 'vue'
 import { supabase } from '../lib/supabase'
 
 export function useClassroomDetail(classroomId) {
+  const getClassroomId = () => unref(classroomId)
+  let loadVersion = 0
+
   const classroom = ref(null)
   const loading = ref(true)
 
@@ -39,6 +42,16 @@ export function useClassroomDetail(classroomId) {
   const submissionItems = ref([])         // รายการไฟล์/ลิงก์ของ mySubmission
   const submissionItemsLoading = ref(true)
 
+  function resetClassroomState() {
+    loadVersion++
+    classroom.value = null
+    members.value = []
+    assignments.value = []
+    submissions.value = []
+    quizzes.value = []
+    quizSubmissions.value = []
+  }
+
   const memberCount = computed(() => members.value.length)
   const assignmentCount = computed(() => assignments.value.length + quizzes.value.length)
 
@@ -74,26 +87,30 @@ export function useClassroomDetail(classroomId) {
     return assignments.value.filter(isDueSoon).length + quizzes.value.filter(isDueSoon).length
   })
 
-  async function loadClassroom() {
-    loading.value = true
+  async function loadClassroom({ silent = false } = {}) {
+    const id = getClassroomId()
+    const version = loadVersion
+    if (!silent) loading.value = true
     try {
       const { data, error } = await supabase
         .from('classrooms')
         .select('id, name, class_code, grade_level, teacher_id, profiles:teacher_id(name, lastname, img)')
-        .eq('id', classroomId)
+        .eq('id', id)
         .single()
 
+      if (version !== loadVersion) return
       if (error) {
         console.error('loadClassroom error:', error)
-        classroom.value = null
+        if (!silent) classroom.value = null
       } else {
         classroom.value = data
       }
     } catch (err) {
+      if (version !== loadVersion) return
       console.error('loadClassroom unexpected error:', err)
-      classroom.value = null
+      if (!silent) classroom.value = null
     } finally {
-      loading.value = false
+      if (version === loadVersion && !silent) loading.value = false
     }
   }
 
@@ -129,74 +146,85 @@ export function useClassroomDetail(classroomId) {
   }
 
   async function loadMembers() {
+    const id = getClassroomId()
+    const version = loadVersion
     membersLoading.value = true
     try {
       const { data, error } = await supabase
         .from('classroom_enrollments')
         .select('student_id, profiles:student_id(name, lastname, img)')
-        .eq('classroom_id', classroomId)
+        .eq('classroom_id', id)
         .eq('status', 'accepted')
 
+      if (version !== loadVersion) return
       if (error) {
         console.error('loadMembers error:', error)
         members.value = []
       } else {
-        members.value = data
+        members.value = data || []
       }
     } catch (err) {
+      if (version !== loadVersion) return
       console.error('loadMembers unexpected error:', err)
       members.value = []
     } finally {
-      membersLoading.value = false
+      if (version === loadVersion) membersLoading.value = false
     }
   }
 
   // แก้แล้ว: เพิ่ม max_score กลับเข้ามา (คอลัมน์มีจริงแล้วหลัง migration)
   async function loadAssignments() {
+    const id = getClassroomId()
+    const version = loadVersion
     assignmentsLoading.value = true
     try {
       const { data, error } = await supabase
         .from('assignments')
         .select('id, title, description, due_date, max_score, attachment_url, attachment_name, created_at')
-        .eq('classroom_id', classroomId)
+        .eq('classroom_id', id)
         .order('due_date', { ascending: true })
 
-
+      if (version !== loadVersion) return
       if (error) {
         console.error('loadAssignments error:', error)
         assignments.value = []
       } else {
-        assignments.value = data
+        assignments.value = data || []
       }
     } catch (err) {
+      if (version !== loadVersion) return
       console.error('loadAssignments unexpected error:', err)
       assignments.value = []
     } finally {
-      assignmentsLoading.value = false
+      if (version === loadVersion) assignmentsLoading.value = false
     }
   }
 
 
   async function loadQuizzes() {
+    const id = getClassroomId()
+    const version = loadVersion
     quizzesLoading.value = true
     try {
       const { data, error } = await supabase
         .from('quizzes')
         .select('id, title, due_date, max_score, created_at')
-        .eq('classroom_id', classroomId)
+        .eq('classroom_id', id)
         .order('created_at', { ascending: false })
 
+      if (version !== loadVersion) return
       if (error) {
         console.error('loadQuizzes error:', error)
         quizzes.value = []
       } else {
-        quizzes.value = data
+        quizzes.value = data || []
       }
     } catch (err) {
+      if (version !== loadVersion) return
       console.error('loadQuizzes unexpected error:', err)
       quizzes.value = []
     } finally {
-      quizzesLoading.value = false
+      if (version === loadVersion) quizzesLoading.value = false
     }
   }
 
@@ -424,8 +452,11 @@ export function useClassroomDetail(classroomId) {
   }
 
   async function loadAll() {
+    resetClassroomState()
+    const version = loadVersion
     try {
       await Promise.all([loadClassroom(), loadMembers(), loadAssignments(), loadQuizzes()])
+      if (version !== loadVersion) return
       await Promise.all([loadSubmissions(), loadQuizSubmissions()])
     } catch (err) {
       // ไม่ควรมาถึงจุดนี้แล้ว เพราะฟังก์ชันย่อยทุกตัวถูก catch ไว้แล้วในตัวเอง
@@ -573,6 +604,7 @@ export function useClassroomDetail(classroomId) {
 
       myQuizSubmission.value = {
         id: data.submission_id,
+        answers: data.answers ?? myQuizSubmission.value?.answers ?? [],
         score: data.score,
         is_graded: data.is_graded,
         submitted_at: new Date().toISOString(),
@@ -621,7 +653,7 @@ export function useClassroomDetail(classroomId) {
     assignments, assignmentsLoading,
     submissions, submissionsLoading,
     memberCount, assignmentCount, submittedCount, mySubmittedCount, dueSoonCount, upcomingAssignments,
-    loadAll, loadMembers, loadAssignments, loadSubmissions,
+    loadAll, loadClassroom, loadMembers, loadAssignments, loadSubmissions,
     getSubmissionUrl, formatDate, isLate,
 
     assignmentDetail, assignmentDetailLoading, loadAssignmentDetail,

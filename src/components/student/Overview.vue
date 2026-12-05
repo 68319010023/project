@@ -1,8 +1,8 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
 import {
-  Users, ClipboardList, CheckCircle2, Clock, PartyPopper,
-  AlertTriangle, CalendarClock, FileQuestion, ChevronRight, ChevronLeft, Flame,
+  Users, ClipboardList, CheckCircle2, PartyPopper,
+  AlertTriangle, CalendarClock, FileQuestion, ChevronRight, ChevronLeft, ArrowRight,
 } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -14,13 +14,7 @@ const props = defineProps({
   submittedLabel: { type: String, default: 'ส่งแล้ว' },
   loading: { type: Boolean, default: false },
   upcomingAssignments: { type: Array, default: () => [] },
-  // ฝั่งครูที่ submittedCount ไม่ใช่ "x จากทั้งหมด" ให้ส่ง :show-progress="false"
-  showProgress: { type: Boolean, default: true },
-  // 'student' (ค่าเริ่มต้น) หรือ 'teacher' — ครูจะไม่เห็น progress bar และรายการงานค้าง
-  role: { type: String, default: 'student' },
 })
-
-const isStudent = computed(() => props.role !== 'teacher')
 
 const emit = defineEmits(['go-tab'])
 
@@ -39,9 +33,9 @@ const cheerText = computed(() => {
 })
 
 // แยกกลุ่มตาม daysLeft
-const overdue = computed(() => props.upcomingAssignments.filter(a => a.daysLeft <= 0))
+const overdue = computed(() => props.upcomingAssignments.filter((a) => a.daysLeft <= 0))
 const upcoming = computed(() =>
-  props.upcomingAssignments.filter(a => a.daysLeft > 0).sort((a, b) => a.daysLeft - b.daysLeft)
+  props.upcomingAssignments.filter((a) => a.daysLeft > 0).sort((a, b) => a.daysLeft - b.daysLeft)
 )
 
 // --- แบ่งหน้า (หน้าละ 4 ใบ = 2 แถว x 2 คอลัมน์) ---
@@ -62,9 +56,12 @@ const pagedUpcoming = computed(() => {
   return upcoming.value.slice(start, start + pageSize)
 })
 
-// ถ้าจำนวนหน้าลดลง (เช่น ส่งงานแล้วรายการหาย) ไม่ให้เกินหน้าสุดท้าย
-watch(overdueTotalPages, (n) => { if (overduePage.value > n) overduePage.value = n })
-watch(upcomingTotalPages, (n) => { if (upcomingPage.value > n) upcomingPage.value = n })
+watch(overdueTotalPages, (n) => {
+  if (overduePage.value > n) overduePage.value = n
+})
+watch(upcomingTotalPages, (n) => {
+  if (upcomingPage.value > n) upcomingPage.value = n
+})
 
 const linkFor = (a) =>
   a.kind === 'quiz'
@@ -79,7 +76,7 @@ const timeText = (a) => {
 }
 
 const urgencyClass = (a) => {
-  if (a.daysLeft <= 0) return { card: 'bg-[#ffe0e0]', chip: 'bg-[#f44336] text-white', icon: 'bg-[#ffb4b4]' }
+  if (a.daysLeft <= 0) return { card: 'bg-[#ffe0e0]', chip: 'bg-danger text-white', icon: 'bg-[#ffb4b4]' }
   if (a.daysLeft <= 2) return { card: 'bg-[#fff0d6]', chip: 'bg-orange text-dark', icon: 'bg-[#ffd699]' }
   return { card: 'bg-white', chip: 'bg-purple-light text-dark', icon: 'bg-purple-light' }
 }
@@ -88,90 +85,95 @@ const urgencyClass = (a) => {
 <template>
   <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
     <!-- Loading -->
-    <div v-if="loading" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="sm:col-span-2 h-[150px] border-[3px] border-dark rounded-2xl bg-gray-light animate-pulse" />
-      <div class="h-[150px] border-[3px] border-dark rounded-2xl bg-gray-light animate-pulse" />
+    <div v-if="loading" class="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-pulse">
+      <div class="sm:col-span-2 h-[168px] border-3 border-dark rounded-2xl bg-white" />
+      <div class="grid grid-cols-2 sm:grid-cols-1 gap-4">
+        <div class="h-[76px] border-3 border-dark rounded-2xl bg-white" />
+        <div class="h-[76px] border-3 border-dark rounded-2xl bg-white" />
+      </div>
     </div>
 
     <template v-else>
       <!-- ===== แถวสรุป ===== -->
       <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <!-- การ์ดความคืบหน้า -->
-        <div
-          v-if="showProgress && isStudent"
-          class="sm:col-span-2 bg-[#c8e6c9] border-[3px] border-dark rounded-2xl p-5
-                 shadow-[6px_6px_0_#1a1a1a] hover:-translate-y-1 hover:shadow-[8px_8px_0_#1a1a1a] transition"
+        <button
+          type="button"
+          class="sm:col-span-2 text-left bg-[#c8e6c9] border-3 border-dark rounded-2xl p-5
+                 shadow-offset hover:-translate-y-1 hover:shadow-offset-lg transition"
+          @click="emit('go-tab', 'assignments')"
         >
-          <div class="flex items-center gap-2 mb-3">
-            <CheckCircle2 :size="22" :stroke-width="2.5" />
-            <span class="font-mali font-bold text-[16px]">{{ submittedLabel }}</span>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2">
+              <CheckCircle2 :size="22" :stroke-width="2.5" />
+              <span class="font-mali font-bold text-[16px]">{{ submittedLabel }}</span>
+            </div>
+            <span class="inline-flex items-center gap-1 text-[12px] font-bold text-dark/80">
+              ดูงานทั้งหมด
+              <ArrowRight :size="14" :stroke-width="2.5" />
+            </span>
           </div>
 
-          <div class="flex items-end gap-2">
+          <div class="flex items-end gap-2 tabular-nums">
             <span class="text-[40px] sm:text-[48px] leading-none font-bold">{{ submittedCount }}</span>
-            <span class="text-[18px] sm:text-[22px] leading-none font-bold text-dark/50 mb-1">/ {{ assignmentCount }}</span>
+            <span class="text-[18px] sm:text-[22px] leading-none font-bold text-dark/55 mb-1">/ {{ assignmentCount }}</span>
             <span class="ml-auto font-mono text-[12px] sm:text-[13px] font-bold border-2 border-dark bg-white rounded-lg px-2.5 py-1">
               {{ progressPercent }}%
             </span>
           </div>
 
-          <div class="mt-4 h-4 border-[3px] border-dark rounded-full bg-white overflow-hidden">
+          <div class="mt-4 h-4 border-3 border-dark rounded-full bg-white overflow-hidden">
             <div
-              class="h-full bg-green-dark transition-all duration-700"
+              class="h-full bg-green-dark transition-all duration-500"
               :style="{ width: progressPercent + '%' }"
             />
           </div>
 
-          <p class="text-[12.5px] sm:text-[13px] mt-3 font-medium">{{ cheerText }}</p>
-        </div>
+          <p class="text-[12.5px] sm:text-[13px] mt-3 font-medium text-dark">{{ cheerText }}</p>
+        </button>
 
-        <!-- ถ้าไม่โชว์ progress ให้โชว์การ์ดนับเฉยๆ -->
-        <div
-          v-else
-          class="sm:col-span-2 bg-purple-light border-[3px] border-dark rounded-2xl p-5
-                 shadow-[6px_6px_0_#1a1a1a] hover:-translate-y-1 hover:shadow-[8px_8px_0_#1a1a1a] transition"
-        >
-          <CheckCircle2 :size="22" :stroke-width="2.5" class="mb-3" />
-          <p class="text-[40px] sm:text-[48px] leading-none font-bold">{{ submittedCount }}</p>
-          <p class="text-[12.5px] sm:text-[13px] text-gray mt-2">{{ submittedLabel }}</p>
-        </div>
-
-        <!-- การ์ดเล็ก 2 ใบซ้อนกัน -->
+        <!-- การ์ดเล็ก 2 ใบซ้อนกัน (ปุ่มลัดไปยังแท็บ) -->
         <div class="grid grid-cols-2 sm:grid-cols-1 gap-4">
-          <div
-            class="bg-white border-[3px] border-dark rounded-2xl px-4 py-3 flex items-center gap-3
-                   shadow-[5px_5px_0_#1a1a1a] hover:-translate-y-1 transition"
+          <button
+            type="button"
+            class="bg-white border-3 border-dark rounded-2xl px-4 py-3 flex items-center gap-3 text-left
+                   shadow-offset hover:-translate-y-1 hover:shadow-offset-lg transition"
+            @click="emit('go-tab', 'assignments')"
           >
-            <div class="w-10 h-10 shrink-0 rounded-xl border-[3px] border-dark bg-[#bbdefb] flex items-center justify-center">
+            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#bbdefb] flex items-center justify-center">
               <ClipboardList :size="20" :stroke-width="2.5" />
             </div>
-            <div>
-              <p class="text-[22px] leading-none font-bold">{{ assignmentCount }}</p>
+            <div class="min-w-0 flex-1">
+              <p class="text-[22px] leading-none font-bold tabular-nums">{{ assignmentCount }}</p>
               <p class="text-[12px] text-gray mt-1">งานทั้งหมด</p>
             </div>
-          </div>
+            <ChevronRight :size="16" :stroke-width="2.5" class="shrink-0 text-gray hidden sm:block" />
+          </button>
 
-          <div
-            class="bg-white border-[3px] border-dark rounded-2xl px-4 py-3 flex items-center gap-3
-                   shadow-[5px_5px_0_#1a1a1a] hover:-translate-y-1 transition"
+          <button
+            type="button"
+            class="bg-white border-3 border-dark rounded-2xl px-4 py-3 flex items-center gap-3 text-left
+                   shadow-offset hover:-translate-y-1 hover:shadow-offset-lg transition"
+            @click="emit('go-tab', 'members')"
           >
-            <div class="w-10 h-10 shrink-0 rounded-xl border-[3px] border-dark bg-[#f8bbd0] flex items-center justify-center">
+            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#f8bbd0] flex items-center justify-center">
               <Users :size="20" :stroke-width="2.5" />
             </div>
-            <div>
-              <p class="text-[22px] leading-none font-bold">{{ memberCount }}</p>
+            <div class="min-w-0 flex-1">
+              <p class="text-[22px] leading-none font-bold tabular-nums">{{ memberCount }}</p>
               <p class="text-[12px] text-gray mt-1">สมาชิก</p>
             </div>
-          </div>
+            <ChevronRight :size="16" :stroke-width="2.5" class="shrink-0 text-gray hidden sm:block" />
+          </button>
         </div>
       </div>
 
       <!-- ===== รายการงาน ===== -->
-      <div v-if="isStudent" class="mt-8">
+      <div class="mt-8">
         <!-- ยังไม่มีงานเลย -->
         <div
           v-if="assignmentCount === 0"
-          class="border-[3px] border-dashed border-dark/30 rounded-2xl p-8 text-center text-[13.5px] text-gray flex flex-col items-center gap-2"
+          class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-[13.5px] text-gray flex flex-col items-center gap-2"
         >
           <ClipboardList :size="26" :stroke-width="2.5" />
           ครูยังไม่ได้มอบหมายงานในห้องนี้
@@ -180,33 +182,51 @@ const urgencyClass = (a) => {
         <!-- ไม่มีงานค้างแล้ว -->
         <div
           v-else-if="upcomingAssignments.length === 0"
-          class="border-[3px] border-dashed border-dark/30 rounded-2xl p-8 text-center text-[13.5px] text-gray flex flex-col items-center gap-2"
+          class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-[13.5px] text-gray flex flex-col items-center gap-3"
         >
-          <PartyPopper :size="26" :stroke-width="2.5" class="text-purple" />
-          ไม่มีงานค้างแล้ว เก่งมาก!
+          <PartyPopper :size="26" :stroke-width="2.5" class="text-purple-dark" />
+          <span>ไม่มีงานค้างที่ใกล้กำหนดส่งแล้ว เก่งมาก!</span>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1.5 border-2 border-dark rounded-xl px-4 py-2 bg-purple-light text-dark font-bold text-[13px] shadow-offset-sm hover:-translate-y-0.5 transition"
+            @click="emit('go-tab', 'assignments')"
+          >
+            ดูงานทั้งหมด
+            <ArrowRight :size="14" :stroke-width="2.5" />
+          </button>
         </div>
 
         <template v-else>
           <!-- กลุ่ม: เลยกำหนด -->
           <section v-if="overdue.length" class="mb-8">
-            <h3 class="font-mali font-bold text-[17px] mb-3 flex items-center gap-2">
-              <AlertTriangle :size="20" :stroke-width="2.5" class="text-[#f44336]" />
-              เลยกำหนดแล้ว
-              <span class="font-mono text-[12px] bg-[#f44336] text-white border-2 border-dark rounded-full px-2 py-0.5">
-                {{ overdue.length }}
-              </span>
-            </h3>
+            <div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+              <h3 class="font-mali font-bold text-[17px] flex items-center gap-2">
+                <AlertTriangle :size="20" :stroke-width="2.5" class="text-danger" />
+                เลยกำหนดแล้ว
+                <span class="font-mono text-[12px] bg-danger text-white border-2 border-dark rounded-full px-2 py-0.5 tabular-nums">
+                  {{ overdue.length }}
+                </span>
+              </h3>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 text-[12.5px] font-bold text-purple-dark hover:underline"
+                @click="emit('go-tab', 'assignments')"
+              >
+                ดูงานทั้งหมด
+                <ArrowRight :size="13" :stroke-width="2.5" />
+              </button>
+            </div>
 
             <ul class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <li v-for="a in pagedOverdue" :key="a.id">
+              <li v-for="a in pagedOverdue" :key="`${a.kind}-${a.id}`">
                 <router-link
                   :to="linkFor(a)"
-                  class="group flex items-center gap-3 border-[3px] border-dark rounded-2xl px-3 py-3
-                         shadow-[4px_4px_0_#1a1a1a] hover:-translate-y-1 hover:shadow-[6px_6px_0_#1a1a1a] transition"
+                  class="group flex items-center gap-3 border-3 border-dark rounded-2xl px-3.5 py-3
+                         shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
                   :class="urgencyClass(a).card"
                 >
                   <div
-                    class="w-10 h-10 shrink-0 rounded-xl border-[3px] border-dark flex items-center justify-center"
+                    class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark flex items-center justify-center"
                     :class="urgencyClass(a).icon"
                   >
                     <FileQuestion v-if="a.kind === 'quiz'" :size="20" :stroke-width="2.5" />
@@ -214,11 +234,11 @@ const urgencyClass = (a) => {
                   </div>
 
                   <div class="min-w-0 flex-1">
-                    <p class="font-semibold text-[14px] truncate">{{ a.title }}</p>
-                    <p class="text-[12px] text-gray mt-0.5">กำหนดส่ง {{ a.due_date }}</p>
+                    <p class="font-semibold text-[14px] text-dark truncate">{{ a.title }}</p>
+                    <p class="text-[12px] text-dark/70 mt-0.5 truncate">กำหนดส่ง {{ a.due_date }}</p>
                   </div>
 
-                  <span class="shrink-0 inline-flex items-center gap-1 border-[3px] border-dark rounded-xl px-2 py-1 text-[11px] font-mono font-bold"
+                  <span class="shrink-0 inline-flex items-center gap-1 border-2 border-dark rounded-xl px-2 py-1 text-[11px] font-mono font-bold whitespace-nowrap"
                     :class="urgencyClass(a).chip">
                     {{ timeText(a) }}
                   </span>
@@ -226,28 +246,77 @@ const urgencyClass = (a) => {
                 </router-link>
               </li>
             </ul>
+
+            <!-- เปลี่ยนหน้า: เลยกำหนด -->
+            <div v-if="overdueTotalPages > 1" class="mt-4 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                aria-label="หน้าก่อนหน้า (งานเลยกำหนด)"
+                :disabled="overduePage === 1"
+                class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                       hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition"
+                @click="overduePage--"
+              >
+                <ChevronLeft :size="16" :stroke-width="3" />
+              </button>
+
+              <button
+                v-for="p in overdueTotalPages"
+                :key="p"
+                type="button"
+                :aria-current="p === overduePage ? 'page' : undefined"
+                class="min-w-[40px] h-10 px-2 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition"
+                :class="p === overduePage
+                  ? 'bg-orange text-dark shadow-offset-xs'
+                  : 'bg-white text-dark hover:bg-gray-light hover:-translate-y-0.5'"
+                @click="overduePage = p"
+              >
+                {{ p }}
+              </button>
+
+              <button
+                type="button"
+                aria-label="หน้าถัดไป (งานเลยกำหนด)"
+                :disabled="overduePage === overdueTotalPages"
+                class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                       hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition"
+                @click="overduePage++"
+              >
+                <ChevronRight :size="16" :stroke-width="3" />
+              </button>
+            </div>
           </section>
 
           <!-- กลุ่ม: ใกล้ครบกำหนด -->
           <section v-if="upcoming.length">
-            <h3 class="font-mali font-bold text-[17px] mb-3 flex items-center gap-2">
-              <CalendarClock :size="20" :stroke-width="2.5" class="text-purple" />
-              ใกล้กำหนดส่ง
-              <span class="font-mono text-[12px] bg-purple-light border-2 border-dark rounded-full px-2 py-0.5">
-                {{ upcoming.length }}
-              </span>
-            </h3>
+            <div class="flex items-center justify-between gap-3 mb-3 flex-wrap">
+              <h3 class="font-mali font-bold text-[17px] flex items-center gap-2">
+                <CalendarClock :size="20" :stroke-width="2.5" class="text-purple-dark" />
+                ใกล้กำหนดส่ง
+                <span class="font-mono text-[12px] bg-purple-light border-2 border-dark rounded-full px-2 py-0.5 tabular-nums">
+                  {{ upcoming.length }}
+                </span>
+              </h3>
+              <button
+                type="button"
+                class="inline-flex items-center gap-1 text-[12.5px] font-bold text-purple-dark hover:underline"
+                @click="emit('go-tab', 'assignments')"
+              >
+                ดูงานทั้งหมด
+                <ArrowRight :size="13" :stroke-width="2.5" />
+              </button>
+            </div>
 
             <ul class="grid grid-cols-1 md:grid-cols-2 gap-3">
-              <li v-for="a in pagedUpcoming" :key="a.id">
+              <li v-for="a in pagedUpcoming" :key="`${a.kind}-${a.id}`">
                 <router-link
                   :to="linkFor(a)"
-                  class="group flex items-center gap-3 border-[3px] border-dark rounded-2xl px-3 py-3
-                         shadow-[4px_4px_0_#1a1a1a] hover:-translate-y-1 hover:shadow-[6px_6px_0_#1a1a1a] transition"
+                  class="group flex items-center gap-3 border-3 border-dark rounded-2xl px-3.5 py-3
+                         shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
                   :class="urgencyClass(a).card"
                 >
                   <div
-                    class="w-10 h-10 shrink-0 rounded-xl border-[3px] border-dark flex items-center justify-center"
+                    class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark flex items-center justify-center"
                     :class="urgencyClass(a).icon"
                   >
                     <FileQuestion v-if="a.kind === 'quiz'" :size="20" :stroke-width="2.5" />
@@ -255,11 +324,11 @@ const urgencyClass = (a) => {
                   </div>
 
                   <div class="min-w-0 flex-1">
-                    <p class="font-semibold text-[14px] truncate">{{ a.title }}</p>
-                    <p class="text-[12px] text-gray mt-0.5">กำหนดส่ง {{ a.due_date }}</p>
+                    <p class="font-semibold text-[14px] text-dark truncate">{{ a.title }}</p>
+                    <p class="text-[12px] text-gray mt-0.5 truncate">กำหนดส่ง {{ a.due_date }}</p>
                   </div>
 
-                  <span class="shrink-0 inline-flex items-center gap-1 border-[3px] border-dark rounded-xl px-2 py-1 text-[11px] font-mono font-bold"
+                  <span class="shrink-0 inline-flex items-center gap-1 border-2 border-dark rounded-xl px-2 py-1 text-[11px] font-mono font-bold whitespace-nowrap"
                     :class="urgencyClass(a).chip">
                     {{ timeText(a) }}
                   </span>
@@ -267,6 +336,45 @@ const urgencyClass = (a) => {
                 </router-link>
               </li>
             </ul>
+
+            <!-- เปลี่ยนหน้า: ใกล้กำหนดส่ง -->
+            <div v-if="upcomingTotalPages > 1" class="mt-4 flex items-center justify-center gap-2">
+              <button
+                type="button"
+                aria-label="หน้าก่อนหน้า (งานใกล้กำหนดส่ง)"
+                :disabled="upcomingPage === 1"
+                class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                       hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition"
+                @click="upcomingPage--"
+              >
+                <ChevronLeft :size="16" :stroke-width="3" />
+              </button>
+
+              <button
+                v-for="p in upcomingTotalPages"
+                :key="p"
+                type="button"
+                :aria-current="p === upcomingPage ? 'page' : undefined"
+                class="min-w-[40px] h-10 px-2 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition"
+                :class="p === upcomingPage
+                  ? 'bg-orange text-dark shadow-offset-xs'
+                  : 'bg-white text-dark hover:bg-gray-light hover:-translate-y-0.5'"
+                @click="upcomingPage = p"
+              >
+                {{ p }}
+              </button>
+
+              <button
+                type="button"
+                aria-label="หน้าถัดไป (งานใกล้กำหนดส่ง)"
+                :disabled="upcomingPage === upcomingTotalPages"
+                class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                       hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition"
+                @click="upcomingPage++"
+              >
+                <ChevronRight :size="16" :stroke-width="3" />
+              </button>
+            </div>
           </section>
         </template>
       </div>

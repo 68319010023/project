@@ -1,36 +1,77 @@
 <script setup>
-import { ref, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { Sparkles, RefreshCw, AlertTriangle, Lightbulb, Check, Copy } from 'lucide-vue-next'
 import { supabase } from '../../lib/supabase.js'
+import { toast } from '../../composables/useToast.js'
 
 const props = defineProps({
   classroomId: { type: String, required: true },
+  workCount: { type: Number, default: 0 },
+  submissionCount: { type: Number, default: 0 },
+  latestActivityAt: { type: Number, default: null },
 })
 
 const result = ref(null)
 const updatedAt = ref(null)
+const loadingCache = ref(true)
 const loading = ref(false)
 const error = ref('')
-const steps = ref([])      // [{ key, text, done }]
+const steps = ref([])
 const elapsed = ref(0)
 const copied = ref(false)
+
 let timer = null
+let abortController = null
+let lastGeneratedCounts = null
+
+const isStale = computed(() => {
+  if (!result.value || !updatedAt.value || loading.value) return false
+  if (lastGeneratedCounts) {
+    if (
+      lastGeneratedCounts.workCount !== props.workCount ||
+      lastGeneratedCounts.submissionCount !== props.submissionCount
+    ) {
+      return true
+    }
+  }
+  if (props.latestActivityAt) {
+    const summaryMs = new Date(updatedAt.value).getTime()
+    if (!Number.isNaN(summaryMs) && props.latestActivityAt > summaryMs + 5000) {
+      return true
+    }
+  }
+  return false
+})
 
 onMounted(async () => {
-  // แสดงผลล่าสุดที่เก็บไว้ทันที ไม่ต้องรอ AI
-  const { data } = await supabase
-    .from('ai_summaries')
-    .select('result, updated_at')
-    .eq('classroom_id', props.classroomId)
-    .maybeSingle()
-  if (data) {
-    result.value = data.result
-    updatedAt.value = data.updated_at
+  loadingCache.value = true
+  try {
+    const { data } = await supabase
+      .from('ai_summaries')
+      .select('result, updated_at')
+      .eq('classroom_id', props.classroomId)
+      .maybeSingle()
+    if (data) {
+      result.value = data.result
+      updatedAt.value = data.updated_at
+    }
+  } catch (err) {
+    console.error('load ai_summaries cache error:', err)
+  } finally {
+    loadingCache.value = false
   }
 })
-onBeforeUnmount(() => clearInterval(timer))
+
+onBeforeUnmount(() => {
+  clearInterval(timer)
+  if (abortController) {
+    abortController.abort()
+    abortController = null
+  }
+})
 
 function onEvent(e) {
+  if (!e || typeof e !== 'object') return
   if (e.type === 'stage') {
     const last = steps.value[steps.value.length - 1]
     if (last && last.key === e.key) {
@@ -43,8 +84,21 @@ function onEvent(e) {
     steps.value.forEach((s) => (s.done = true))
     result.value = e.data
     updatedAt.value = e.updated_at ?? new Date().toISOString()
+    lastGeneratedCounts = {
+      workCount: props.workCount,
+      submissionCount: props.submissionCount,
+    }
   } else if (e.type === 'error') {
-    error.value = e.message
+    error.value = e.message || 'สรุปไม่สำเร็จ กรุณาลองใหม่'
+  }
+}
+
+function parseLineSafe(line) {
+  if (!line) return
+  try {
+    onEvent(JSON.parse(line))
+  } catch (err) {
+    console.warn('skip malformed NDJSON line:', err)
   }
 }
 
@@ -55,6 +109,7 @@ async function generate() {
   steps.value = []
   elapsed.value = 0
   timer = setInterval(() => elapsed.value++, 1000)
+  abortController = new AbortController()
 
   try {
     const { data: { session } } = await supabase.auth.getSession()
@@ -62,6 +117,7 @@ async function generate() {
 
     const res = await fetch(`${supabase.supabaseUrl}/functions/v1/summarize-classroom`, {
       method: 'POST',
+      signal: abortController.signal,
       headers: {
         'Content-Type': 'application/json',
         Authorization: `Bearer ${session.access_token}`,
@@ -75,8 +131,9 @@ async function generate() {
       throw new Error(body?.error ?? 'สรุปไม่สำเร็จ กรุณาลองใหม่')
     }
 
-    // อ่านสถานะที่ฟังก์ชันส่งมาทีละบรรทัด
-    const reader = res.body.getReader()
+    const reader = res.body?.getReader()
+    if (!reader) throw new Error('ไม่สามารถอ่านข้อมูลสรุปได้ กรุณาลองใหม่')
+
     const decoder = new TextDecoder()
     let buf = ''
     while (true) {
@@ -87,14 +144,18 @@ async function generate() {
       while ((i = buf.indexOf('\n')) >= 0) {
         const line = buf.slice(0, i).trim()
         buf = buf.slice(i + 1)
-        if (line) onEvent(JSON.parse(line))
+        parseLineSafe(line)
       }
     }
+    const remaining = (buf + decoder.decode()).trim()
+    if (remaining) parseLineSafe(remaining)
   } catch (e) {
+    if (e?.name === 'AbortError') return
     console.error('generate summary failed:', e)
     error.value = e.message || 'สรุปไม่สำเร็จ กรุณาลองใหม่'
   } finally {
     clearInterval(timer)
+    abortController = null
     loading.value = false
   }
 }
@@ -107,19 +168,26 @@ async function copyText() {
     r.concerns?.length ? '\nประเด็นที่ควรจับตา\n' + r.concerns.map((c) => `- ${c}`).join('\n') : '',
     r.suggestions?.length ? '\nข้อเสนอแนะ\n' + r.suggestions.map((s) => `- ${s}`).join('\n') : '',
   ].join('\n')
-  await navigator.clipboard.writeText(text)
-  copied.value = true
-  setTimeout(() => (copied.value = false), 1500)
+
+  try {
+    await navigator.clipboard.writeText(text)
+    copied.value = true
+    toast.success('คัดลอกผลสรุปเรียบร้อยแล้ว')
+    setTimeout(() => (copied.value = false), 1500)
+  } catch (err) {
+    console.error('copyText failed:', err)
+    toast.error('คัดลอกไม่สำเร็จ กรุณาลองใหม่')
+  }
 }
 </script>
 
 <template>
   <div class="max-w-[1000px] mx-auto px-4 sm:px-6 pb-8">
-    <section class="bg-white border-[3px] border-dark rounded-2xl shadow-[6px_6px_0_#1a1a1a] p-6 flex flex-col gap-5">
+    <section class="bg-white border-3 border-dark rounded-2xl shadow-offset p-5 sm:p-6 flex flex-col gap-5">
 
       <!-- หัวการ์ด -->
       <div class="flex items-start gap-3 flex-wrap">
-        <div class="w-11 h-11 shrink-0 rounded-xl border-[3px] border-dark bg-purple-light flex items-center justify-center -rotate-3">
+        <div class="w-11 h-11 shrink-0 rounded-xl border-3 border-dark bg-purple-light flex items-center justify-center -rotate-3">
           <Sparkles :size="20" :stroke-width="2.5" />
         </div>
         <div class="flex-1 min-w-0">
@@ -134,27 +202,44 @@ async function copyText() {
 
         <div class="flex items-center gap-2">
           <button v-if="result && !loading" type="button" @click="copyText"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border-2 border-dark bg-white text-[12.5px] font-bold hover:bg-gray-light transition">
+            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 border-dark bg-white text-[12.5px] font-bold hover:bg-gray-light transition">
             <Check v-if="copied" :size="13" :stroke-width="3" />
             <Copy v-else :size="13" :stroke-width="2.5" />
             {{ copied ? 'คัดลอกแล้ว' : 'คัดลอก' }}
           </button>
-          <button type="button" @click="generate" :disabled="loading"
-            class="inline-flex items-center gap-2 px-4 py-2 rounded-lg border-2 border-dark bg-orange text-dark font-bold text-[13px]
-                   shadow-[3px_3px_0_#1a1a1a] hover:-translate-y-0.5 transition disabled:opacity-60 disabled:pointer-events-none">
+          <button type="button" @click="generate" :disabled="loading || loadingCache"
+            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[13px]
+                   shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-60 disabled:pointer-events-none">
             <RefreshCw :size="14" :stroke-width="2.5" :class="loading ? 'animate-spin' : ''" />
             {{ loading ? 'กำลังสรุป...' : result ? 'สรุปใหม่' : 'สรุปด้วย AI' }}
           </button>
         </div>
       </div>
 
+      <!-- แจ้งเตือนเมื่อข้อมูลห้องเปลี่ยนแปลงหลังสรุปล่าสุด -->
+      <div v-if="isStale"
+        class="inline-flex items-center gap-2 text-[12.5px] font-semibold text-dark bg-[#fff0d6] border-2 border-dark rounded-xl px-3.5 py-2.5">
+        <AlertTriangle :size="15" :stroke-width="2.5" class="shrink-0" />
+        มีงานหรือการส่งงานใหม่เพิ่มเติมหลังสรุปล่าสุด กด "สรุปใหม่" เพื่ออัปเดตข้อมูลล่าสุด
+      </div>
+
       <p v-if="error" role="alert"
-        class="text-[13px] text-red-600 border-2 border-red-600 bg-red-50 rounded-lg px-3 py-2">
+        class="text-[13px] text-danger-text font-medium border-2 border-danger bg-red-50 rounded-xl px-3.5 py-2.5">
         {{ error }}
       </p>
 
+      <!-- Skeleton ระหว่างโหลด cache ครั้งแรก -->
+      <div v-if="loadingCache" class="space-y-3 animate-pulse">
+        <div class="h-4 w-full bg-gray-200 rounded" />
+        <div class="h-4 w-5/6 bg-gray-100 rounded" />
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 pt-2">
+          <div class="h-24 rounded-xl bg-gray-100 border-2 border-dark/15" />
+          <div class="h-24 rounded-xl bg-gray-100 border-2 border-dark/15" />
+        </div>
+      </div>
+
       <!-- ความคืบหน้าระหว่างรอ -->
-      <div v-if="loading" class="rounded-xl border-2 border-dark bg-[#fff0d6] p-4 flex flex-col gap-2.5" aria-live="polite">
+      <div v-else-if="loading" class="rounded-xl border-2 border-dark bg-[#fff0d6] p-4 flex flex-col gap-2.5" aria-live="polite">
         <ul class="flex flex-col gap-2">
           <li v-for="s in steps" :key="s.key" class="flex items-center gap-2.5 text-[13px] text-dark">
             <span class="w-5 h-5 shrink-0 rounded-full border-2 border-dark flex items-center justify-center"
@@ -166,21 +251,21 @@ async function copyText() {
           </li>
           <li v-if="steps.length === 0" class="text-[13px] text-gray">กำลังเชื่อมต่อ...</li>
         </ul>
-        <p class="text-[11.5px] text-gray font-mono">ใช้เวลาแล้ว {{ elapsed }} วินาที</p>
+        <p class="text-[11.5px] text-gray font-mono tabular-nums">ใช้เวลาแล้ว {{ elapsed }} วินาที</p>
       </div>
 
       <!-- ยังไม่มีผล -->
-      <p v-if="!result && !loading && !error"
+      <p v-if="!loadingCache && !result && !loading && !error"
         class="border-2 border-dashed border-dark/30 rounded-xl p-6 text-center text-[13px] text-gray">
-        กดปุ่มเพื่อให้ AI สรุปอัตราการส่งงาน คะแนน และประเด็นที่ควรจับตาของห้องนี้
+        กดปุ่ม "สรุปด้วย AI" เพื่อให้ AI ช่วยวิเคราะห์อัตราการส่งงาน คะแนน และประเด็นที่ควรจับตาของห้องนี้
       </p>
 
-      <!-- ผลสรุป (จางลงระหว่างสรุปใหม่) -->
-      <div v-if="result" class="flex flex-col gap-4 transition-opacity" :class="loading ? 'opacity-40' : ''">
+      <!-- ผลสรุป -->
+      <div v-if="!loadingCache && result" class="flex flex-col gap-4 transition-opacity" :class="loading ? 'opacity-40' : ''">
         <p class="text-[14.5px] text-dark leading-relaxed whitespace-pre-wrap">{{ result.summary }}</p>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div v-if="result.concerns?.length" class="rounded-xl border-[3px] border-dark bg-[#fff0d6] p-4">
+          <div v-if="result.concerns?.length" class="rounded-xl border-3 border-dark bg-[#fff0d6] p-4">
             <p class="flex items-center gap-1.5 text-[13px] font-bold text-dark mb-2">
               <AlertTriangle :size="15" :stroke-width="2.5" /> ประเด็นที่ควรจับตา
             </p>
@@ -189,7 +274,7 @@ async function copyText() {
             </ul>
           </div>
 
-          <div v-if="result.suggestions?.length" class="rounded-xl border-[3px] border-dark bg-[#c8e6c9] p-4">
+          <div v-if="result.suggestions?.length" class="rounded-xl border-3 border-dark bg-[#c8e6c9] p-4">
             <p class="flex items-center gap-1.5 text-[13px] font-bold text-dark mb-2">
               <Lightbulb :size="15" :stroke-width="2.5" /> ข้อเสนอแนะ
             </p>
@@ -198,7 +283,11 @@ async function copyText() {
             </ul>
           </div>
         </div>
+
+        <p class="text-[11.5px] text-gray border-t-2 border-dashed border-dark/20 pt-2.5">
+          สรุปจากสถิติภาพรวมในห้องเรียนนี้ · AI อาจคลาดเคลื่อน ครูควรใช้ดุลยพินิจประกอบการตัดสินใจ
+        </p>
       </div>
     </section>
   </div>
-</template> 
+</template>

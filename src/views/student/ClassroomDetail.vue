@@ -1,5 +1,6 @@
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useClassroomDetail } from '../../composables/useClassroomDetail.js'
 import { useAuth } from '../../composables/useAuth.js'
 import AppNavbar from '../../components/AppNavbar.vue'
@@ -8,6 +9,7 @@ import TabNav from '../../components/TabNav.vue'
 import Overview from '../../components/student/Overview.vue'
 import Members from '../../components/student/Members.vue'
 import Assignments from '../../components/student/Assignments.vue'
+import TutorChat from '../../components/student/TutorChat.vue'
 
 const props = defineProps({
   classroomId: { type: String, required: true },
@@ -22,13 +24,50 @@ const {
   quizSubmissions, quizSubmissionsLoading,
   memberCount, assignmentCount, dueSoonCount,
   mySubmittedCount, upcomingAssignments, isLate,
-  loadAll, loadQuizzes, loadQuizSubmissions,
-  formatDate,
+  loadAll, formatDate,
 } = useClassroomDetail(props.classroomId)
 
+const route = useRoute()
+const router = useRouter()
 const { user } = useAuth()
 
-const activeTab = ref('overview')
+const STUDENT_TABS = [
+  { id: 'overview', label: 'ภาพรวม' },
+  { id: 'members', label: 'สมาชิก' },
+  { id: 'assignments', label: 'การบ้าน' },
+  { id: 'tutor', label: 'AI ติวเตอร์', icon: 'sparkles', accent: true },
+]
+const VALID_TABS = STUDENT_TABS.map((t) => t.id)
+
+function resolveTab(tabQuery) {
+  return typeof tabQuery === 'string' && VALID_TABS.includes(tabQuery) ? tabQuery : 'overview'
+}
+
+const activeTab = ref(resolveTab(route.query.tab))
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    const resolved = resolveTab(tab)
+    if (activeTab.value !== resolved) activeTab.value = resolved
+  }
+)
+
+watch(activeTab, (tab) => {
+  const current = resolveTab(route.query.tab)
+  if (current === tab && (tab !== 'overview' || !route.query.tab)) return
+  const nextQuery = { ...route.query }
+  if (tab === 'overview') delete nextQuery.tab
+  else nextQuery.tab = tab
+  router.replace({ query: nextQuery })
+})
+
+const mySubmittedCountRef = computed(() =>
+  user.value?.id ? mySubmittedCount(user.value.id).value : 0
+)
+const myUpcomingAssignments = computed(() =>
+  user.value?.id ? upcomingAssignments(user.value.id).value : []
+)
 
 function mySubmissionFor(assignmentId) {
   return submissions.value.find(
@@ -43,12 +82,8 @@ function myQuizSubmissionFor(quizId) {
 }
 
 onMounted(async () => {
-  loadAll()
-  await loadQuizzes()
-  await loadQuizSubmissions()
+  await loadAll()
 })
-
-
 </script>
 
 <template>
@@ -58,51 +93,85 @@ onMounted(async () => {
       { label: classroom?.name ?? '...' }
     ]" />
 
-    <!-- Skeleton loading: เลียนแบบโครงหน้าจริง (hero + tab + content) -->
+    <!-- Skeleton loading -->
     <div v-if="loading" class="animate-pulse">
-      <div class="border-b-3 border-dark px-6 py-10 bg-gray-light">
+      <div class="border-b-3 border-dark px-4 sm:px-6 py-8 sm:py-10 bg-gray-light">
         <div class="max-w-[1000px] mx-auto">
-          <div class="h-8 w-48 bg-gray-300 rounded-lg"></div>
-          <div class="h-5 w-24 bg-gray-300 rounded-full mt-3"></div>
+          <div class="h-8 w-48 bg-gray-300 rounded-lg" />
+          <div class="h-5 w-24 bg-gray-300 rounded-full mt-3" />
         </div>
       </div>
-      <div class="border-b-3 border-dark bg-white px-6 flex gap-6 max-w-[1000px] mx-auto">
-        <div class="h-11 w-20 bg-gray-200 rounded my-3"></div>
-        <div class="h-11 w-20 bg-gray-200 rounded my-3"></div>
-        <div class="h-11 w-20 bg-gray-200 rounded my-3"></div>
+      <div class="border-b-3 border-dark bg-dark px-4 sm:px-6">
+        <div class="max-w-[1000px] mx-auto flex gap-3 py-2.5">
+          <div class="h-9 w-20 bg-white/20 rounded-lg" />
+          <div class="h-9 w-20 bg-white/10 rounded-lg" />
+          <div class="h-9 w-20 bg-white/10 rounded-lg" />
+          <div class="h-9 w-24 bg-white/10 rounded-lg" />
+        </div>
       </div>
-      <div class="max-w-[1000px] mx-auto px-6 py-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div v-for="n in 3" :key="n" class="h-[120px] border-3 border-dark rounded-xl bg-gray-light"></div>
+      <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="sm:col-span-2 h-[150px] border-3 border-dark rounded-2xl bg-white" />
+        <div class="h-[150px] border-3 border-dark rounded-2xl bg-white" />
       </div>
     </div>
 
-    <div v-else-if="!classroom" class="flex flex-col items-center gap-4 text-center py-20">
-      <p class="text-gray text-[15px]">ไม่พบห้องเรียนนี้</p>
-      <router-link to="/student"
-        class="px-5 py-2.5 rounded-lg border-2 border-dark bg-purple text-dark font-semibold text-[14px] shadow-offset-sm hover:-translate-y-0.5 transition">
-        กลับหน้ารวมห้องเรียน
-      </router-link>
+    <div v-else-if="!classroom" class="flex flex-col items-center gap-4 text-center py-20 px-4">
+      <div class="bg-white border-3 border-dark rounded-2xl shadow-offset p-8 max-w-md w-full flex flex-col items-center gap-4">
+        <p class="font-mali font-bold text-lg text-dark">ไม่พบห้องเรียนนี้</p>
+        <p class="text-gray text-[13.5px]">ห้องเรียนอาจถูกลบไปแล้ว หรือคุณไม่ได้เป็นสมาชิกของห้องนี้</p>
+        <router-link to="/student"
+          class="px-5 py-2.5 rounded-xl border-2 border-dark bg-purple text-dark font-bold text-[14px] shadow-offset-sm hover:-translate-y-0.5 transition">
+          กลับหน้ารวมห้องเรียน
+        </router-link>
+      </div>
     </div>
 
     <template v-else>
-
       <HeroSection :classroom="classroom" :classroom-id="classroomId" />
 
-      <TabNav v-model:active-tab="activeTab" />
-      <div v-reveal>
-        <Overview v-if="activeTab === 'overview'" :classroom-id="classroomId" :member-count="memberCount"
-          :assignment-count="assignmentCount" :submitted-count="user ? mySubmittedCount(user.id).value : 0"
-          :due-soon-count="dueSoonCount" :upcoming-assignments="user ? upcomingAssignments(user.id).value : []"
-          :loading="loading || membersLoading || assignmentsLoading || submissionsLoading"
-          @go-tab="activeTab = $event" />
+      <TabNav v-model:active-tab="activeTab" :tabs="STUDENT_TABS" />
 
-        <Members v-else-if="activeTab === 'members'" :classroom="classroom" :members="members"
-          :current-user-id="user?.id" :members-loading="membersLoading" />
+      <div>
+        <Overview
+          v-if="activeTab === 'overview'"
+          :classroom-id="classroomId"
+          :member-count="memberCount"
+          :assignment-count="assignmentCount"
+          :submitted-count="mySubmittedCountRef"
+          :due-soon-count="dueSoonCount"
+          :upcoming-assignments="myUpcomingAssignments"
+          :loading="loading || membersLoading || assignmentsLoading || submissionsLoading || quizzesLoading || quizSubmissionsLoading"
+          @go-tab="activeTab = $event"
+        />
 
-        <Assignments v-else-if="activeTab === 'assignments'" :classroom-id="classroomId" :assignments="assignments"
-          :assignments-loading="assignmentsLoading" :submissions-loading="submissionsLoading"
-          :my-submission-for="mySubmissionFor" :format-date="formatDate" :is-late="isLate" :quizzes="quizzes"
-          :quizzes-loading="quizzesLoading || quizSubmissionsLoading" :my-quiz-submission-for="myQuizSubmissionFor" />
+        <Members
+          v-else-if="activeTab === 'members'"
+          :classroom="classroom"
+          :members="members"
+          :current-user-id="user?.id"
+          :members-loading="membersLoading"
+        />
+
+        <Assignments
+          v-else-if="activeTab === 'assignments'"
+          :classroom-id="classroomId"
+          :assignments="assignments"
+          :assignments-loading="assignmentsLoading"
+          :submissions-loading="submissionsLoading"
+          :my-submission-for="mySubmissionFor"
+          :format-date="formatDate"
+          :is-late="isLate"
+          :quizzes="quizzes"
+          :quizzes-loading="quizzesLoading || quizSubmissionsLoading"
+          :my-quiz-submission-for="myQuizSubmissionFor"
+        />
+
+        <TutorChat
+          v-else-if="activeTab === 'tutor'"
+          :classroom-id="classroomId"
+          :classroom="classroom"
+          :assignments="assignments"
+        />
       </div>
     </template>
   </div>

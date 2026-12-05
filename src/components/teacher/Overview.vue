@@ -17,7 +17,6 @@ const props = defineProps({
 
 const emit = defineEmits(['go-tab'])
 
-// ---------- รวมการบ้าน + Quiz เป็นรายการเดียว พร้อมนับจำนวนส่ง/รอตรวจ ----------
 const items = computed(() => {
   const a = props.assignments.map((x) => {
     const subs = props.submissions.filter((s) => s.assignment_id === x.id && s.submitted_at)
@@ -27,7 +26,6 @@ const items = computed(() => {
       title: x.title,
       due_date: x.due_date,
       submitted: subs.length,
-      // ยังไม่มีคะแนน = ยังไม่ได้ตรวจ
       pending: subs.filter((s) => s.score == null).length,
     }
   })
@@ -39,7 +37,6 @@ const items = computed(() => {
       title: x.title,
       due_date: x.due_date,
       submitted: subs.length,
-      // is_graded = false คือมีข้ออัตนัยที่ครูยังไม่ได้ตรวจ
       pending: subs.filter((s) => !s.is_graded).length,
     }
   })
@@ -49,7 +46,6 @@ const items = computed(() => {
 const totalPending = computed(() => items.value.reduce((sum, i) => sum + i.pending, 0))
 const hasWork = computed(() => items.value.length > 0)
 
-// ---------- รายการงานที่ต้องตรวจ (แบ่งหน้า) ----------
 const pendingItems = computed(() =>
   items.value.filter((i) => i.pending > 0).sort((a, b) => b.pending - a.pending)
 )
@@ -61,9 +57,10 @@ const pagedPending = computed(() => {
   const start = (page.value - 1) * pageSize
   return pendingItems.value.slice(start, start + pageSize)
 })
-watch(totalPages, (n) => { if (page.value > n) page.value = n })
+watch(totalPages, (n) => {
+  if (page.value > n) page.value = n
+})
 
-// ---------- ใกล้ครบกำหนด และยังมีคนไม่ส่ง ----------
 const dueSoonMissing = computed(() => {
   const now = new Date()
   return items.value
@@ -82,7 +79,6 @@ const dueSoonMissing = computed(() => {
     .slice(0, 4)
 })
 
-// ---------- helper ----------
 const linkFor = (i) =>
   i.kind === 'quiz'
     ? { name: 'teacher-quiz-detail', params: { id: props.classroomId, quizId: i.id } }
@@ -109,11 +105,15 @@ const quizTotal = computed(() => props.quizzes.length)
 </script>
 
 <template>
-  <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-8">
+  <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
     <!-- Loading -->
-    <div v-if="loading" class="grid grid-cols-1 sm:grid-cols-3 gap-4">
-      <div class="sm:col-span-2 h-[150px] border-[3px] border-dark rounded-2xl bg-gray-light animate-pulse" />
-      <div class="h-[150px] border-[3px] border-dark rounded-2xl bg-gray-light animate-pulse" />
+    <div v-if="loading" class="grid grid-cols-1 sm:grid-cols-3 gap-4 animate-pulse">
+      <div class="sm:col-span-2 h-[196px] border-3 border-dark rounded-2xl bg-white" />
+      <div class="grid grid-cols-1 min-[420px]:grid-cols-3 sm:grid-cols-1 gap-3">
+        <div class="h-[60px] border-3 border-dark rounded-2xl bg-white" />
+        <div class="h-[60px] border-3 border-dark rounded-2xl bg-white" />
+        <div class="h-[60px] border-3 border-dark rounded-2xl bg-white" />
+      </div>
     </div>
 
     <template v-else>
@@ -122,8 +122,8 @@ const quizTotal = computed(() => props.quizzes.length)
         <!-- การ์ดใหญ่: รอตรวจ -->
         <button
           type="button"
-          class="sm:col-span-2 text-left border-[3px] border-dark rounded-2xl p-5
-                 shadow-[6px_6px_0_#1a1a1a] hover:-translate-y-1 hover:shadow-[8px_8px_0_#1a1a1a] transition"
+          class="sm:col-span-2 text-left border-3 border-dark rounded-2xl p-5
+                 shadow-offset hover:-translate-y-1 hover:shadow-offset-lg transition"
           :class="totalPending > 0 ? 'bg-[#ffd699]' : 'bg-[#c8e6c9]'"
           @click="emit('go-tab', 'assignments')"
         >
@@ -135,12 +135,12 @@ const quizTotal = computed(() => props.quizzes.length)
             </span>
           </div>
 
-          <div class="flex items-end gap-2">
-            <span class="text-[48px] leading-none font-bold">{{ totalPending }}</span>
-            <span class="text-[18px] leading-none font-bold text-dark/60 mb-1">ชิ้น</span>
+          <div class="flex items-end gap-2 tabular-nums">
+            <span class="text-[44px] sm:text-[48px] leading-none font-bold">{{ totalPending }}</span>
+            <span class="text-[18px] leading-none font-bold text-dark/65 mb-1">ชิ้น</span>
           </div>
 
-          <p class="text-[13px] mt-3 font-medium flex items-center gap-1.5">
+          <p class="text-[13px] mt-3 font-medium flex items-center gap-1.5 text-dark">
             <template v-if="!hasWork">ยังไม่ได้สร้างงานในห้องนี้</template>
             <template v-else-if="totalPending > 0">
               ไปที่แท็บการบ้านเพื่อเริ่มตรวจ
@@ -150,54 +150,69 @@ const quizTotal = computed(() => props.quizzes.length)
           </p>
         </button>
 
-        <!-- การ์ดเล็ก -->
-        <div class="grid grid-cols-3 sm:grid-cols-1 gap-4">
-          <div class="bg-white border-[3px] border-dark rounded-2xl px-3 sm:px-4 py-3 flex items-center gap-3
-                      shadow-[5px_5px_0_#1a1a1a] hover:-translate-y-1 transition">
-            <div class="w-10 h-10 shrink-0 rounded-xl border-[3px] border-dark bg-[#f8bbd0] flex items-center justify-center">
-              <Users :size="20" :stroke-width="2.5" />
+        <!-- การ์ดเล็ก (ปุ่มลัดไปยังแท็บ) -->
+        <div class="grid grid-cols-1 min-[420px]:grid-cols-3 sm:grid-cols-1 gap-3 sm:gap-3.5">
+          <button
+            type="button"
+            class="bg-white border-3 border-dark rounded-2xl px-3.5 py-3 flex items-center gap-3 text-left
+                   shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
+            @click="emit('go-tab', 'members')"
+          >
+            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#f8bbd0] flex items-center justify-center">
+              <Users :size="18" :stroke-width="2.5" />
             </div>
-            <div>
-              <p class="text-[22px] leading-none font-bold">{{ memberCount }}</p>
-              <p class="text-[12px] text-gray mt-1">นักเรียน</p>
+            <div class="min-w-0 flex-1">
+              <p class="text-[20px] sm:text-[22px] leading-none font-bold tabular-nums">{{ memberCount }}</p>
+              <p class="text-[12px] text-gray mt-1 truncate">นักเรียน</p>
             </div>
-          </div>
+            <ChevronRight :size="16" :stroke-width="2.5" class="shrink-0 text-gray hidden sm:block" />
+          </button>
 
-          <div class="bg-white border-[3px] border-dark rounded-2xl px-3 sm:px-4 py-3 flex items-center gap-3
-                      shadow-[5px_5px_0_#1a1a1a] hover:-translate-y-1 transition">
-            <div class="w-10 h-10 shrink-0 rounded-xl border-[3px] border-dark bg-[#bbdefb] flex items-center justify-center">
-              <ClipboardList :size="20" :stroke-width="2.5" />
+          <button
+            type="button"
+            class="bg-white border-3 border-dark rounded-2xl px-3.5 py-3 flex items-center gap-3 text-left
+                   shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
+            @click="emit('go-tab', 'assignments')"
+          >
+            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#bbdefb] flex items-center justify-center">
+              <ClipboardList :size="18" :stroke-width="2.5" />
             </div>
-            <div>
-              <p class="text-[22px] leading-none font-bold">{{ assignmentTotal }}</p>
-              <p class="text-[12px] text-gray mt-1">การบ้าน</p>
+            <div class="min-w-0 flex-1">
+              <p class="text-[20px] sm:text-[22px] leading-none font-bold tabular-nums">{{ assignmentTotal }}</p>
+              <p class="text-[12px] text-gray mt-1 truncate">การบ้าน</p>
             </div>
-          </div>
+            <ChevronRight :size="16" :stroke-width="2.5" class="shrink-0 text-gray hidden sm:block" />
+          </button>
 
-          <div class="bg-white border-[3px] border-dark rounded-2xl px-3 sm:px-4 py-3 flex items-center gap-3
-                      shadow-[5px_5px_0_#1a1a1a] hover:-translate-y-1 transition">
-            <div class="w-10 h-10 shrink-0 rounded-xl border-[3px] border-dark bg-purple-light flex items-center justify-center">
-              <FileQuestion :size="20" :stroke-width="2.5" />
+          <button
+            type="button"
+            class="bg-white border-3 border-dark rounded-2xl px-3.5 py-3 flex items-center gap-3 text-left
+                   shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
+            @click="emit('go-tab', 'assignments')"
+          >
+            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-purple-light flex items-center justify-center">
+              <FileQuestion :size="18" :stroke-width="2.5" />
             </div>
-            <div>
-              <p class="text-[22px] leading-none font-bold">{{ quizTotal }}</p>
-              <p class="text-[12px] text-gray mt-1">Quiz</p>
+            <div class="min-w-0 flex-1">
+              <p class="text-[20px] sm:text-[22px] leading-none font-bold tabular-nums">{{ quizTotal }}</p>
+              <p class="text-[12px] text-gray mt-1 truncate">Quiz</p>
             </div>
-          </div>
+            <ChevronRight :size="16" :stroke-width="2.5" class="shrink-0 text-gray hidden sm:block" />
+          </button>
         </div>
       </div>
 
       <!-- ยังไม่มีงานเลย -->
       <div
         v-if="!hasWork"
-        class="mt-8 border-[3px] border-dashed border-dark/30 rounded-2xl p-8 text-center text-[13.5px] text-gray flex flex-col items-center gap-3"
+        class="mt-8 bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-[13.5px] text-gray flex flex-col items-center gap-3"
       >
         <ClipboardList :size="26" :stroke-width="2.5" />
         ยังไม่ได้มอบหมายงานในห้องนี้
         <button
           type="button"
-          class="border-[3px] border-dark rounded-xl px-4 py-1.5 bg-orange text-dark font-semibold
-                 shadow-[3px_3px_0_#1a1a1a] hover:-translate-y-0.5 transition"
+          class="border-3 border-dark rounded-xl px-4 py-2 bg-orange text-dark font-bold
+                 shadow-offset-sm hover:-translate-y-0.5 transition"
           @click="emit('go-tab', 'assignments')"
         >
           ไปสร้างงานแรก
@@ -212,7 +227,7 @@ const quizTotal = computed(() => props.quizzes.length)
             งานที่ต้องตรวจ
             <span
               v-if="pendingItems.length"
-              class="font-mono text-[12px] bg-orange border-2 border-dark rounded-full px-2 py-0.5"
+              class="font-mono text-[12px] bg-orange border-2 border-dark rounded-full px-2 py-0.5 tabular-nums"
             >
               {{ pendingItems.length }}
             </span>
@@ -220,9 +235,9 @@ const quizTotal = computed(() => props.quizzes.length)
 
           <div
             v-if="pendingItems.length === 0"
-            class="border-[3px] border-dashed border-dark/30 rounded-2xl p-8 text-center text-[13.5px] text-gray flex flex-col items-center gap-2"
+            class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-[13.5px] text-gray flex flex-col items-center gap-2"
           >
-            <PartyPopper :size="26" :stroke-width="2.5" class="text-purple" />
+            <PartyPopper :size="26" :stroke-width="2.5" class="text-purple-dark" />
             ไม่มีงานรอตรวจ
           </div>
 
@@ -231,11 +246,11 @@ const quizTotal = computed(() => props.quizzes.length)
               <li v-for="i in pagedPending" :key="i.kind + i.id">
                 <router-link
                   :to="linkFor(i)"
-                  class="group flex items-center gap-3 border-[3px] border-dark rounded-2xl px-3 py-3 bg-white
-                         shadow-[4px_4px_0_#1a1a1a] hover:-translate-y-1 hover:shadow-[6px_6px_0_#1a1a1a] transition"
+                  class="group flex items-center gap-3 border-3 border-dark rounded-2xl px-3.5 py-3 bg-white
+                         shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
                 >
                   <div
-                    class="w-10 h-10 shrink-0 rounded-xl border-[3px] border-dark flex items-center justify-center"
+                    class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark flex items-center justify-center"
                     :class="i.kind === 'quiz' ? 'bg-purple-light' : 'bg-[#bbdefb]'"
                   >
                     <FileQuestion v-if="i.kind === 'quiz'" :size="20" :stroke-width="2.5" />
@@ -243,16 +258,16 @@ const quizTotal = computed(() => props.quizzes.length)
                   </div>
 
                   <div class="min-w-0 flex-1">
-                    <p class="font-semibold text-[14px] truncate">{{ i.title }}</p>
+                    <p class="font-semibold text-[14px] text-dark truncate">{{ i.title }}</p>
                     <div class="flex items-center gap-2 mt-1.5">
                       <div class="flex-1 h-2.5 border-2 border-dark rounded-full bg-white overflow-hidden">
-                        <div class="h-full bg-green-dark transition-all duration-700" :style="{ width: percent(i) + '%' }" />
+                        <div class="h-full bg-green-dark transition-all duration-500" :style="{ width: percent(i) + '%' }" />
                       </div>
-                      <span class="shrink-0 text-[11.5px] text-gray">ส่งแล้ว {{ i.submitted }}/{{ memberCount }}</span>
+                      <span class="shrink-0 text-[11.5px] text-gray tabular-nums">ส่งแล้ว {{ i.submitted }}/{{ memberCount }}</span>
                     </div>
                   </div>
 
-                  <span class="shrink-0 font-mono text-[11.5px] font-bold border-2 border-dark rounded-lg px-2 py-1 bg-orange text-dark">
+                  <span class="shrink-0 font-mono text-[11.5px] font-bold border-2 border-dark rounded-lg px-2 py-1 bg-orange text-dark tabular-nums">
                     รอตรวจ {{ i.pending }}
                   </span>
                   <ChevronRight :size="18" :stroke-width="3" class="shrink-0 group-hover:translate-x-0.5 transition" />
@@ -266,7 +281,7 @@ const quizTotal = computed(() => props.quizzes.length)
                 type="button"
                 aria-label="หน้าก่อนหน้า"
                 :disabled="page === 1"
-                class="w-9 h-9 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
                        hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition"
                 @click="page--"
               >
@@ -278,9 +293,9 @@ const quizTotal = computed(() => props.quizzes.length)
                 :key="p"
                 type="button"
                 :aria-current="p === page ? 'page' : undefined"
-                class="min-w-[36px] h-9 px-2 rounded-lg border-2 border-dark text-[13px] font-bold transition"
+                class="min-w-[40px] h-10 px-2 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition"
                 :class="p === page
-                  ? 'bg-orange text-dark'
+                  ? 'bg-orange text-dark shadow-offset-xs'
                   : 'bg-white text-dark hover:bg-gray-light hover:-translate-y-0.5'"
                 @click="page = p"
               >
@@ -291,7 +306,7 @@ const quizTotal = computed(() => props.quizzes.length)
                 type="button"
                 aria-label="หน้าถัดไป"
                 :disabled="page === totalPages"
-                class="w-9 h-9 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
                        hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition"
                 @click="page++"
               >
@@ -312,22 +327,22 @@ const quizTotal = computed(() => props.quizzes.length)
             <li v-for="i in dueSoonMissing" :key="i.kind + i.id">
               <router-link
                 :to="linkFor(i)"
-                class="group flex items-center gap-3 border-[3px] border-dark rounded-2xl px-3 py-3 bg-[#fff0d6]
-                       shadow-[4px_4px_0_#1a1a1a] hover:-translate-y-1 hover:shadow-[6px_6px_0_#1a1a1a] transition"
+                class="group flex items-center gap-3 border-3 border-dark rounded-2xl px-3.5 py-3 bg-[#fff0d6]
+                       shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
               >
-                <div class="w-10 h-10 shrink-0 rounded-xl border-[3px] border-dark bg-[#ffd699] flex items-center justify-center">
+                <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#ffd699] flex items-center justify-center">
                   <FileQuestion v-if="i.kind === 'quiz'" :size="20" :stroke-width="2.5" />
                   <ClipboardList v-else :size="20" :stroke-width="2.5" />
                 </div>
 
                 <div class="min-w-0 flex-1">
-                  <p class="font-semibold text-[14px] truncate">{{ i.title }}</p>
-                  <p class="text-[12px] text-gray mt-0.5">
+                  <p class="font-semibold text-[14px] text-dark truncate">{{ i.title }}</p>
+                  <p class="text-[12px] text-dark/70 mt-0.5 truncate tabular-nums">
                     กำหนดส่ง {{ fmtDate(i.due_date) }} · ยังไม่ส่ง {{ i.missing }} คน
                   </p>
                 </div>
 
-                <span class="shrink-0 font-mono text-[11.5px] font-bold border-2 border-dark rounded-lg px-2 py-1 bg-orange text-dark flex items-center gap-1">
+                <span class="shrink-0 font-mono text-[11.5px] font-bold border-2 border-dark rounded-lg px-2 py-1 bg-orange text-dark flex items-center gap-1 whitespace-nowrap">
                   <Flame :size="12" :stroke-width="3" />
                   {{ dueText(i.daysLeft) }}
                 </span>

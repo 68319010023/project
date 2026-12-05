@@ -1,14 +1,21 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { supabase } from '../../lib/supabase'
-import { X, Paperclip, Link2, Upload, Plus } from 'lucide-vue-next'
+import { toast } from '../../composables/useToast.js'
+import BaseModal from '../BaseModal.vue'
+import {
+  isSafeHttpUrl, validateUploadFile, getFileExtension,
+  MAX_UPLOAD_FILE_SIZE, MAX_UPLOAD_ITEMS,
+} from '../../lib/security.js'
+import { X, Paperclip, Link2, Upload, Plus, ChevronLeft, AlertTriangle } from 'lucide-vue-next'
 
 const props = defineProps({
   classroomId: { type: String, required: true },
   assignmentId: { type: String, default: null }, // มีค่า = โหมดแก้ไข
+  showBack: { type: Boolean, default: false },
 })
 
-const emit = defineEmits(['close', 'created', 'updated'])
+const emit = defineEmits(['close', 'back', 'created', 'updated'])
 
 const isEdit = computed(() => !!props.assignmentId)
 
@@ -24,24 +31,58 @@ const errorMsg = ref('')
 const fieldErrors = ref({})
 const originalMaxScore = ref(null)
 
-const maxFileSize = 10 * 1024 * 1024 // 10 MB ต่อไฟล์
-const maxItems = 10
+// ยืนยันลดคะแนนเต็มแบบ inline (แทน window.confirm)
+const scoreReductionWarning = ref(null) // { count, newMaxScore } | null
+const scoreReductionConfirmed = ref(false)
 
-// รายการเอกสารประกอบทั้งหมด
-// { key, kind: 'existing'|'file'|'link', url?, label, file? }
+// ยืนยันปิดเมื่อมีการแก้ไขค้างอยู่
+const confirmDiscard = ref(false)
+const initialSnapshot = ref('')
+
+const maxFileSize = MAX_UPLOAD_FILE_SIZE
+const maxItems = MAX_UPLOAD_ITEMS
+
 const items = ref([])
-const originalItems = ref([]) // ไฟล์เดิมตอนเปิดฟอร์ม (ไว้ลบไฟล์ที่ถูกเอาออก)
+const originalItems = ref([])
 
 const showLinkInput = ref(false)
 const linkDraft = ref('')
 const linkError = ref('')
 
+function makeSnapshot() {
+  return JSON.stringify({
+    title: title.value,
+    description: description.value,
+    dueDateDate: dueDateDate.value,
+    dueDateTime: dueDateTime.value,
+    maxScore: maxScore.value,
+    items: items.value.map((i) => ({ kind: i.kind, url: i.url || '', label: i.label })),
+  })
+}
+
+const isDirty = computed(() => {
+  if (loading.value || loadFailed.value) return false
+  return makeSnapshot() !== initialSnapshot.value
+})
+
 function isStoragePath(url) {
   return !!url && !/^https?:\/\//.test(url)
 }
 
+function handleRequestClose() {
+  if (saving.value) return
+  if (isDirty.value && !confirmDiscard.value) {
+    confirmDiscard.value = true
+    return
+  }
+  emit('close')
+}
+
 onMounted(async () => {
-  if (!isEdit.value) return
+  if (!isEdit.value) {
+    initialSnapshot.value = makeSnapshot()
+    return
+  }
   loading.value = true
 
   const [aRes, attRes] = await Promise.all([
@@ -73,7 +114,6 @@ onMounted(async () => {
   maxScore.value = data.max_score
   originalMaxScore.value = data.max_score
 
-  // ตัดจากสตริงตรงๆ เพื่อให้ได้ค่าเดียวกับที่กรอกไว้ตอนสร้าง (ไม่แปลง timezone ซ้ำ)
   if (data.due_date) {
     dueDateDate.value = data.due_date.slice(0, 10)
     dueDateTime.value = data.due_date.slice(11, 16) || '23:59'
@@ -88,6 +128,7 @@ onMounted(async () => {
   }))
   items.value = existing
   originalItems.value = existing.map((e) => ({ ...e }))
+  initialSnapshot.value = makeSnapshot()
 })
 
 function handleFilesChange(event) {
@@ -101,8 +142,9 @@ function handleFilesChange(event) {
       errorMsg.value = `แนบได้สูงสุด ${maxItems} รายการ`
       break
     }
-    if (file.size > maxFileSize) {
-      errorMsg.value = `"${file.name}" ใหญ่เกิน 10 MB จึงไม่ถูกเพิ่ม`
+    const check = validateUploadFile(file, { maxSizeBytes: maxFileSize })
+    if (!check.ok) {
+      errorMsg.value = check.error
       continue
     }
     items.value.push({
@@ -117,8 +159,8 @@ function handleFilesChange(event) {
 function addLink() {
   linkError.value = ''
   const url = linkDraft.value.trim()
-  if (!/^https?:\/\//.test(url)) {
-    linkError.value = 'ลิงก์ต้องขึ้นต้นด้วย http:// หรือ https://'
+  if (!isSafeHttpUrl(url)) {
+    linkError.value = 'ลิงก์ไม่ถูกต้อง กรุณาใส่ URL ที่ขึ้นต้นด้วย http:// หรือ https://'
     return
   }
   if (items.value.length >= maxItems) {
@@ -141,7 +183,7 @@ function removeItem(key) {
 }
 
 async function uploadOne(file) {
-  const extension = file.name.split('.').pop()?.toLowerCase() || 'file'
+  const extension = getFileExtension(file.name) || 'file'
   const filePath = `${props.classroomId}/${crypto.randomUUID()}.${extension}`
 
   const { error } = await supabase.storage
@@ -168,9 +210,10 @@ async function removeStorageFiles(paths) {
 async function handleSubmit() {
   errorMsg.value = ''
   fieldErrors.value = {}
+  confirmDiscard.value = false
 
   if (!title.value.trim()) {
-    fieldErrors.value.title = 'กรุณากรอกชื่อ'
+    fieldErrors.value.title = 'กรุณากรอกชื่อการบ้าน'
   }
   if (maxScore.value === null || maxScore.value === '' || maxScore.value <= 0) {
     fieldErrors.value.maxScore = 'กรุณากรอกคะแนนเต็มให้ถูกต้อง'
@@ -178,11 +221,16 @@ async function handleSubmit() {
   if (Object.keys(fieldErrors.value).length > 0) return
 
   saving.value = true
-  const uploadedPaths = [] // ไว้ลบทิ้งถ้าบันทึกไม่สำเร็จ
+  const uploadedPaths = []
 
   try {
-    // โหมดแก้ไข: ถ้าลดคะแนนเต็ม เตือนเมื่อมีนักเรียนที่ได้คะแนนสูงกว่าค่าใหม่
-    if (isEdit.value && originalMaxScore.value !== null && maxScore.value < originalMaxScore.value) {
+    // โหมดแก้ไข: ถ้าลดคะแนนเต็ม ตรวจเช็คว่ามีนักเรียนได้คะแนนสูงกว่าค่าใหม่ไหม -> แสดง inline warning แทน window.confirm
+    if (
+      isEdit.value &&
+      originalMaxScore.value !== null &&
+      maxScore.value < originalMaxScore.value &&
+      !scoreReductionConfirmed.value
+    ) {
       const { count } = await supabase
         .from('assignment_submissions')
         .select('id', { count: 'exact', head: true })
@@ -190,17 +238,14 @@ async function handleSubmit() {
         .gt('score', maxScore.value)
 
       if (count > 0) {
-        const ok = window.confirm(
-          `มีนักเรียน ${count} คนที่ได้คะแนนสูงกว่า ${maxScore.value} ที่คุณกำลังตั้งเป็นคะแนนเต็มใหม่ ต้องการบันทึกต่อหรือไม่?`
-        )
-        if (!ok) {
-          saving.value = false
-          return
-        }
+        scoreReductionWarning.value = { count, newMaxScore: maxScore.value }
+        saving.value = false
+        return
       }
     }
 
-    // อัปโหลดไฟล์ใหม่ทั้งหมดแบบขนาน
+    scoreReductionWarning.value = null
+
     const newFiles = items.value.filter((i) => i.kind === 'file')
     const results = await Promise.allSettled(newFiles.map((i) => uploadOne(i.file)))
 
@@ -216,7 +261,6 @@ async function handleSubmit() {
     })
     if (uploadError) throw uploadError
 
-    // ประกอบรายการสุดท้าย (คงลำดับตามที่เห็นบนหน้าจอ)
     const finalItems = items.value.map((i) => {
       if (i.kind === 'file') {
         return { type: 'file', url: pathByKey[i.key], label: i.label }
@@ -258,7 +302,6 @@ async function handleSubmit() {
       assignmentId = data.id
     }
 
-    // บันทึกไฟล์แนบทั้งชุด (โหมดสร้างข้ามได้ถ้าไม่มีไฟล์)
     if (isEdit.value || finalItems.length > 0) {
       const { error: attError } = await supabase.rpc('set_assignment_attachments', {
         p_assignment_id: assignmentId,
@@ -267,7 +310,6 @@ async function handleSubmit() {
       if (attError) throw attError
     }
 
-    // ลบไฟล์เก่าที่ถูกเอาออกจาก Storage
     if (isEdit.value) {
       const keptUrls = new Set(finalItems.map((i) => i.url))
       const toRemove = originalItems.value
@@ -276,11 +318,11 @@ async function handleSubmit() {
       await removeStorageFiles(toRemove)
     }
 
+    toast.success(isEdit.value ? 'บันทึกการแก้ไขการบ้านเรียบร้อยแล้ว' : 'สร้างการบ้านเรียบร้อยแล้ว')
     emit(isEdit.value ? 'updated' : 'created')
     emit('close')
   } catch (err) {
     console.error('save assignment error:', err)
-    // อัปโหลดไปแล้วแต่บันทึกไม่สำเร็จ → ลบไฟล์ที่เพิ่งอัปโหลดทิ้ง
     await removeStorageFiles(uploadedPaths)
     errorMsg.value =
       err.message ||
@@ -289,133 +331,193 @@ async function handleSubmit() {
     saving.value = false
   }
 }
+
+function confirmScoreReduction() {
+  scoreReductionConfirmed.value = true
+  handleSubmit()
+}
 </script>
 
 <template>
-  <Teleport to="body">
-    <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 p-4" @click.self="emit('close')">
-      <div
-        class="bg-white border-3 border-dark rounded-2xl shadow-offset p-6 w-full max-w-md max-h-[90vh] overflow-y-auto">
-        <div class="flex items-center justify-between mb-5">
-          <h2 class="font-mali text-xl font-bold text-dark">{{ isEdit ? 'แก้ไขการบ้าน' : 'สร้างการบ้าน' }}</h2>
-          <button type="button" @click="emit('close')"
-            class="w-8 h-8 rounded-full border-2 border-dark flex items-center justify-center hover:bg-gray-light transition">
-            <X :size="16" :stroke-width="2.5" />
-          </button>
-        </div>
+  <BaseModal :model-value="true" :busy="saving" :close-on-backdrop="!isDirty" max-width="max-w-lg"
+    @close="handleRequestClose">
+    <template #header="{ titleId }">
+      <div class="shrink-0 flex items-center gap-2.5 px-5 sm:px-6 py-4 border-b-3 border-dark bg-purple-light">
+        <button v-if="showBack && !isEdit" type="button" @click="emit('back')" :disabled="saving"
+          aria-label="กลับไปเลือกประเภทงาน"
+          class="w-9 h-9 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-orange transition shrink-0 disabled:opacity-40">
+          <ChevronLeft :size="16" :stroke-width="3" />
+        </button>
+        <h2 :id="titleId" class="font-mali text-[18px] sm:text-xl font-bold text-dark flex-1 truncate">
+          {{ isEdit ? 'แก้ไขการบ้าน' : 'สร้างการบ้าน' }}
+        </h2>
+        <button type="button" @click="handleRequestClose" :disabled="saving" aria-label="ปิดหน้าต่าง"
+          class="w-10 h-10 -mr-1 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-orange transition shrink-0 disabled:opacity-40">
+          <X :size="16" :stroke-width="3" />
+        </button>
+      </div>
+    </template>
 
-        <p v-if="loading" class="text-gray text-[13px] py-6 text-center">กำลังโหลด...</p>
-        <p v-else-if="loadFailed" class="text-danger text-[13px] bg-red-50 border-2 border-danger rounded-lg px-3 py-2">
-          {{ errorMsg }}
-        </p>
-
-        <form v-else @submit.prevent="handleSubmit" class="flex flex-col gap-4">
-          <div>
-            <label class="block text-[13px] font-bold mb-1.5">ชื่อ *</label>
-            <input v-model="title" type="text"
-              class="w-full border-2 rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition"
-              :class="fieldErrors.title ? 'border-danger' : 'border-dark'" placeholder="เช่น แบบฝึกหัดบทที่ 3" />
-            <p v-if="fieldErrors.title" class="text-danger text-[12px] mt-1">{{ fieldErrors.title }}</p>
-          </div>
-
-          <div>
-            <label class="block text-[13px] font-bold mb-1.5">รายละเอียด</label>
-            <textarea v-model="description" rows="3"
-              class="w-full border-2 border-dark rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition"
-              placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" />
-          </div>
-
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-[13px] font-bold mb-1.5">กำหนดส่ง</label>
-              <div class="flex gap-2">
-                <input v-model="dueDateDate" type="date"
-                  class="flex-1 min-w-0 border-2 border-dark rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition" />
-                <input v-model="dueDateTime" type="time"
-                  class="w-[110px] border-2 border-dark rounded-lg px-2 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition" />
-              </div>
-            </div>
-            <div>
-              <label class="block text-[13px] font-bold mb-1.5">คะแนนเต็ม *</label>
-              <input v-model.number="maxScore" type="number" min="1"
-                class="w-full border-2 rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition"
-                :class="fieldErrors.maxScore ? 'border-danger' : 'border-dark'" />
-              <p v-if="fieldErrors.maxScore" class="text-danger text-[12px] mt-1">{{ fieldErrors.maxScore }}</p>
-            </div>
-          </div>
-
-          <!-- เอกสารประกอบ (หลายไฟล์/ลิงก์) -->
-          <div>
-            <label class="block text-[13px] font-bold mb-1.5">
-              เอกสารประกอบ (ถ้ามี)
-              <span class="font-normal text-gray text-[12px]">· {{ items.length }}/{{ maxItems }}</span>
-            </label>
-
-            <ul v-if="items.length > 0" class="flex flex-col gap-2 mb-2">
-              <li v-for="item in items" :key="item.key"
-                class="flex items-center gap-2 border-2 border-dark rounded-lg px-3 py-2 bg-gray-light">
-                <component :is="item.kind === 'link' || item.type === 'link' ? Link2 : Paperclip" :size="14"
-                  :stroke-width="2.5" class="shrink-0 text-gray" />
-                <span class="flex-1 min-w-0 text-[13px] truncate">{{ item.label }}</span>
-                <span v-if="item.kind !== 'existing'"
-                  class="shrink-0 text-[10.5px] font-bold px-1.5 py-0.5 rounded border border-dark bg-purple-light">ใหม่</span>
-                <button type="button" @click="removeItem(item.key)" title="เอาออก"
-                  class="shrink-0 w-6 h-6 rounded-full border-2 border-dark flex items-center justify-center hover:bg-white transition">
-                  <X :size="12" :stroke-width="2.5" />
-                </button>
-              </li>
-            </ul>
-
-            <div class="flex gap-2">
-              <label
-                class="flex-1 flex items-center justify-center gap-1.5 border-2 border-dashed border-dark rounded-lg py-2.5 text-[13px] font-semibold cursor-pointer hover:bg-gray-light transition"
-                :class="items.length >= maxItems ? 'opacity-40 pointer-events-none' : ''">
-                <Upload :size="14" :stroke-width="2.5" />
-                แนบไฟล์เพิ่ม
-                <input type="file" multiple class="sr-only" @change="handleFilesChange" />
-              </label>
-              <button type="button" @click="showLinkInput = !showLinkInput" :disabled="items.length >= maxItems"
-                class="flex-1 flex items-center justify-center gap-1.5 border-2 border-dashed border-dark rounded-lg py-2.5 text-[13px] font-semibold hover:bg-gray-light transition disabled:opacity-40"
-                :class="showLinkInput ? 'bg-purple-light' : ''">
-                <Link2 :size="14" :stroke-width="2.5" />
-                แนบลิงก์เพิ่ม
-              </button>
-            </div>
-            <p class="text-[11px] text-gray mt-1.5">เลือกหลายไฟล์พร้อมกันได้ ไฟล์ละไม่เกิน 10 MB</p>
-
-            <div v-if="showLinkInput" class="mt-2 flex gap-2">
-              <input v-model="linkDraft" type="text" placeholder="https://..." @keydown.enter.prevent="addLink"
-                class="flex-1 min-w-0 border-2 rounded-lg px-3 py-2 text-[13.5px] focus:outline-none focus:bg-purple-light/20 transition"
-                :class="linkError ? 'border-danger' : 'border-dark'" />
-              <button type="button" @click="addLink"
-                class="shrink-0 inline-flex items-center gap-1 border-2 border-dark rounded-lg px-3 py-2 text-[13px] font-bold bg-orange hover:bg-white transition">
-                <Plus :size="13" :stroke-width="3" />
-                เพิ่ม
-              </button>
-              <button type="button" @click="cancelLink"
-                class="shrink-0 border-2 border-dark rounded-lg px-3 py-2 text-[13px] font-semibold hover:bg-gray-light transition">
-                ยกเลิก
-              </button>
-            </div>
-            <p v-if="linkError" class="text-danger text-[12px] mt-1">{{ linkError }}</p>
-          </div>
-
-          <p v-if="errorMsg" class="text-danger text-[13px] bg-red-50 border-2 border-danger rounded-lg px-3 py-2">
-            {{ errorMsg }}
-          </p>
-
-          <div class="flex justify-end gap-2 pt-1">
-            <button type="button" @click="emit('close')"
-              class="border-2 border-dark rounded-lg px-4 py-2.5 font-semibold text-[13.5px] hover:bg-gray-light transition">
-              ยกเลิก
-            </button>
-            <button type="submit" :disabled="saving"
-              class="border-2 border-dark rounded-lg px-5 py-2.5 font-bold text-[13.5px] bg-orange shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50 disabled:hover:translate-y-0">
-              {{ saving ? 'กำลังบันทึก...' : (isEdit ? 'บันทึกการแก้ไข' : 'สร้างการบ้าน') }}
-            </button>
-          </div>
-        </form>
+    <!-- ยืนยันทิ้งการแก้ไข -->
+    <div v-if="confirmDiscard"
+      class="mb-4 rounded-xl border-2 border-dark bg-[#fff0d6] p-3.5 flex flex-col gap-2.5">
+      <p class="text-[13px] font-bold text-dark">คุณมีข้อมูลที่ยังไม่ได้บันทึก ต้องการปิดหน้าต่างนี้ไหม?</p>
+      <div class="flex items-center justify-end gap-2">
+        <button type="button" @click="confirmDiscard = false"
+          class="px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-[12.5px] font-semibold hover:bg-gray-light transition">
+          แก้ไขต่อ
+        </button>
+        <button type="button" @click="emit('close')"
+          class="px-3.5 py-1.5 rounded-lg border-2 border-dark bg-danger text-white text-[12.5px] font-bold hover:bg-red-700 transition">
+          ปิดโดยไม่บันทึก
+        </button>
       </div>
     </div>
-  </Teleport>
+
+    <!-- Loading skeleton -->
+    <div v-if="loading" class="space-y-4 animate-pulse py-2">
+      <div class="h-11 bg-gray-100 rounded-lg" />
+      <div class="h-24 bg-gray-100 rounded-lg" />
+      <div class="h-11 bg-gray-100 rounded-lg" />
+    </div>
+
+    <p v-else-if="loadFailed" role="alert"
+      class="text-danger-text text-[13px] font-medium bg-red-50 border-2 border-danger rounded-xl px-3.5 py-2.5">
+      {{ errorMsg }}
+    </p>
+
+    <form v-else id="assignment-modal-form" @submit.prevent="handleSubmit" class="flex flex-col gap-4">
+      <div>
+        <label for="assignment-title" class="block text-[13px] font-bold mb-1.5">ชื่อการบ้าน *</label>
+        <input id="assignment-title" data-autofocus v-model="title" type="text"
+          class="w-full border-2 rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition"
+          :class="fieldErrors.title ? 'border-danger bg-red-50' : 'border-dark'" placeholder="เช่น แบบฝึกหัดบทที่ 3" />
+        <p v-if="fieldErrors.title" class="text-danger-text text-[12px] font-medium mt-1">{{ fieldErrors.title }}</p>
+      </div>
+
+      <div>
+        <label for="assignment-desc" class="block text-[13px] font-bold mb-1.5">รายละเอียด</label>
+        <textarea id="assignment-desc" v-model="description" rows="3"
+          class="w-full border-2 border-dark rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition"
+          placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" />
+      </div>
+
+      <!-- กำหนดส่ง: แถวเต็มความกว้าง ไม่บีบช่องวันที่ -->
+      <div>
+        <label for="assignment-due-date" class="block text-[13px] font-bold mb-1.5">กำหนดส่ง (ถ้ามี)</label>
+        <div class="grid grid-cols-1 sm:grid-cols-[1fr_130px] gap-2.5">
+          <input id="assignment-due-date" v-model="dueDateDate" type="date"
+            class="w-full border-2 border-dark rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition" />
+          <input v-model="dueDateTime" type="time" aria-label="เวลากำหนดส่ง"
+            class="w-full border-2 border-dark rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition" />
+        </div>
+      </div>
+
+      <div>
+        <label for="assignment-max-score" class="block text-[13px] font-bold mb-1.5">คะแนนเต็ม *</label>
+        <input id="assignment-max-score" v-model.number="maxScore" type="number" min="1"
+          @input="scoreReductionConfirmed = false; scoreReductionWarning = null"
+          class="w-full sm:w-44 border-2 rounded-lg px-3 py-2.5 text-[14px] font-mono font-bold tabular-nums focus:outline-none focus:bg-purple-light/20 transition"
+          :class="fieldErrors.maxScore ? 'border-danger bg-red-50' : 'border-dark'" />
+        <p v-if="fieldErrors.maxScore" class="text-danger-text text-[12px] font-medium mt-1">{{ fieldErrors.maxScore }}</p>
+      </div>
+
+      <!-- เอกสารประกอบ -->
+      <div>
+        <label class="block text-[13px] font-bold mb-1.5">
+          เอกสารประกอบ (ถ้ามี)
+          <span class="font-normal text-gray text-[12px] tabular-nums">· {{ items.length }}/{{ maxItems }}</span>
+        </label>
+
+        <ul v-if="items.length > 0" class="flex flex-col gap-2 mb-2.5">
+          <li v-for="item in items" :key="item.key"
+            class="flex items-center gap-2 border-2 border-dark rounded-lg px-3 py-2 bg-gray-light">
+            <component :is="item.kind === 'link' || item.type === 'link' ? Link2 : Paperclip" :size="14"
+              :stroke-width="2.5" class="shrink-0 text-gray" />
+            <span class="flex-1 min-w-0 text-[13px] truncate">{{ item.label }}</span>
+            <span v-if="item.kind !== 'existing'"
+              class="shrink-0 text-[10.5px] font-bold px-1.5 py-0.5 rounded border border-dark bg-purple-light">ใหม่</span>
+            <button type="button" @click="removeItem(item.key)" title="เอาออก" aria-label="เอาเอกสารนี้ออก"
+              class="shrink-0 w-7 h-7 rounded-full border-2 border-dark flex items-center justify-center hover:bg-white transition">
+              <X :size="12" :stroke-width="2.5" />
+            </button>
+          </li>
+        </ul>
+
+        <div class="flex gap-2">
+          <label
+            class="flex-1 flex items-center justify-center gap-1.5 border-2 border-dashed border-dark rounded-lg py-2.5 text-[13px] font-semibold cursor-pointer hover:bg-gray-light transition"
+            :class="items.length >= maxItems ? 'opacity-40 pointer-events-none' : ''">
+            <Upload :size="14" :stroke-width="2.5" />
+            แนบไฟล์เพิ่ม
+            <input type="file" multiple class="sr-only" @change="handleFilesChange" />
+          </label>
+          <button type="button" @click="showLinkInput = !showLinkInput" :disabled="items.length >= maxItems"
+            class="flex-1 flex items-center justify-center gap-1.5 border-2 border-dashed border-dark rounded-lg py-2.5 text-[13px] font-semibold hover:bg-gray-light transition disabled:opacity-40"
+            :class="showLinkInput ? 'bg-purple-light' : ''">
+            <Link2 :size="14" :stroke-width="2.5" />
+            แนบลิงก์เพิ่ม
+          </button>
+        </div>
+        <p class="text-[11px] text-gray mt-1.5">เลือกหลายไฟล์พร้อมกันได้ ไฟล์ละไม่เกิน 10 MB</p>
+
+        <div v-if="showLinkInput" class="mt-2.5 flex gap-2">
+          <input v-model="linkDraft" type="url" placeholder="https://..." @keydown.enter.prevent="addLink"
+            aria-label="วางลิงก์เอกสารประกอบ"
+            class="flex-1 min-w-0 border-2 rounded-lg px-3 py-2 text-[13.5px] focus:outline-none focus:bg-purple-light/20 transition"
+            :class="linkError ? 'border-danger bg-red-50' : 'border-dark'" />
+          <button type="button" @click="addLink"
+            class="shrink-0 inline-flex items-center gap-1 border-2 border-dark rounded-lg px-3 py-2 text-[13px] font-bold bg-orange hover:bg-white transition">
+            <Plus :size="13" :stroke-width="3" />
+            เพิ่ม
+          </button>
+          <button type="button" @click="cancelLink"
+            class="shrink-0 border-2 border-dark rounded-lg px-3 py-2 text-[13px] font-semibold hover:bg-gray-light transition">
+            ยกเลิก
+          </button>
+        </div>
+        <p v-if="linkError" class="text-danger-text text-[12px] font-medium mt-1">{{ linkError }}</p>
+      </div>
+
+      <!-- Inline warning แทน window.confirm เมื่อลดคะแนนเต็ม -->
+      <div v-if="scoreReductionWarning" role="alert"
+        class="rounded-xl border-2 border-dark bg-[#fff0d6] p-3.5 flex flex-col gap-2.5">
+        <p class="flex items-start gap-2 text-[13px] text-dark leading-relaxed">
+          <AlertTriangle :size="16" :stroke-width="2.5" class="shrink-0 mt-0.5 text-orange-dark" />
+          <span>
+            มีนักเรียน <b>{{ scoreReductionWarning.count }} คน</b> ที่ได้คะแนนสูงกว่า
+            <b>{{ scoreReductionWarning.newMaxScore }}</b> ที่คุณกำลังตั้งเป็นคะแนนเต็มใหม่ ต้องการบันทึกต่อหรือไม่?
+          </span>
+        </p>
+        <div class="flex justify-end gap-2">
+          <button type="button" @click="scoreReductionWarning = null"
+            class="px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-[12.5px] font-semibold hover:bg-gray-light transition">
+            กลับไปแก้ไข
+          </button>
+          <button type="button" @click="confirmScoreReduction" :disabled="saving"
+            class="px-3.5 py-1.5 rounded-lg border-2 border-dark bg-orange text-dark text-[12.5px] font-bold shadow-offset-xs hover:-translate-y-0.5 transition">
+            ยืนยันบันทึกคะแนนเต็มใหม่
+          </button>
+        </div>
+      </div>
+
+      <p v-if="errorMsg" role="alert"
+        class="text-danger-text text-[13px] font-medium bg-red-50 border-2 border-danger rounded-xl px-3.5 py-2">
+        {{ errorMsg }}
+      </p>
+    </form>
+
+    <template v-if="!loading && !loadFailed" #footer>
+      <div class="flex justify-end gap-2">
+        <button type="button" @click="handleRequestClose" :disabled="saving"
+          class="border-2 border-dark rounded-xl px-4 py-2.5 font-semibold text-[13.5px] bg-white hover:bg-gray-light transition disabled:opacity-50">
+          ยกเลิก
+        </button>
+        <button type="submit" form="assignment-modal-form" :disabled="saving"
+          class="border-2 border-dark rounded-xl px-5 py-2.5 font-bold text-[13.5px] bg-orange text-dark shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50 disabled:hover:translate-y-0">
+          {{ saving ? 'กำลังบันทึก...' : (isEdit ? 'บันทึกการแก้ไข' : 'สร้างการบ้าน') }}
+        </button>
+      </div>
+    </template>
+  </BaseModal>
 </template>

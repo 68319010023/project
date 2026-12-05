@@ -1,7 +1,8 @@
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../../composables/useAuth.js'
+import { toast } from '../../composables/useToast.js'
 import { deleteClassroom } from '../../composables/classroomActions.js'
 import DeleteModal from '../../components/teacher/DeleteModal.vue'
 import EditClassroomModal from '../../components/teacher/EditModal.vue'
@@ -25,31 +26,62 @@ const {
   submissions, submissionsLoading, loadSubmissions,
   quizzes, quizzesLoading, loadQuizzes,
   quizSubmissions, quizSubmissionsLoading, loadQuizSubmissions,
-  memberCount, assignmentCount, submittedCount, dueSoonCount,
-  loadAll, fetchSubmissionItems,
+  memberCount, assignmentCount, submittedCount,
+  loadAll, loadClassroom, fetchSubmissionItems,
   getSubmissionUrl, formatDate, isLate,
 } = useClassroomDetail(props.classroomId)
 
 const route = useRoute()
 const router = useRouter()
+const { profile } = useAuth()
 
 const VALID_TABS = ['overview', 'members', 'assignments']
-const initialTab = VALID_TABS.includes(route.query.tab) ? route.query.tab : 'overview'
-const activeTab = ref(initialTab)
+
+function resolveTab(tabQuery) {
+  return typeof tabQuery === 'string' && VALID_TABS.includes(tabQuery) ? tabQuery : 'overview'
+}
+
+const activeTab = ref(resolveTab(route.query.tab))
+
+watch(
+  () => route.query.tab,
+  (tab) => {
+    const resolved = resolveTab(tab)
+    if (activeTab.value !== resolved) activeTab.value = resolved
+  }
+)
+
+watch(activeTab, (tab) => {
+  const current = resolveTab(route.query.tab)
+  if (current === tab && (tab !== 'overview' || !route.query.tab)) return
+  const nextQuery = { ...route.query }
+  if (tab === 'overview') delete nextQuery.tab
+  else nextQuery.tab = tab
+  router.replace({ query: nextQuery })
+})
+
+const latestActivityAt = computed(() => {
+  const timestamps = [
+    ...assignments.value.map((a) => a.created_at),
+    ...quizzes.value.map((q) => q.created_at),
+    ...submissions.value.map((s) => s.submitted_at),
+    ...quizSubmissions.value.map((s) => s.submitted_at),
+  ]
+    .filter(Boolean)
+    .map((t) => new Date(t).getTime())
+    .filter((ms) => !Number.isNaN(ms))
+
+  return timestamps.length ? Math.max(...timestamps) : null
+})
 
 onMounted(async () => {
   await loadAll()
-  await loadQuizzes()
-  await loadQuizSubmissions()
 })
-const { profile } = useAuth()
 
-// เฉพาะครูเจ้าของห้องเท่านั้นที่เห็นปุ่ม
 const canManage = computed(
   () => !!classroom.value && classroom.value.teacher_id === profile.value?.id
 )
 
-// EditModal ใช้ชื่อ gradeLevel (camelCase) แต่ข้อมูลจาก DB เป็น grade_level
 const classroomForModal = computed(() => classroom.value && {
   id: classroom.value.id,
   name: classroom.value.name,
@@ -61,7 +93,7 @@ const showEditModal = ref(false)
 
 async function handleEditSaved() {
   showEditModal.value = false
-  await loadAll() // โหลดชื่อ/ระดับชั้นใหม่ให้ส่วนหัวเปลี่ยนทันที
+  await loadClassroom({ silent: true })
 }
 
 // --- ลบ ---
@@ -89,7 +121,8 @@ async function handleDeleteConfirm() {
       return
     }
     showDeleteModal.value = false
-    router.replace('/teacher') // ห้องนี้ไม่มีอยู่แล้ว กลับหน้ารวม
+    toast.success('ลบห้องเรียนเรียบร้อยแล้ว')
+    router.replace('/teacher')
   } catch (err) {
     console.error('handleDeleteConfirm error:', err)
     deleteError.value = 'เกิดข้อผิดพลาด ลองใหม่อีกครั้ง'
@@ -97,7 +130,6 @@ async function handleDeleteConfirm() {
     deleting.value = false
   }
 }
-
 </script>
 
 <template>
@@ -107,8 +139,37 @@ async function handleDeleteConfirm() {
       { label: classroom?.name ?? '...' }
     ]" />
 
-    <div v-if="loading" class="text-gray text-center py-20">กำลังโหลด...</div>
-    <div v-else-if="!classroom" class="text-gray text-center py-20">ไม่พบห้องเรียนนี้</div>
+    <!-- Skeleton loading -->
+    <div v-if="loading" class="animate-pulse">
+      <div class="border-b-3 border-dark px-4 sm:px-6 py-8 sm:py-10 bg-gray-light">
+        <div class="max-w-[1000px] mx-auto">
+          <div class="h-8 w-52 bg-gray-300 rounded-lg" />
+          <div class="h-5 w-28 bg-gray-300 rounded-full mt-3" />
+        </div>
+      </div>
+      <div class="border-b-3 border-dark bg-dark px-4 sm:px-6">
+        <div class="max-w-[1000px] mx-auto flex gap-3 py-2.5">
+          <div class="h-9 w-20 bg-white/20 rounded-lg" />
+          <div class="h-9 w-20 bg-white/10 rounded-lg" />
+          <div class="h-9 w-20 bg-white/10 rounded-lg" />
+        </div>
+      </div>
+      <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-8 grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div class="sm:col-span-2 h-[180px] border-3 border-dark rounded-2xl bg-white" />
+        <div class="h-[180px] border-3 border-dark rounded-2xl bg-white" />
+      </div>
+    </div>
+
+    <div v-else-if="!classroom" class="flex flex-col items-center gap-4 text-center py-20 px-4">
+      <div class="bg-white border-3 border-dark rounded-2xl shadow-offset p-8 max-w-md w-full flex flex-col items-center gap-4">
+        <p class="font-mali font-bold text-lg text-dark">ไม่พบห้องเรียนนี้</p>
+        <p class="text-gray text-[13.5px]">ห้องเรียนอาจถูกลบไปแล้ว หรือคุณไม่มีสิทธิ์เข้าถึงห้องนี้</p>
+        <router-link to="/teacher"
+          class="px-5 py-2.5 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[14px] shadow-offset-sm hover:-translate-y-0.5 transition">
+          กลับหน้ารวมห้องเรียน
+        </router-link>
+      </div>
+    </div>
 
     <template v-else>
       <HeroSection :classroom="classroom" :classroom-id="classroomId" :can-manage="canManage"
@@ -131,9 +192,17 @@ async function handleDeleteConfirm() {
         :quiz-submissions="quizSubmissions" :member-count="memberCount" :get-submission-url="getSubmissionUrl"
         :fetch-submission-items="fetchSubmissionItems" :format-date="formatDate" :is-late="isLate"
         @reload-assignments="loadAssignments" @reload-submissions="loadSubmissions"
-        @reload-quizzes="() => { loadQuizzes(); loadQuizSubmissions() }" />
-      <AiClassroomSummary v-if="activeTab === 'overview'" :classroom-id="classroomId" />
+        @reload-quizzes="async () => { await loadQuizzes(); await loadQuizSubmissions() }" />
+
+      <AiClassroomSummary
+        v-if="activeTab === 'overview'"
+        :classroom-id="classroomId"
+        :work-count="assignmentCount"
+        :submission-count="submittedCount"
+        :latest-activity-at="latestActivityAt"
+      />
     </template>
+
     <EditClassroomModal v-if="showEditModal && classroomForModal" :classroom="classroomForModal"
       @saved="handleEditSaved" @close="showEditModal = false" />
     <DeleteModal v-if="showDeleteModal && classroomForModal" :classroom="classroomForModal" :loading="deleting"

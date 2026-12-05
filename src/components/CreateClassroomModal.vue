@@ -1,91 +1,147 @@
 <script setup>
 import { ref } from 'vue'
+import { Plus } from 'lucide-vue-next'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../composables/useAuth'
+import { useToast } from '../composables/useToast'
+import { generateSecureCode } from '../lib/security'
+import BaseModal from './BaseModal.vue'
 
 const emit = defineEmits(['close', 'created'])
 const { profile } = useAuth()
+const { toast } = useToast()
 
 const name = ref('')
 const gradeLevel = ref('')
 const loading = ref(false)
 const errorMsg = ref('')
 
-function generateCode(len = 6) {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789' // ตัดตัวที่สับสนง่าย เช่น 0/O, 1/I
-    let code = ''
-    for (let i = 0; i < len; i++) code += chars[Math.floor(Math.random() * chars.length)]
-    return code
-}
-
 async function handleCreate() {
-    if (!name.value.trim()) {
-        errorMsg.value = 'กรุณากรอกชื่อห้องเรียน'
-        return
-    }
-    errorMsg.value = ''
-    loading.value = true
+  if (loading.value) return
+  if (!name.value.trim()) {
+    errorMsg.value = 'กรุณากรอกชื่อห้องเรียน'
+    return
+  }
+  if (!profile.value?.id) {
+    errorMsg.value = 'กรุณาเข้าสู่ระบบก่อนสร้างห้องเรียน'
+    return
+  }
 
+  errorMsg.value = ''
+  loading.value = true
+
+  try {
     let attempt = 0
     while (attempt < 5) {
-        const code = generateCode()
-        const { data, error } = await supabase
-            .from('classrooms')
-            .insert({
-                teacher_id: profile.value.id,
-                name: name.value.trim(),
-                grade_level: gradeLevel.value.trim() || null,
-                class_code: code
-            })
-            .select()
-            .single()
+      const code = generateSecureCode(6)
+      const { data, error } = await supabase
+        .from('classrooms')
+        .insert({
+          teacher_id: profile.value.id,
+          name: name.value.trim(),
+          grade_level: gradeLevel.value.trim() || null,
+          class_code: code,
+        })
+        .select()
+        .single()
 
-        if (!error) {
-            emit('created', data)
-            loading.value = false
-            return
-        }
-        if (error.code === '23505') { // ชนกับรหัสห้องเดิม (unique) → สุ่มใหม่
-            attempt++
-            continue
-        }
-        errorMsg.value = error.message
-        loading.value = false
+      if (!error) {
+        toast.success(`สร้างห้อง "${data.name}" เรียบร้อยแล้ว`)
+        emit('created', data)
         return
+      }
+      if (error.code === '23505') {
+        attempt++
+        continue
+      }
+      console.error('createClassroom error:', error)
+      errorMsg.value = 'สร้างห้องไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
+      return
     }
     errorMsg.value = 'สร้างห้องไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
+  } catch (err) {
+    console.error('createClassroom unexpected error:', err)
+    errorMsg.value = 'เกิดข้อผิดพลาดในการเชื่อมต่อ กรุณาลองใหม่อีกครั้ง'
+  } finally {
     loading.value = false
+  }
 }
 </script>
 
 <template>
-    <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6" @click.self="emit('close')">
-        <div class="bg-white border-3 border-dark rounded-2xl shadow-offset max-w-[420px] w-full p-7">
-            <h2 class="font-mali font-bold text-xl mb-4">สร้างห้องเรียนใหม่</h2>
+  <BaseModal
+    title="สร้างห้องเรียนใหม่"
+    max-width="max-w-[420px]"
+    :busy="loading"
+    @close="emit('close')"
+  >
+    <template #icon>
+      <div class="w-9 h-9 shrink-0 rounded-xl border-2 border-dark bg-orange flex items-center justify-center">
+        <Plus :size="18" :stroke-width="2.75" class="text-dark" />
+      </div>
+    </template>
 
-            <p v-if="errorMsg"
-                class="text-danger text-[13px] mb-3 bg-red-50 border-2 border-danger rounded-lg py-2 px-3">
-                {{ errorMsg }}
-            </p>
+    <form id="create-classroom-form" @submit.prevent="handleCreate" class="flex flex-col gap-4" novalidate>
+      <p
+        v-if="errorMsg"
+        role="alert"
+        class="text-danger-text text-[13px] font-medium bg-red-50 border-2 border-danger rounded-xl py-2.5 px-3.5 error-pop"
+      >
+        {{ errorMsg }}
+      </p>
 
-            <label class="text-[13px] font-semibold">ชื่อห้องเรียน</label>
-            <input v-model="name" type="text" placeholder="เช่น คณิตศาสตร์ ม.3/1"
-                class="w-full mt-1 px-3 py-2.5 rounded-lg border-2 border-dark text-[14px] mb-4" />
+      <div>
+        <label for="create-classroom-name" class="block text-[13px] font-semibold text-dark">
+          ชื่อห้องเรียน <span class="text-danger-text">*</span>
+        </label>
+        <input
+          id="create-classroom-name"
+          data-autofocus
+          v-model="name"
+          type="text"
+          maxlength="80"
+          required
+          :disabled="loading"
+          placeholder="เช่น คณิตศาสตร์ ม.3/1"
+          class="w-full mt-1.5 px-3.5 py-2.5 rounded-xl border-2 border-dark text-[14px] text-dark bg-white disabled:opacity-60"
+        />
+      </div>
 
-            <label class="text-[13px] font-semibold">ระดับชั้น (ถ้ามี)</label>
-            <input v-model="gradeLevel" type="text" placeholder="เช่น ปวส.2/3"
-                class="w-full mt-1 px-3 py-2.5 rounded-lg border-2 border-dark text-[14px] mb-5" />
+      <div>
+        <label for="create-classroom-grade" class="block text-[13px] font-semibold text-dark">
+          ระดับชั้น <span class="text-gray font-normal">(ถ้ามี)</span>
+        </label>
+        <input
+          id="create-classroom-grade"
+          v-model="gradeLevel"
+          type="text"
+          maxlength="40"
+          :disabled="loading"
+          placeholder="เช่น ปวส.2/3"
+          class="w-full mt-1.5 px-3.5 py-2.5 rounded-xl border-2 border-dark text-[14px] text-dark bg-white disabled:opacity-60"
+        />
+      </div>
+    </form>
 
-            <div class="flex gap-3">
-                <button type="button" @click="emit('close')"
-                    class="flex-1 px-5 py-2.5 rounded-[10px] border-2 border-dark bg-white font-semibold shadow-offset-sm hover:-translate-y-0.5 transition">
-                    ยกเลิก
-                </button>
-                <button type="button" @click="handleCreate" :disabled="loading"
-                    class="flex-1 px-5 py-2.5 rounded-[10px] border-2 border-dark bg-orange text-dark font-semibold shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-40">
-                    {{ loading ? 'กำลังสร้าง...' : 'สร้างห้อง' }}
-                </button>
-            </div>
-        </div>
-    </div>
+    <template #footer="{ close }">
+      <div class="flex gap-3">
+        <button
+          type="button"
+          @click="close"
+          :disabled="loading"
+          class="flex-1 px-5 py-2.5 rounded-xl border-2 border-dark bg-white text-dark font-bold text-[13.5px] shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50 transition"
+        >
+          ยกเลิก
+        </button>
+        <button
+          type="submit"
+          form="create-classroom-form"
+          :disabled="loading"
+          class="flex-1 px-5 py-2.5 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[13.5px] shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-40 transition"
+        >
+          {{ loading ? 'กำลังสร้าง...' : 'สร้างห้อง' }}
+        </button>
+      </div>
+    </template>
+  </BaseModal>
 </template>
