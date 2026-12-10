@@ -2,6 +2,7 @@
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { LogOut } from 'lucide-vue-next'
+import { formatFullName, getNameInitials } from '../lib/formatName'
 import { useAuth } from '../composables/useAuth'
 import { useToast } from '../composables/useToast'
 import BaseModal from './BaseModal.vue'
@@ -18,8 +19,8 @@ const { toast } = useToast()
 const signingOut = ref(false)
 const errorMsg = ref('')
 
-const avatarInitials = computed(
-  () => ((profile.value?.name?.[0] ?? '') + (profile.value?.lastname?.[0] ?? '')).toUpperCase() || '?'
+const avatarInitials = computed(() =>
+  getNameInitials(profile.value?.name, profile.value?.lastname)
 )
 
 watch(
@@ -86,7 +87,7 @@ async function confirmSignOut() {
         </div>
         <div class="min-w-0">
           <p class="text-[13px] font-semibold text-dark truncate">
-            {{ profile?.name }} {{ profile?.lastname }}
+            {{ formatFullName(profile?.name, profile?.lastname) }}
           </p>
           <p class="text-[11.5px] text-gray truncate">{{ profile?.email }}</p>
         </div>

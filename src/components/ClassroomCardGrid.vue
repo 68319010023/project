@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { useAuth } from '../composables/useAuth'
 import { useToast } from '../composables/useToast'
 import { getClassroomColorById } from '../lib/classroomColors'
+import { formatFirstName, formatFullName } from '../lib/formatName'
 import ClassroomCard from './ClassroomCard.vue'
 import DeleteModal from './teacher/DeleteModal.vue'
 import EditClassroomModal from './teacher/EditModal.vue'
@@ -75,7 +76,7 @@ async function loadTeacherClassrooms() {
       id: room.id,
       name: room.name,
       gradeLevel: room.grade_level,
-      teacherName: `${profile.value.name ?? ''} ${profile.value.lastname ?? ''}`.trim(),
+      teacherName: formatFullName(profile.value.name, profile.value.lastname),
       avatarImg: profile.value.img,
       memberCount: room.member_count ?? 0,
       badges,
@@ -103,7 +104,7 @@ async function loadStudentClassrooms() {
       id: room.id,
       name: room.name,
       gradeLevel: room.grade_level,
-      teacherName: room.teacher_name,
+      teacherName: formatFirstName(room.teacher_name),
       avatarImg: room.teacher_img,
       memberCount: room.member_count ?? 0,
       badges,

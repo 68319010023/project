@@ -191,7 +191,7 @@ async function copyText() {
           <Sparkles :size="20" :stroke-width="2.5" />
         </div>
         <div class="flex-1 min-w-0">
-          <h3 class="font-mali font-bold text-[17px] text-dark">สรุปภาพรวมห้องด้วย AI</h3>
+          <h3 class="font-mali font-bold text-[17px] text-dark">สรุปภาพรวมห้อง</h3>
           <p class="text-[12.5px] text-gray mt-0.5">
             ส่งเฉพาะตัวเลขรวม ไม่ส่งชื่อนักเรียน
             <template v-if="updatedAt && !loading">
@@ -262,6 +262,10 @@ async function copyText() {
 
       <!-- ผลสรุป -->
       <div v-if="!loadingCache && result" class="flex flex-col gap-4 transition-opacity" :class="loading ? 'opacity-40' : ''">
+        <div v-if="result.source === 'local_analytics'"
+          class="self-start inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-2 border-dark bg-[#fff0d6] text-[11px] font-bold text-dark">
+          โหมดวิเคราะห์สถิติสำรอง (AI ภายนอกไม่พร้อมชั่วคราว)
+        </div>
         <p class="text-[14.5px] text-dark leading-relaxed whitespace-pre-wrap">{{ result.summary }}</p>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -285,7 +289,11 @@ async function copyText() {
         </div>
 
         <p class="text-[11.5px] text-gray border-t-2 border-dashed border-dark/20 pt-2.5">
-          สรุปจากสถิติภาพรวมในห้องเรียนนี้ · AI อาจคลาดเคลื่อน ครูควรใช้ดุลยพินิจประกอบการตัดสินใจ
+          {{
+            result.source === 'local_analytics'
+              ? 'สรุปอัตโนมัติจากสถิติห้องเรียน (โหมดสำรอง) · กด "สรุปใหม่" อีกครั้งเมื่อ AI พร้อมใช้งาน'
+              : 'สรุปจากสถิติภาพรวมในห้องเรียนนี้ · AI อาจคลาดเคลื่อน ครูควรใช้ดุลยพินิจประกอบการตัดสินใจ'
+          }}
         </p>
       </div>
     </section>

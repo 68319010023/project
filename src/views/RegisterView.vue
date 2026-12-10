@@ -1,8 +1,9 @@
 <script setup>
-import { ref, onBeforeUnmount } from 'vue'
+import { ref, computed, onBeforeUnmount } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '../lib/supabase'
 import { MIN_PASSWORD_LENGTH } from '../lib/security'
+import { NAME_PREFIXES, composeFirstName, stripNamePrefix } from '../lib/formatName'
 import { useAuth } from '../composables/useAuth'
 import {
     Upload,
@@ -14,48 +15,83 @@ import {
     Info,
     Mail,
     Check,
+    ChevronDown,
 } from 'lucide-vue-next'
 import AvatarPicker from '../components/AvatarPicker.vue'
 import AuthDecor from '../components/AuthDecor.vue'
+import PasswordStrength from '../components/PasswordStrength.vue'
 
 const router = useRouter()
 const { fetchProfile } = useAuth()
 
 // 1 = ฟอร์มข้อมูล, 2 = เลือกอวตาร, 3 = ส่งอีเมลยืนยันแล้ว (เมื่อเปิด Email Confirmation)
 const step = ref(1)
-const NAME_PREFIXES = ['นาย', 'นางสาว', 'นาง']
 const form = ref({
     prefix: '',
     name: '',
     lastname: '',
     email: '',
     password: '',
+    confirmPassword: '',
     role: 'student',
 })
 const showPw = ref(false)
+const showConfirmPw = ref(false)
 const selectedAvatar = ref(null)
 const customAvatarFile = ref(null)
 const customAvatarPreview = ref(null)
 const errorMsg = ref('')
 const confirmedEmail = ref('')
-const fieldErrors = ref({ prefix: '', name: '', lastname: '', email: '', password: '' })
+const fieldErrors = ref({
+    prefix: '',
+    name: '',
+    lastname: '',
+    email: '',
+    password: '',
+    confirmPassword: '',
+})
 const loading = ref(false)
 const profileImageBucket = 'profile-images'
 const maxAvatarSize = 5 * 1024 * 1024
 
+const confirmErrorMsg = computed(() => {
+    if (fieldErrors.value.confirmPassword) return fieldErrors.value.confirmPassword
+    if (form.value.confirmPassword && form.value.password !== form.value.confirmPassword) {
+        return 'รหัสผ่านและการยืนยันไม่ตรงกัน'
+    }
+    return ''
+})
+
+const confirmMatches = computed(
+    () =>
+        form.value.confirmPassword.length > 0 &&
+        form.value.password.length >= MIN_PASSWORD_LENGTH &&
+        form.value.password === form.value.confirmPassword
+)
+
 function clearFieldError(field) {
     if (fieldErrors.value[field]) fieldErrors.value[field] = ''
+    if (field === 'password' && fieldErrors.value.confirmPassword) {
+        fieldErrors.value.confirmPassword = ''
+    }
     if (errorMsg.value) errorMsg.value = ''
 }
 
 function goToAvatarStep() {
     errorMsg.value = ''
-    fieldErrors.value = { prefix: '', name: '', lastname: '', email: '', password: '' }
+    fieldErrors.value = {
+        prefix: '',
+        name: '',
+        lastname: '',
+        email: '',
+        password: '',
+        confirmPassword: '',
+    }
 
     if (!NAME_PREFIXES.includes(form.value.prefix)) {
         fieldErrors.value.prefix = 'กรุณาเลือกคำนำหน้าชื่อ'
     }
-    const cleanFirstName = form.value.name.trim().replace(/^(?:นางสาว|นาย|นาง)\s*/, '')
+    const cleanFirstName = stripNamePrefix(form.value.name)
     if (!cleanFirstName) {
         fieldErrors.value.name = 'กรุณากรอกชื่อ'
     }
@@ -76,12 +112,19 @@ function goToAvatarStep() {
         fieldErrors.value.password = `รหัสผ่านต้องยาวอย่างน้อย ${MIN_PASSWORD_LENGTH} ตัวอักษร`
     }
 
+    if (!form.value.confirmPassword) {
+        fieldErrors.value.confirmPassword = 'กรุณายืนยันรหัสผ่าน'
+    } else if (form.value.password !== form.value.confirmPassword) {
+        fieldErrors.value.confirmPassword = 'รหัสผ่านและการยืนยันไม่ตรงกัน'
+    }
+
     if (
         fieldErrors.value.prefix ||
         fieldErrors.value.name ||
         fieldErrors.value.lastname ||
         fieldErrors.value.email ||
-        fieldErrors.value.password
+        fieldErrors.value.password ||
+        fieldErrors.value.confirmPassword
     ) {
         return
     }
@@ -199,8 +242,7 @@ async function handleRegister() {
     errorMsg.value = ''
     loading.value = true
 
-    const cleanFirstName = form.value.name.trim().replace(/^(?:นางสาว|นาย|นาง)\s*/, '')
-    const trimmedName = `${form.value.prefix}${cleanFirstName}`
+    const trimmedName = composeFirstName(form.value.prefix, form.value.name)
     const trimmedLastname = form.value.lastname.trim()
     const trimmedEmail = form.value.email.trim()
     const requestedRole = form.value.role === 'teacher' ? 'teacher' : 'student'
@@ -295,7 +337,7 @@ async function handleRegister() {
             class="auth-page flex-1 min-h-[calc(100vh-var(--navbar-height))] flex items-start sm:items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
             <AuthDecor />
             <div
-                class="relative z-10 bg-white border-3 border-dark rounded-2xl shadow-offset max-w-[440px] w-full p-5 sm:p-8">
+                class="relative z-10 bg-white border-3 border-dark rounded-2xl shadow-offset max-w-[480px] w-full p-5 sm:p-8">
 
                 <!-- STEP 3: ยืนยันอีเมล (เมื่อยังไม่มี session) -->
                 <div v-if="step === 3" class="flex flex-col items-center text-center gap-4">
@@ -337,47 +379,53 @@ async function handleRegister() {
 
                     <!-- STEP 1: ฟอร์ม -->
                     <form v-if="step === 1" @submit.prevent="goToAvatarStep" novalidate class="flex flex-col gap-4">
-                        <fieldset>
-                            <legend class="text-[13px] font-semibold text-dark">คำนำหน้าชื่อ</legend>
-                            <div class="grid grid-cols-3 gap-2 mt-1.5">
-                                <label v-for="p in NAME_PREFIXES" :key="p"
-                                    class="flex items-center justify-center gap-1.5 border-2 rounded-xl py-2 min-h-[44px] cursor-pointer font-semibold text-[13.5px] transition focus-within:ring-2 focus-within:ring-purple-dark"
-                                    :class="[
-                                        form.prefix === p ? 'bg-purple-light shadow-offset-xs border-dark' : 'bg-white hover:bg-gray-light',
-                                        fieldErrors.prefix && form.prefix !== p ? 'border-danger' : 'border-dark',
-                                    ]">
-                                    <input type="radio" name="prefix" :value="p" v-model="form.prefix"
-                                        @change="clearFieldError('prefix')" class="sr-only" />
-                                    <span>{{ p }}</span>
-                                    <Check v-if="form.prefix === p" :size="13" :stroke-width="3" aria-hidden="true" />
-                                </label>
+                        <div class="grid grid-cols-[112px_1fr] sm:grid-cols-[112px_1fr_1fr] gap-2.5 sm:gap-3 items-start">
+                            <div>
+                                <label for="reg-prefix" class="block text-[13px] font-semibold text-dark whitespace-nowrap">คำนำหน้า</label>
+                                <div class="relative mt-1">
+                                    <select id="reg-prefix" v-model="form.prefix"
+                                        :aria-invalid="!!fieldErrors.prefix"
+                                        :aria-describedby="fieldErrors.prefix ? 'reg-prefix-err' : undefined"
+                                        @change="clearFieldError('prefix')"
+                                        class="w-full h-[46px] pl-3 pr-8 rounded-xl border-2 text-[14px] bg-white outline-none focus:bg-gray-light transition appearance-none cursor-pointer"
+                                        :class="[
+                                            fieldErrors.prefix ? 'border-danger' : 'border-dark',
+                                            form.prefix ? 'text-dark' : 'text-gray',
+                                        ]">
+                                        <option value="" disabled>เลือก</option>
+                                        <option v-for="p in NAME_PREFIXES" :key="p" :value="p" class="text-dark">
+                                            {{ p }}
+                                        </option>
+                                    </select>
+                                    <ChevronDown :size="16" :stroke-width="2.5" aria-hidden="true"
+                                        class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-dark" />
+                                </div>
+                                <p v-if="fieldErrors.prefix" id="reg-prefix-err" role="alert"
+                                    class="mt-1 text-[11.5px] leading-snug text-danger-text font-medium">{{ fieldErrors.prefix }}</p>
                             </div>
-                            <p v-if="fieldErrors.prefix" id="reg-prefix-err" role="alert"
-                                class="mt-1 text-[12px] text-danger-text font-medium">{{ fieldErrors.prefix }}</p>
-                        </fieldset>
 
-                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label for="reg-name" class="block text-[13px] font-semibold text-dark">ชื่อ</label>
                                 <input id="reg-name" v-model="form.name" type="text" autocomplete="given-name"
                                     :aria-invalid="!!fieldErrors.name"
                                     :aria-describedby="fieldErrors.name ? 'reg-name-err' : undefined"
                                     @input="clearFieldError('name')"
-                                    class="w-full mt-1 px-3.5 py-2.5 rounded-xl border-2 text-[14px] bg-white text-dark outline-none focus:bg-gray-light transition"
+                                    class="w-full h-[46px] mt-1 px-3 rounded-xl border-2 text-[14px] bg-white text-dark outline-none focus:bg-gray-light transition"
                                     :class="fieldErrors.name ? 'border-danger' : 'border-dark'" />
                                 <p v-if="fieldErrors.name" id="reg-name-err" role="alert"
-                                    class="mt-1 text-[12px] text-danger-text font-medium">{{ fieldErrors.name }}</p>
+                                    class="mt-1 text-[11.5px] leading-snug text-danger-text font-medium">{{ fieldErrors.name }}</p>
                             </div>
-                            <div>
+
+                            <div class="col-span-2 sm:col-span-1">
                                 <label for="reg-lastname" class="block text-[13px] font-semibold text-dark">นามสกุล</label>
                                 <input id="reg-lastname" v-model="form.lastname" type="text" autocomplete="family-name"
                                     :aria-invalid="!!fieldErrors.lastname"
                                     :aria-describedby="fieldErrors.lastname ? 'reg-lastname-err' : undefined"
                                     @input="clearFieldError('lastname')"
-                                    class="w-full mt-1 px-3.5 py-2.5 rounded-xl border-2 text-[14px] bg-white text-dark outline-none focus:bg-gray-light transition"
+                                    class="w-full h-[46px] mt-1 px-3 rounded-xl border-2 text-[14px] bg-white text-dark outline-none focus:bg-gray-light transition"
                                     :class="fieldErrors.lastname ? 'border-danger' : 'border-dark'" />
                                 <p v-if="fieldErrors.lastname" id="reg-lastname-err" role="alert"
-                                    class="mt-1 text-[12px] text-danger-text font-medium">{{ fieldErrors.lastname }}</p>
+                                    class="mt-1 text-[11.5px] leading-snug text-danger-text font-medium">{{ fieldErrors.lastname }}</p>
                             </div>
                         </div>
 
@@ -402,6 +450,7 @@ async function handleRegister() {
                                 <input id="reg-password" v-model="form.password"
                                     :type="showPw ? 'text' : 'password'"
                                     autocomplete="new-password"
+                                    spellcheck="false"
                                     :aria-invalid="!!fieldErrors.password"
                                     :aria-describedby="fieldErrors.password ? 'reg-password-err' : undefined"
                                     @input="clearFieldError('password')"
@@ -417,6 +466,39 @@ async function handleRegister() {
                             </div>
                             <p v-if="fieldErrors.password" id="reg-password-err" role="alert"
                                 class="mt-1 text-[12px] text-danger-text font-medium">{{ fieldErrors.password }}</p>
+
+                            <PasswordStrength :value="form.password" />
+                        </div>
+
+                        <div>
+                            <label for="reg-confirm-password" class="block text-[13px] font-semibold text-dark">
+                                ยืนยันรหัสผ่าน
+                            </label>
+                            <div class="relative mt-1">
+                                <input id="reg-confirm-password" v-model="form.confirmPassword"
+                                    :type="showConfirmPw ? 'text' : 'password'"
+                                    autocomplete="new-password"
+                                    spellcheck="false"
+                                    :aria-invalid="!!confirmErrorMsg"
+                                    :aria-describedby="confirmErrorMsg ? 'reg-confirm-password-err' : undefined"
+                                    @input="clearFieldError('confirmPassword')"
+                                    class="w-full px-3.5 pr-11 py-2.5 rounded-xl border-2 text-[14px] bg-white text-dark outline-none focus:bg-gray-light transition"
+                                    :class="confirmErrorMsg ? 'border-danger' : 'border-dark'" />
+                                <button type="button" @click="showConfirmPw = !showConfirmPw"
+                                    :aria-label="showConfirmPw ? 'ซ่อนการยืนยันรหัสผ่าน' : 'แสดงการยืนยันรหัสผ่าน'"
+                                    :aria-pressed="showConfirmPw"
+                                    class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-gray hover:text-dark hover:bg-gray-light transition">
+                                    <EyeOff v-if="showConfirmPw" :size="16" :stroke-width="2.5" aria-hidden="true" />
+                                    <Eye v-else :size="16" :stroke-width="2.5" aria-hidden="true" />
+                                </button>
+                            </div>
+                            <p v-if="confirmErrorMsg" id="reg-confirm-password-err" role="alert"
+                                class="mt-1 text-[12px] text-danger-text font-medium">{{ confirmErrorMsg }}</p>
+                            <p v-else-if="confirmMatches"
+                                class="mt-1 inline-flex items-center gap-1 text-[12px] text-green-dark font-medium">
+                                <Check :size="13" :stroke-width="3" aria-hidden="true" />
+                                รหัสผ่านตรงกัน
+                            </p>
                         </div>
 
                         <fieldset>
@@ -479,7 +561,6 @@ async function handleRegister() {
                                 <p class="text-[13.5px] font-semibold text-dark">
                                     {{ customAvatarPreview ? 'เลือกไฟล์อื่น' : 'อัปโหลดรูปของฉัน' }}
                                 </p>
-                                <p class="text-[11.5px] text-gray">JPG, PNG หรือ WebP ไม่เกิน 5 MB</p>
                             </div>
                             <input type="file" accept="image/jpeg,image/png,image/webp" class="sr-only"
                                 :disabled="loading" @change="handleCustomAvatarChange" />

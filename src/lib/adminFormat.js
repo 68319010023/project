@@ -1,3 +1,5 @@
+import { formatFirstName, formatFullName, getNameInitials } from './formatName.js'
+
 // งบ token ต่อเดือน (ปรับตัวเลขนี้ที่เดียว)
 export const MONTHLY_TOKEN_BUDGET = 1_000_000
 
@@ -50,17 +52,19 @@ export const dayLabel = (s) => {
 
 export const displayName = (u) => {
   const fromMeta = u?.user_metadata?.full_name || u?.user_metadata?.name || u?.user_metadata?.display_name
-  const fromProfile = u?.full_name || u?.display_name || u?.name || u?.username
-  const fromParts = [u?.first_name, u?.last_name].filter(Boolean).join(' ').trim()
-  const fallback = [u?.firstname, u?.lastname].filter(Boolean).join(' ').trim()
-  return (fromMeta || fromProfile || fromParts || fallback || '').trim()
+  if (fromMeta) return formatFirstName(fromMeta)
+  if (u?.name || u?.lastname) return formatFullName(u?.name, u?.lastname)
+  const fromProfile = u?.full_name || u?.display_name || u?.username
+  if (fromProfile) return formatFirstName(fromProfile)
+  const fromParts = formatFullName(u?.first_name, u?.last_name)
+  if (fromParts) return fromParts
+  return formatFullName(u?.firstname, u?.lastname)
 }
 
 export const fullName = (u) => displayName(u) || u?.email || 'ผู้ใช้'
 
 export const userInitials = (u) => {
-  const direct = ((u?.name?.[0] ?? '') + (u?.lastname?.[0] ?? '')).trim()
-  if (direct) return direct.toUpperCase()
+  if (u?.name || u?.lastname) return getNameInitials(u?.name, u?.lastname)
   const label = displayName(u)
   if (label) {
     const parts = label.split(/\s+/).filter(Boolean)

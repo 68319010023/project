@@ -3,6 +3,7 @@ import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../composables/useToast.js'
+import { formatFullName, getNameInitials } from '../../lib/formatName'
 import BaseModal from '../BaseModal.vue'
 import { Users, Search, KeyRound, Copy, Check, UserX, TriangleAlert, X, ChevronRight } from 'lucide-vue-next'
 
@@ -36,8 +37,7 @@ const filteredMembers = computed(() => {
 })
 
 function initials(m) {
-  const text = `${m.profiles?.name?.[0] ?? ''}${m.profiles?.lastname?.[0] ?? ''}`.trim()
-  return text || '?'
+  return getNameInitials(m.profiles?.name, m.profiles?.lastname)
 }
 
 async function copyCode() {
@@ -128,16 +128,11 @@ async function confirmRemoveMember() {
 
     <!-- หัวข้อ + ค้นหา -->
     <div class="flex items-center justify-between gap-4 mb-4 flex-wrap">
-      <div>
-        <h2 class="font-mali text-xl font-bold text-dark flex items-center gap-2">
-          <Users :size="20" :stroke-width="2.5" />
-          สมาชิก
-          <span class="text-[13px] text-gray font-mitr font-normal tabular-nums">({{ members.length }} คน)</span>
-        </h2>
-        <p v-if="members.length > 0" class="text-[12px] text-gray mt-0.5">
-          คลิกที่ชื่อนักเรียนเพื่อดูภาพรวมคะแนนและวิเคราะห์จุดอ่อนด้วย AI
-        </p>
-      </div>
+      <h2 class="font-mali text-xl font-bold text-dark flex items-center gap-2">
+        <Users :size="20" :stroke-width="2.5" />
+        สมาชิก
+        <span class="text-[13px] text-gray font-mitr font-normal tabular-nums">({{ members.length }} คน)</span>
+      </h2>
 
       <div class="relative w-full sm:w-auto">
         <Search :size="15" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray pointer-events-none" />
@@ -169,7 +164,7 @@ async function confirmRemoveMember() {
     <div v-else class="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
       <div v-for="member in filteredMembers" :key="member.student_id"
         role="link" tabindex="0"
-        :aria-label="`ดูภาพรวมของ ${member.profiles?.name ?? ''} ${member.profiles?.lastname ?? ''}`"
+        :aria-label="`ดูภาพรวมของ ${formatFullName(member.profiles?.name, member.profiles?.lastname)}`"
         @click="openStudent(member.student_id)"
         @keydown.enter="openStudent(member.student_id)"
         @keydown.space.prevent="openStudent(member.student_id)"
@@ -178,13 +173,13 @@ async function confirmRemoveMember() {
         <div class="w-9 h-9 shrink-0 rounded-full border-2 border-dark bg-purple-light overflow-hidden
                     flex items-center justify-center font-mali font-bold text-[13px] text-dark">
           <img v-if="member.profiles?.img" :src="member.profiles.img"
-            :alt="`${member.profiles?.name ?? ''} ${member.profiles?.lastname ?? ''}`"
+            :alt="formatFullName(member.profiles?.name, member.profiles?.lastname)"
             class="w-full h-full object-cover" />
           <template v-else>{{ initials(member) }}</template>
         </div>
         <div class="flex-1 min-w-0">
           <p class="text-[13px] sm:text-[13.5px] font-medium text-dark truncate">
-            {{ member.profiles?.name }} {{ member.profiles?.lastname }}
+            {{ formatFullName(member.profiles?.name, member.profiles?.lastname) }}
           </p>
           <span class="inline-flex items-center gap-0.5 text-[11px] text-purple-dark font-semibold">
             ดูภาพรวม
@@ -192,9 +187,9 @@ async function confirmRemoveMember() {
           </span>
         </div>
         <button type="button"
-          :aria-label="`ลบ ${member.profiles?.name ?? ''} ${member.profiles?.lastname ?? ''} ออกจากห้อง`"
+          :aria-label="`ลบ ${formatFullName(member.profiles?.name, member.profiles?.lastname)} ออกจากห้อง`"
           title="ลบออกจากห้อง"
-          @click.stop="requestRemoveMember(member.student_id, `${member.profiles?.name ?? ''} ${member.profiles?.lastname ?? ''}`.trim())"
+          @click.stop="requestRemoveMember(member.student_id, formatFullName(member.profiles?.name, member.profiles?.lastname))"
           class="shrink-0 w-9 h-9 rounded-full border-2 border-dark flex items-center justify-center
                  text-danger-text bg-white hover:bg-red-50 transition">
           <UserX :size="15" :stroke-width="2.5" />

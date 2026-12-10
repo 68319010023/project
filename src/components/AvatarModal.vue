@@ -2,6 +2,7 @@
 import { ref, computed, watch, onBeforeUnmount } from 'vue'
 import { Upload, Camera } from 'lucide-vue-next'
 import { supabase } from '../lib/supabase'
+import { formatFullName, getNameInitials } from '../lib/formatName'
 import { useAuth } from '../composables/useAuth'
 import { useToast } from '../composables/useToast'
 import AvatarPicker from './AvatarPicker.vue'
@@ -18,8 +19,8 @@ const { toast } = useToast()
 const profileImageBucket = 'profile-images'
 const maxAvatarSize = 5 * 1024 * 1024
 
-const avatarInitials = computed(
-  () => ((profile.value?.name?.[0] ?? '') + (profile.value?.lastname?.[0] ?? '')).toUpperCase() || '?'
+const avatarInitials = computed(() =>
+  getNameInitials(profile.value?.name, profile.value?.lastname)
 )
 
 const pendingAvatar = ref(null)
@@ -171,7 +172,7 @@ async function save() {
       </div>
       <div class="min-w-0">
         <p class="font-semibold text-[14.5px] text-dark truncate">
-          {{ profile?.name }} {{ profile?.lastname }}
+          {{ formatFullName(profile?.name, profile?.lastname) }}
         </p>
         <p class="text-[12.5px] text-gray mt-0.5">
           {{ pendingFile ? 'รูปที่คุณอัปโหลด' : 'ตัวอย่างรูปโปรไฟล์' }}
@@ -212,7 +213,6 @@ async function save() {
         <p class="text-[13.5px] font-semibold text-dark">
           {{ pendingPreview ? 'เลือกไฟล์อื่น' : 'อัปโหลดรูปของฉัน' }}
         </p>
-        <p class="text-[12px] text-gray">JPG, PNG หรือ WebP ไม่เกิน 5 MB</p>
       </div>
       <input
         type="file"

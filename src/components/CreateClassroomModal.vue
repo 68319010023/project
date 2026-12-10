@@ -102,7 +102,6 @@ async function handleCreate() {
           maxlength="80"
           required
           :disabled="loading"
-          placeholder="เช่น คณิตศาสตร์ ม.3/1"
           class="w-full mt-1.5 px-3.5 py-2.5 rounded-xl border-2 border-dark text-[14px] text-dark bg-white disabled:opacity-60"
         />
       </div>
@@ -117,7 +116,6 @@ async function handleCreate() {
           type="text"
           maxlength="40"
           :disabled="loading"
-          placeholder="เช่น ปวส.2/3"
           class="w-full mt-1.5 px-3.5 py-2.5 rounded-xl border-2 border-dark text-[14px] text-dark bg-white disabled:opacity-60"
         />
       </div>

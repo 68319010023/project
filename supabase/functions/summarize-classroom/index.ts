@@ -2,6 +2,10 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { logAiUsage } from "../_shared/aiUsage.ts";
 import { callAi, hasAnyAiProvider, parseAiJson } from "../_shared/gemini.ts";
+import {
+  buildFallbackClassroomSummary,
+  computeClassroomMetrics,
+} from "../_shared/localAnalytics.ts";
 import { checkAiRateLimit } from "../_shared/rateLimit.ts";
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : null);
@@ -45,10 +49,6 @@ export default {
       .single();
     if (!user || !classroom || classroom.teacher_id !== user.id) {
       return Response.json({ error: "ไม่มีสิทธิ์ดูห้องเรียนนี้" }, { status: 403 });
-    }
-
-    if (!hasAnyAiProvider()) {
-      return Response.json({ error: "ระบบ AI ยังไม่พร้อมใช้งาน" }, { status: 500 });
     }
 
     // Rate limit: cooldown 30 วินาทีต่อห้อง + ไม่เกิน 15 ครั้ง/ชั่วโมงต่อครู
@@ -165,13 +165,27 @@ export default {
             ),
           ];
 
+          const localMetrics = computeClassroomMetrics(memberCount, items);
           const payload = {
             ห้องเรียน: classroom.name,
             ระดับชั้น: classroom.grade_level ?? "-",
             จำนวนนักเรียน: memberCount,
+            ดัชนีภาพรวมที่ระบบคำนวณ: {
+              อัตราส่งเฉลี่ย_เปอร์เซ็นต์: localMetrics.avgSubmissionRate,
+              คะแนนเฉลี่ยรวม_เปอร์เซ็นต์: localMetrics.avgScorePct,
+              งานเลยกำหนดที่ยังค้างส่ง: localMetrics.overdueWithMissing.length,
+              งานรอตรวจทั้งหมด: localMetrics.ungradedTotal,
+            },
             สถิติรายงาน: items,
           };
           const userDataPrompt = `ข้อมูลสถิติของห้องเรียน:\n<classroom_stats_data>\n${JSON.stringify(payload, null, 2)}\n</classroom_stats_data>`;
+
+          if (!hasAnyAiProvider()) {
+            stage("fallback", "กำลังสรุปผลด้วยระบบวิเคราะห์สถิติ...");
+            const fbOut = buildFallbackClassroomSummary(classroom.name, memberCount, items, localMetrics);
+            send({ type: "result", data: fbOut, updated_at: new Date().toISOString(), fallback: true });
+            return;
+          }
 
           stage("ai", "กำลังส่งข้อมูลให้ AI วิเคราะห์...");
           let tries = 0;
@@ -180,7 +194,9 @@ export default {
             contents: [{ role: "user", parts: [{ text: userDataPrompt }] }],
             json: true,
             temperature: 0.4,
-            thinkingLevel: Deno.env.get("GEMINI_THINKING_LEVEL") ?? "low",
+            maxOutputTokens: 700,
+            task: "fast_json",
+            disableThinking: true,
             onTry: (model) => {
               tries++;
               stage(
@@ -193,12 +209,10 @@ export default {
           });
 
           if (result.error) {
-            send({
-              type: "error",
-              message: result.rateLimited
-                ? "ตอนนี้โควตา AI เต็มชั่วคราว กรุณารอสักครู่แล้วลองใหม่อีกครั้ง"
-                : "ตอนนี้ AI ยังใช้งานไม่ได้ กรุณาลองใหม่อีกครั้งในอีกสักครู่",
-            });
+            console.error("summarize-classroom AI failed -> local fallback:", result.error);
+            stage("fallback", "AI ภายนอกไม่พร้อมชั่วคราว กำลังสรุปด้วยระบบวิเคราะห์สถิติสำรอง...");
+            const fbOut = buildFallbackClassroomSummary(classroom.name, memberCount, items, localMetrics);
+            send({ type: "result", data: fbOut, updated_at: new Date().toISOString(), fallback: true });
             return;
           }
 
@@ -215,12 +229,15 @@ export default {
           try {
             parsed = parseAiJson(result.text ?? "");
           } catch {
-            parsed = { summary: result.text ?? "" };
+            const fbOut = buildFallbackClassroomSummary(classroom.name, memberCount, items, localMetrics);
+            send({ type: "result", data: fbOut, updated_at: new Date().toISOString(), fallback: true });
+            return;
           }
           const out = {
             summary: parsed.summary ?? "",
             concerns: Array.isArray(parsed.concerns) ? parsed.concerns : [],
             suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : [],
+            source: "ai",
           };
 
           const updated_at = new Date().toISOString();

@@ -5,6 +5,7 @@ import { supabase } from '../../lib/supabase.js'
 import { useClassroomDetail } from '../../composables/useClassroomDetail.js'
 import { toast } from '../../composables/useToast.js'
 import { getClassroomColorById } from '../../lib/classroomColors'
+import { formatFullName, getNameInitials } from '../../lib/formatName'
 import { isPreviewableImage, openExternalUrl } from '../../lib/security.js'
 import AppNavbar from '../../components/AppNavbar.vue'
 import BaseModal from '../../components/BaseModal.vue'
@@ -524,10 +525,10 @@ watch([classroomId, assignmentId], loadPageData)
               class="group bg-white border-3 border-dark rounded-2xl shadow-offset-sm px-3.5 py-3 flex items-center gap-3 hover:-translate-y-1 hover:shadow-offset transition">
               <div class="w-9 h-9 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-red-50 flex items-center justify-center font-mali font-bold text-[12px]">
                 <img v-if="m.profiles?.img" :src="m.profiles.img" class="w-full h-full object-cover" alt="" />
-                <span v-else>{{ ((m.profiles?.name?.[0] ?? '') + (m.profiles?.lastname?.[0] ?? '')) || '?' }}</span>
+                <span v-else>{{ getNameInitials(m.profiles?.name, m.profiles?.lastname) }}</span>
               </div>
               <div class="min-w-0 flex-1">
-                <p class="font-semibold text-[13.5px] text-dark truncate">{{ m.profiles?.name }} {{ m.profiles?.lastname }}</p>
+                <p class="font-semibold text-[13.5px] text-dark truncate">{{ formatFullName(m.profiles?.name, m.profiles?.lastname) }}</p>
                 <p class="text-[11px] text-danger-text font-semibold">ยังไม่ส่งงาน</p>
               </div>
               <ChevronRight :size="16" :stroke-width="2.5" class="shrink-0 text-gray group-hover:translate-x-0.5 transition" />
@@ -560,12 +561,12 @@ watch([classroomId, assignmentId], loadPageData)
                 <div class="w-9 h-9 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-purple-light
                             flex items-center justify-center font-mali font-bold text-[12px]">
                   <img v-if="sub.profiles?.img" :src="sub.profiles.img" class="w-full h-full object-cover" alt="" />
-                  <span v-else>{{ ((sub.profiles?.name?.[0] ?? '') + (sub.profiles?.lastname?.[0] ?? '')) || '?' }}</span>
+                  <span v-else>{{ getNameInitials(sub.profiles?.name, sub.profiles?.lastname) }}</span>
                 </div>
 
                 <div class="min-w-0 flex-1">
                   <p class="font-semibold text-[13.5px] text-dark truncate">
-                    {{ sub.profiles?.name }} {{ sub.profiles?.lastname }}
+                    {{ formatFullName(sub.profiles?.name, sub.profiles?.lastname) }}
                   </p>
                   <p v-if="isLate(assignmentDetail.due_date, sub.submitted_at)" class="text-[11px] font-bold text-danger-text">
                     ส่งล่าช้า
@@ -599,11 +600,11 @@ watch([classroomId, assignmentId], loadPageData)
           <div class="w-11 h-11 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-white
                       flex items-center justify-center font-mali font-bold text-[14px]">
             <img v-if="modalSub.profiles?.img" :src="modalSub.profiles.img" class="w-full h-full object-cover" alt="" />
-            <span v-else>{{ ((modalSub.profiles?.name?.[0] ?? '') + (modalSub.profiles?.lastname?.[0] ?? '')) || '?' }}</span>
+            <span v-else>{{ getNameInitials(modalSub.profiles?.name, modalSub.profiles?.lastname) }}</span>
           </div>
           <div class="min-w-0 flex-1">
             <h2 :id="titleId" class="font-mali font-bold text-[16px] text-dark truncate">
-              {{ modalSub.profiles?.name }} {{ modalSub.profiles?.lastname }}
+              {{ formatFullName(modalSub.profiles?.name, modalSub.profiles?.lastname) }}
             </h2>
             <p class="text-[11.5px]"
               :class="isLate(assignmentDetail?.due_date, modalSub.submitted_at) ? 'text-danger-text font-bold' : 'text-dark/70'">

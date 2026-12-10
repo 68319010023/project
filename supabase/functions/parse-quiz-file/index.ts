@@ -155,7 +155,8 @@ export default {
       contents,
       json: true,
       temperature: 0.1,
-      thinkingLevel: Deno.env.get("GEMINI_THINKING_LEVEL") ?? "low",
+      task: mimeType === "application/pdf" ? "vision" : "fast_json",
+      disableThinking: true,
       timeoutMs: 45000,
     });
 

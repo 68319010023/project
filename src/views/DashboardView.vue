@@ -1,6 +1,7 @@
 <script setup>
 import { ref } from 'vue'
 import { useAuth } from '../composables/useAuth'
+import { stripNamePrefix } from '../lib/formatName'
 import AppNavbar from '../components/AppNavbar.vue'
 import ClassroomCardGrid from '../components/ClassroomCardGrid.vue'
 import { useClassroomModals } from '../composables/useModals'
@@ -18,7 +19,7 @@ const searchQuery = ref('')
         <main class="max-w-[1200px] mx-auto px-4 sm:px-6 py-6 sm:py-10">
             <section class="bg-gradient-to-br from-purple-light to-purple border-3 border-dark rounded-xl p-5 sm:p-8 mb-6 sm:mb-10 shadow-offset">
                 <p class="font-mali font-semibold text-[18px] sm:text-[20px] text-dark">
-                    {{ profile?.name ? `สวัสดีคุณ ${profile.name}` : 'สวัสดี' }}
+                    {{ profile?.name ? `สวัสดีคุณ ${stripNamePrefix(profile.name)}` : 'สวัสดี' }}
                 </p>
                 <h1 class="font-mali font-bold text-[22px] sm:text-[28px] mt-2 sm:mt-3 leading-tight text-dark">
                     {{ profile?.role === 'teacher' ? 'วันนี้มีห้องไหนต้องตรวจงานบ้าง?' : 'วันนี้เปิดสมุดหน้าไหนดี?' }}

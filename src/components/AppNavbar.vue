@@ -3,6 +3,7 @@ import { ref, computed, nextTick, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { Settings, ChevronRight, ArrowLeft, Search, X } from 'lucide-vue-next'
 import { useAuth } from '../composables/useAuth'
+import { getNameInitials } from '../lib/formatName'
 import NotificationBell from './NotificationBell.vue'
 
 const emit = defineEmits(['open-create', 'open-join', 'update:searchQuery'])
@@ -29,11 +30,9 @@ const homeRoute = computed(() => {
   return '/'
 })
 
-const avatarInitials = computed(() => {
-  const first = profile.value?.name?.trim()?.[0] ?? ''
-  const last = profile.value?.lastname?.trim()?.[0] ?? ''
-  return (first + last).toUpperCase() || '?'
-})
+const avatarInitials = computed(() =>
+  getNameInitials(profile.value?.name, profile.value?.lastname)
+)
 
 const previousCrumb = computed(() => {
   for (let i = props.breadcrumb.length - 2; i >= 0; i--) {

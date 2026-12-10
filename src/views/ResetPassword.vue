@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { MIN_PASSWORD_LENGTH } from '../lib/security'
 import { useAuth } from '../composables/useAuth'
 import AuthDecor from '../components/AuthDecor.vue'
+import PasswordStrength from '../components/PasswordStrength.vue'
 
 const { user } = useAuth()
 
@@ -205,6 +206,7 @@ async function save() {
                                 <input id="new-password" v-model="password"
                                     :type="showNewPw ? 'text' : 'password'"
                                     autocomplete="new-password"
+                                    spellcheck="false"
                                     :aria-invalid="!!passwordError"
                                     :aria-describedby="passwordError ? 'new-password-err' : undefined"
                                     class="w-full px-3.5 pr-11 py-2.5 rounded-xl border-2 text-[14px] bg-white text-dark outline-none focus:bg-gray-light transition"
@@ -221,6 +223,7 @@ async function save() {
                                 class="mt-1 text-[12px] text-danger-text font-medium">
                                 {{ passwordError }}
                             </p>
+                            <PasswordStrength :value="password" />
                         </div>
 
                         <div>

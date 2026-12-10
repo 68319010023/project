@@ -19,6 +19,7 @@ import {
     AlertTriangle,
 } from 'lucide-vue-next'
 import { supabase } from '../lib/supabase'
+import { formatFullName, stripNamePrefix, getNameInitials } from '../lib/formatName'
 import { useAuth } from '../composables/useAuth'
 import AppNavbar from '../components/AppNavbar.vue'
 import LogoutModal from '../components/LogoutModal.vue'
@@ -35,11 +36,9 @@ const roleLabel = computed(() =>
     isAdmin.value ? 'ผู้ดูแลระบบ' : isTeacher.value ? 'ครู' : 'นักเรียน'
 )
 
-const avatarInitials = computed(() => {
-    const first = profile.value?.name?.trim()?.[0] ?? ''
-    const last = profile.value?.lastname?.trim()?.[0] ?? ''
-    return (first + last).toUpperCase() || '?'
-})
+const avatarInitials = computed(() =>
+    getNameInitials(profile.value?.name, profile.value?.lastname)
+)
 
 const greeting = computed(() => {
     const hour = new Date().getHours()
@@ -175,7 +174,7 @@ onBeforeUnmount(() => {
 
                         <div class="min-w-0 lg:mt-3">
                             <p class="font-mali font-bold text-[17px] truncate">
-                                {{ profile?.name }} {{ profile?.lastname }}
+                                {{ formatFullName(profile?.name, profile?.lastname) }}
                             </p>
                             <p class="mt-1.5 lg:mt-2.5 inline-flex items-center gap-1.5 text-[12px] text-gray-300 truncate max-w-full">
                                 <Mail :size="12" :stroke-width="2.5" aria-hidden="true" class="shrink-0" />
@@ -238,7 +237,7 @@ onBeforeUnmount(() => {
                 <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div>
                         <h1 class="font-mali font-bold text-[22px] sm:text-2xl text-dark">
-                            {{ greeting }}{{ profile?.name ? ` คุณ${profile.name}` : '' }}
+                            {{ greeting }}{{ profile?.name ? ` คุณ${stripNamePrefix(profile.name)}` : '' }}
                         </h1>
                         <p class="text-[12.5px] sm:text-[13px] text-gray mt-1">{{ todayLabel }} · นี่คือภาพรวมบัญชีของคุณ</p>
                     </div>

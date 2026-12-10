@@ -3,9 +3,12 @@ import { ref, computed, watch, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 import { supabase } from '../../lib/supabase.js'
 import { getClassroomColorById } from '../../lib/classroomColors'
+import { formatFullName, getNameInitials } from '../../lib/formatName'
+import { computeStudentAnalytics, RISK_META, TREND_META } from '../../lib/studentAnalytics'
 import AppNavbar from '../../components/AppNavbar.vue'
 import {
   ArrowLeft, ClipboardList, FileQuestion, Sparkles, RefreshCw, AlertTriangle,
+  TrendingUp, TrendingDown, Minus, ShieldAlert, Clock,
 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -27,7 +30,7 @@ function formatDate(d) {
 }
 
 const studentName = computed(() =>
-  student.value ? `${student.value.name ?? ''} ${student.value.lastname ?? ''}`.trim() : '...'
+  student.value ? formatFullName(student.value.name, student.value.lastname) : '...'
 )
 
 function buildRow(kind, item, sub) {
@@ -42,6 +45,10 @@ function buildRow(kind, item, sub) {
   if (submitted) status = graded ? 'graded' : 'waiting'
   else if (overdue) status = 'missing'
 
+  const dateStr = sub?.submitted_at ?? item.due_date ?? item.created_at
+  const dateMs = dateStr ? new Date(dateStr).getTime() : 0
+  const percent = graded ? Math.round((Number(sub.score) / max) * 100) : null
+
   return {
     key: `${kind}-${item.id}`,
     kind,
@@ -49,11 +56,14 @@ function buildRow(kind, item, sub) {
     title: item.title,
     due: item.due_date,
     submittedAt: sub?.submitted_at ?? null,
+    submitted,
+    dateMs: Number.isFinite(dateMs) ? dateMs : 0,
     status,
     late,
     score: graded ? Number(sub.score) : null,
     max,
-    percent: graded ? Math.round((Number(sub.score) / max) * 100) : null,
+    percent,
+    pct: percent,
   }
 }
 
@@ -76,6 +86,9 @@ function avgOf(kind) {
 }
 const avgAssignment = computed(() => avgOf('assignment'))
 const avgQuiz = computed(() => avgOf('quiz'))
+const analytics = computed(() => computeStudentAnalytics(rows.value))
+const riskInfo = computed(() => RISK_META[analytics.value.riskLevel] ?? RISK_META.unknown)
+const trendInfo = computed(() => TREND_META[analytics.value.trend] ?? TREND_META.insufficient)
 
 const sortedRows = computed(() =>
   [...rows.value].sort((a, b) => {
@@ -161,8 +174,8 @@ async function load() {
   student.value = prof
 
   const [{ data: assignments }, { data: quizzes }] = await Promise.all([
-    supabase.from('assignments').select('id, title, due_date, max_score').eq('classroom_id', classroomId.value),
-    supabase.from('quizzes').select('id, title, due_date, max_score').eq('classroom_id', classroomId.value),
+    supabase.from('assignments').select('id, title, due_date, max_score, created_at').eq('classroom_id', classroomId.value),
+    supabase.from('quizzes').select('id, title, due_date, max_score, created_at').eq('classroom_id', classroomId.value),
   ])
   const aIds = (assignments ?? []).map((a) => a.id)
   const qIds = (quizzes ?? []).map((q) => q.id)
@@ -232,7 +245,7 @@ watch([classroomId, studentId], initPage)
           <div class="w-16 h-16 shrink-0 rounded-full border-3 border-dark overflow-hidden bg-purple-light
                       flex items-center justify-center font-mali font-bold text-[20px] shadow-offset-sm">
             <img v-if="student.img" :src="student.img" class="w-full h-full object-cover" alt="นักเรียน" />
-            <span v-else>{{ ((student.name?.[0] ?? '') + (student.lastname?.[0] ?? '')) || '?' }}</span>
+            <span v-else>{{ getNameInitials(student.name, student.lastname) }}</span>
           </div>
           <div class="min-w-0">
             <h1 class="font-mali font-bold text-[24px] sm:text-3xl text-dark break-words">{{ studentName }}</h1>
@@ -291,12 +304,61 @@ watch([classroomId, studentId], initPage)
           </div>
         </div>
 
-        <!-- ===== AI วิเคราะห์จุดอ่อน (Opt-in) ===== -->
+        <!-- ===== วิเคราะห์สถิติทันที (Hybrid Rule-Based Engine — 0ms ไม่ต้องรอ AI) ===== -->
+        <div v-if="counted.length > 0" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
+          <div class="bg-white border-3 border-dark rounded-2xl p-4 shadow-offset-sm flex flex-col gap-1.5">
+            <div class="flex items-center justify-between gap-2">
+              <span class="inline-flex items-center gap-1.5 text-[12px] font-bold text-gray">
+                <ShieldAlert :size="14" :stroke-width="2.5" aria-hidden="true" />
+                ระดับความเสี่ยง
+              </span>
+              <span class="px-2.5 py-0.5 rounded-full border-2 border-dark text-[11.5px] font-bold"
+                :class="riskInfo.badgeClass">
+                {{ riskInfo.label }}
+              </span>
+            </div>
+            <p class="text-[13px] font-semibold text-dark leading-snug">{{ riskInfo.desc }}</p>
+            <p class="text-[11px] text-gray font-mono tabular-nums">ดัชนีความเสี่ยง {{ analytics.riskScore }}/100</p>
+          </div>
+
+          <div class="bg-white border-3 border-dark rounded-2xl p-4 shadow-offset-sm flex flex-col gap-1.5">
+            <span class="inline-flex items-center gap-1.5 text-[12px] font-bold text-gray">
+              <TrendingUp v-if="analytics.trend === 'improving'" :size="14" :stroke-width="2.5" class="text-green-dark" aria-hidden="true" />
+              <TrendingDown v-else-if="analytics.trend === 'declining'" :size="14" :stroke-width="2.5" class="text-danger-text" aria-hidden="true" />
+              <Minus v-else :size="14" :stroke-width="2.5" aria-hidden="true" />
+              แนวโน้มคะแนน
+            </span>
+            <p class="text-[18px] font-bold leading-tight tabular-nums" :class="trendInfo.badgeClass">
+              {{ trendInfo.label }}
+              <span v-if="analytics.trendDelta !== null && analytics.trend !== 'insufficient'" class="text-[13px] font-mono">
+                ({{ analytics.trendDelta > 0 ? '+' : '' }}{{ analytics.trendDelta }}%)
+              </span>
+            </p>
+            <p class="text-[11px] text-gray">
+              {{ analytics.gradedCount >= 3 ? `เทียบจากงานที่ตรวจแล้ว ${analytics.gradedCount} ชิ้น` : 'ต้องมีงานตรวจแล้วอย่างน้อย 3 ชิ้น' }}
+            </p>
+          </div>
+
+          <div class="bg-white border-3 border-dark rounded-2xl p-4 shadow-offset-sm flex flex-col gap-1.5">
+            <span class="inline-flex items-center gap-1.5 text-[12px] font-bold text-gray">
+              <Clock :size="14" :stroke-width="2.5" aria-hidden="true" />
+              วินัยการส่งตรงเวลา
+            </span>
+            <p class="text-[18px] font-bold text-dark leading-tight tabular-nums">
+              {{ analytics.onTimeRate !== null ? analytics.onTimeRate + '%' : '-' }}
+            </p>
+            <p class="text-[11px] text-gray tabular-nums">
+              ตรงเวลา {{ Math.max(0, analytics.submittedCount - analytics.lateCount) }}/{{ analytics.submittedCount }} ชิ้นที่ส่ง
+            </p>
+          </div>
+        </div>
+
+        <!-- ===== AI วิเคราะห์รายบุคคล (Opt-in) ===== -->
         <div class="mb-8">
           <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
             <h2 class="font-mali font-bold text-[17px] inline-flex items-center gap-2">
               <Sparkles :size="17" :stroke-width="2.5" />
-              AI วิเคราะห์จุดอ่อน
+              AI วิเคราะห์รายบุคคล
             </h2>
             <button v-if="analysis" type="button" @click="runAnalysis" :disabled="analyzing || counted.length === 0"
               class="inline-flex items-center gap-1.5 text-[12.5px] font-bold border-2 border-dark rounded-xl px-3 py-1.5 bg-white
@@ -335,12 +397,16 @@ watch([classroomId, studentId], initPage)
               <button type="button" @click="runAnalysis"
                 class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[13px] shadow-offset-sm hover:-translate-y-0.5 transition">
                 <Sparkles :size="15" :stroke-width="2.5" />
-                วิเคราะห์จุดอ่อนด้วย AI
+                วิเคราะห์รายบุคคลด้วย AI
               </button>
             </template>
           </div>
 
           <div v-else class="rounded-2xl border-3 border-dark bg-purple-light shadow-offset p-5 flex flex-col gap-3.5">
+            <div v-if="analysis.result.source === 'local_analytics'"
+              class="self-start inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-2 border-dark bg-[#fff0d6] text-[11px] font-bold text-dark">
+              โหมดวิเคราะห์สถิติสำรอง (AI ภายนอกไม่พร้อมชั่วคราว)
+            </div>
             <p class="text-[14px] text-dark leading-relaxed">{{ analysis.result.summary }}</p>
 
             <div v-if="analysis.result.weaknesses?.length">

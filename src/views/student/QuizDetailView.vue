@@ -9,6 +9,7 @@ import { useClassroomDetail } from '../../composables/useClassroomDetail.js'
 import { useAuth } from '../../composables/useAuth.js'
 import { toast } from '../../composables/useToast.js'
 import { getClassroomColorById } from '../../lib/classroomColors'
+import { formatFullName, getNameInitials } from '../../lib/formatName'
 import AppNavbar from '../../components/AppNavbar.vue'
 import BaseModal from '../../components/BaseModal.vue'
 
@@ -129,10 +130,10 @@ async function goToQuestion(index) {
 // --- ข้อมูลสำหรับ UI ---
 const teacherProfile = computed(() => quizDetail.value?.classrooms?.profiles ?? null)
 const teacherName = computed(() =>
-  teacherProfile.value ? `${teacherProfile.value.name ?? ''} ${teacherProfile.value.lastname ?? ''}`.trim() : ''
+  teacherProfile.value ? formatFullName(teacherProfile.value.name, teacherProfile.value.lastname) : ''
 )
-const teacherInitials = computed(
-  () => ((teacherProfile.value?.name?.[0] ?? '') + (teacherProfile.value?.lastname?.[0] ?? '')) || '?'
+const teacherInitials = computed(() =>
+  getNameInitials(teacherProfile.value?.name, teacherProfile.value?.lastname)
 )
 
 const dueChip = computed(() => {

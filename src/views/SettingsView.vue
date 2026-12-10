@@ -13,9 +13,18 @@ import {
     Eye,
     EyeOff,
     AlertTriangle,
+    ChevronDown,
 } from 'lucide-vue-next'
 import { supabase } from '../lib/supabase'
 import { MIN_PASSWORD_LENGTH } from '../lib/security'
+import {
+    NAME_PREFIXES,
+    splitNamePrefix,
+    composeFirstName,
+    formatFirstName,
+    stripNamePrefix,
+    getNameInitials,
+} from '../lib/formatName'
 import { useAuth } from '../composables/useAuth'
 import { toast } from '../composables/useToast'
 import AppNavbar from '../components/AppNavbar.vue'
@@ -78,30 +87,20 @@ const saveError = ref('')
 const saveSuccess = ref('')
 const pendingEmail = ref('')
 
-const NAME_PREFIXES = ['นาย', 'นางสาว', 'นาง']
-
-function splitPrefix(fullFirstName) {
-    const raw = String(fullFirstName ?? '').trim()
-    const match = raw.match(/^(นางสาว|นาย|นาง)\s*(.*)$/)
-    if (match) return { prefix: match[1], firstName: match[2].trim() }
-    return { prefix: '', firstName: raw }
-}
-
 const editPrefix = ref('')
 const currentName = computed(() => profile.value?.name ?? '')
+const currentPrefix = computed(() => splitNamePrefix(currentName.value).prefix)
+const currentFirstName = computed(() => splitNamePrefix(currentName.value).firstName)
 const currentLastname = computed(() => profile.value?.lastname ?? '')
 const currentEmail = computed(() => profile.value?.email ?? '')
 
-const composedEditName = computed(() => {
-    const clean = editName.value.trim().replace(/^(?:นางสาว|นาย|นาง)\s*/, '')
-    return clean ? `${editPrefix.value}${clean}` : ''
-})
+const composedEditName = computed(() => composeFirstName(editPrefix.value, editName.value))
 
 const isEditing = ref(false)
 
 const nameChanged = computed(
     () =>
-        composedEditName.value !== currentName.value ||
+        formatFirstName(composedEditName.value) !== formatFirstName(currentName.value) ||
         editLastname.value.trim() !== currentLastname.value
 )
 const emailChanged = computed(() => editEmail.value.trim() !== currentEmail.value)
@@ -111,8 +110,7 @@ const emailValid = computed(() => /^\S+@\S+\.\S+$/.test(editEmail.value.trim()))
 
 const nameError = computed(() => {
     if (!isEditing.value) return ''
-    const clean = editName.value.trim().replace(/^(?:นางสาว|นาย|นาง)\s*/, '')
-    return !clean ? 'กรุณากรอกชื่อ' : ''
+    return !stripNamePrefix(editName.value) ? 'กรุณากรอกชื่อ' : ''
 })
 const lastnameError = computed(() => {
     if (!isEditing.value) return ''
@@ -136,7 +134,7 @@ const canSave = computed(
 )
 
 function resetForm() {
-    const { prefix, firstName } = splitPrefix(currentName.value)
+    const { prefix, firstName } = splitNamePrefix(currentName.value)
     editPrefix.value = prefix
     editName.value = firstName
     editLastname.value = currentLastname.value
@@ -240,11 +238,7 @@ async function saveProfile() {
 // ============ รูปโปรไฟล์ (จัดการผ่าน AvatarModal ด้วย v-model) ============
 const showAvatarModal = ref(false)
 
-const avatarInitials = computed(() => {
-    const first = profile.value?.name?.trim()?.[0] ?? ''
-    const last = profile.value?.lastname?.trim()?.[0] ?? ''
-    return (first + last).toUpperCase() || '?'
-})
+const avatarInitials = computed(() => getNameInitials(profile.value?.name, profile.value?.lastname))
 
 // ============ ความปลอดภัย (เปลี่ยนรหัสผ่าน) ============
 const pwCurrent = ref('')
@@ -526,8 +520,12 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                         <template v-if="!isEditing">
                             <dl class="flex flex-col border-2 border-dark rounded-xl divide-y-2 divide-dark/10 overflow-hidden">
                                 <div class="px-4 py-3">
+                                    <dt class="text-[12px] text-gray">คำนำหน้า</dt>
+                                    <dd class="text-[14.5px] font-semibold text-dark">{{ currentPrefix || '-' }}</dd>
+                                </div>
+                                <div class="px-4 py-3">
                                     <dt class="text-[12px] text-gray">ชื่อ</dt>
-                                    <dd class="text-[14.5px] font-semibold text-dark">{{ currentName || '-' }}</dd>
+                                    <dd class="text-[14.5px] font-semibold text-dark">{{ currentFirstName || '-' }}</dd>
                                 </div>
                                 <div class="px-4 py-3">
                                     <dt class="text-[12px] text-gray">นามสกุล</dt>
@@ -567,37 +565,41 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                         <!-- ===== โหมดแก้ไข ===== -->
                         <form v-else class="flex flex-col gap-4" novalidate @submit.prevent="saveProfile" @keydown.esc="onEditEsc">
 
-                            <fieldset>
-                                <legend class="text-[12.5px] font-semibold text-dark">คำนำหน้าชื่อ</legend>
-                                <div class="grid grid-cols-3 gap-2 mt-1.5 max-w-[360px]">
-                                    <label v-for="p in NAME_PREFIXES" :key="p"
-                                        class="flex items-center justify-center gap-1.5 border-2 border-dark rounded-xl py-2 min-h-[42px] cursor-pointer font-semibold text-[13px] transition focus-within:ring-2 focus-within:ring-purple-dark"
-                                        :class="editPrefix === p ? 'bg-purple-light shadow-offset-xs' : 'bg-white hover:bg-gray-light'">
-                                        <input type="radio" name="settings-prefix" :value="p" v-model="editPrefix" class="sr-only" />
-                                        <span>{{ p }}</span>
-                                        <Check v-if="editPrefix === p" :size="13" :stroke-width="3" aria-hidden="true" />
-                                    </label>
+                            <div class="grid grid-cols-[116px_1fr] sm:grid-cols-[120px_1fr_1fr] gap-3 items-start">
+                                <div class="flex flex-col gap-1.5">
+                                    <label for="settings-prefix" class="text-[12.5px] font-semibold text-dark whitespace-nowrap">คำนำหน้า</label>
+                                    <div class="relative">
+                                        <select id="settings-prefix" v-model="editPrefix"
+                                            class="w-full h-[44px] pl-3 pr-8 rounded-xl border-2 border-dark bg-white text-[13.5px] outline-none focus:bg-gray-light transition appearance-none cursor-pointer"
+                                            :class="editPrefix ? 'text-dark' : 'text-gray'">
+                                            <option value="">ไม่ระบุ</option>
+                                            <option v-for="p in NAME_PREFIXES" :key="p" :value="p" class="text-dark">
+                                                {{ p }}
+                                            </option>
+                                        </select>
+                                        <ChevronDown :size="16" :stroke-width="2.5" aria-hidden="true"
+                                            class="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-dark" />
+                                    </div>
                                 </div>
-                            </fieldset>
 
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div class="flex flex-col gap-1.5">
                                     <label for="settings-name" class="text-[12.5px] font-semibold text-dark">ชื่อ</label>
                                     <input id="settings-name" v-model="editName" type="text" placeholder="ชื่อ"
                                         autocomplete="given-name"
                                         :aria-invalid="!!nameError"
                                         :aria-describedby="nameError ? 'settings-name-err' : undefined"
-                                        :class="[inputBaseClass, nameError ? 'border-danger' : 'border-dark']" />
+                                        :class="[inputBaseClass, 'h-[44px]', nameError ? 'border-danger' : 'border-dark']" />
                                     <p v-if="nameError" id="settings-name-err" role="alert"
                                         class="text-[12px] text-danger-text font-medium">{{ nameError }}</p>
                                 </div>
-                                <div class="flex flex-col gap-1.5">
+
+                                <div class="col-span-2 sm:col-span-1 flex flex-col gap-1.5">
                                     <label for="settings-lastname" class="text-[12.5px] font-semibold text-dark">นามสกุล</label>
                                     <input id="settings-lastname" v-model="editLastname" type="text" placeholder="นามสกุล"
                                         autocomplete="family-name"
                                         :aria-invalid="!!lastnameError"
                                         :aria-describedby="lastnameError ? 'settings-lastname-err' : undefined"
-                                        :class="[inputBaseClass, lastnameError ? 'border-danger' : 'border-dark']" />
+                                        :class="[inputBaseClass, 'h-[44px]', lastnameError ? 'border-danger' : 'border-dark']" />
                                     <p v-if="lastnameError" id="settings-lastname-err" role="alert"
                                         class="text-[12px] text-danger-text font-medium">{{ lastnameError }}</p>
                                 </div>

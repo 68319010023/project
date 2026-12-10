@@ -11,6 +11,7 @@ import { useAuth } from '../../composables/useAuth.js'
 import { toast } from '../../composables/useToast.js'
 import { supabase } from '../../lib/supabase.js'
 import { getClassroomColorById } from '../../lib/classroomColors'
+import { formatFullName, getNameInitials } from '../../lib/formatName'
 import {
   isPreviewableImage, isSafeHttpUrl, openExternalUrl,
   validateUploadFile, getFileExtension, MAX_UPLOAD_ITEMS,
@@ -123,10 +124,10 @@ const otherItems = computed(() =>
 
 const teacherProfile = computed(() => assignmentDetail.value?.classrooms?.profiles ?? null)
 const teacherName = computed(() =>
-  teacherProfile.value ? `${teacherProfile.value.name ?? ''} ${teacherProfile.value.lastname ?? ''}`.trim() : ''
+  teacherProfile.value ? formatFullName(teacherProfile.value.name, teacherProfile.value.lastname) : ''
 )
-const teacherInitials = computed(
-  () => ((teacherProfile.value?.name?.[0] ?? '') + (teacherProfile.value?.lastname?.[0] ?? '')) || '?'
+const teacherInitials = computed(() =>
+  getNameInitials(teacherProfile.value?.name, teacherProfile.value?.lastname)
 )
 
 const dueChip = computed(() => {

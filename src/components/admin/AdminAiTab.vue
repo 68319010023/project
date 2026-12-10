@@ -73,8 +73,8 @@ watch(roomSearch, () => {
 // ชื่อฟีเจอร์ภาษาไทย: ปรับ key ให้ตรงกับค่า feature ที่บันทึกจริงใน ai_usage_log
 const FEATURE_LABEL = {
   classroom_summary: 'สรุปภาพรวมห้อง',
-  student_weakness: 'วิเคราะห์จุดอ่อน',
-  weakness: 'วิเคราะห์จุดอ่อน',
+  student_weakness: 'วิเคราะห์รายบุคคล',
+  weakness: 'วิเคราะห์รายบุคคล',
   tutor_chat: 'แชทติวเตอร์',
   quiz_import: 'นำเข้าข้อสอบจากไฟล์',
 }

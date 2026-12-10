@@ -4,6 +4,7 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { logAiUsage } from "../_shared/aiUsage.ts";
 import { callAi, hasAnyAiProvider } from "../_shared/gemini.ts";
+import { buildFallbackTutorReply } from "../_shared/localAnalytics.ts";
 import { checkAiRateLimit } from "../_shared/rateLimit.ts";
 
 const MAX_MESSAGE_LENGTH = 1500;
@@ -112,10 +113,6 @@ export default {
 
     if (!enrollment) {
       return Response.json({ error: "คุณไม่ได้เป็นสมาชิกของห้องเรียนนี้" }, { status: 403 });
-    }
-
-    if (!hasAnyAiProvider()) {
-      return Response.json({ error: "ระบบ AI ยังไม่พร้อมใช้งาน" }, { status: 500 });
     }
 
     // Rate limit: หน่วง 3 วินาทีต่อข้อความ + สูงสุด 30 ข้อความ/ชั่วโมงต่อคน
@@ -258,42 +255,57 @@ export default {
       : rawMessage;
 
     const t1 = Date.now();
-    const result = await callAi({
-      systemInstruction: buildSystemInstruction(JSON.stringify(classroomContext, null, 2)),
-      contents: buildGeminiContents(history, userPrompt),
-      temperature: 0.5,
-      thinkingLevel: Deno.env.get("GEMINI_THINKING_LEVEL") ?? "low",
-    });
+    let replyText = "";
+    let usedFallback = false;
 
-    if (result.error) {
-      console.error(`tutor-chat failed: db=${t1 - t0}ms ai=${Date.now() - t1}ms err=${result.error}`);
-      return Response.json(
-        {
-          error: result.rateLimited
-            ? "ตอนนี้โควตา AI เต็มชั่วคราว กรุณารอสักครู่แล้วลองใหม่อีกครั้ง"
-            : "AI ติวเตอร์ไม่พร้อมใช้งานชั่วคราว กรุณาลองใหม่อีกครั้ง",
-        },
-        { status: result.rateLimited ? 429 : 502 },
-      );
+    if (hasAnyAiProvider()) {
+      const result = await callAi({
+        systemInstruction: buildSystemInstruction(JSON.stringify(classroomContext, null, 2)),
+        contents: buildGeminiContents(history, userPrompt),
+        temperature: 0.5,
+        maxOutputTokens: 900,
+        task: "tutor",
+        disableThinking: true,
+      });
+
+      if (!result.error && (result.text ?? "").trim()) {
+        replyText = (result.text ?? "").trim();
+        console.log(`tutor-chat: db=${t1 - t0}ms ai=${Date.now() - t1}ms model=${result.model}`);
+        await logAiUsage(ctx.supabaseAdmin, {
+          user_id: user.id,
+          classroom_id: classroomId,
+          feature: "tutor_chat",
+          model: result.model,
+          usage: result.usage,
+        });
+      } else {
+        console.error(`tutor-chat AI failed -> local fallback: db=${t1 - t0}ms ai=${Date.now() - t1}ms err=${result.error}`);
+        usedFallback = true;
+      }
+    } else {
+      usedFallback = true;
     }
 
-    const replyText = (result.text ?? "").trim();
-    if (!replyText) {
-      return Response.json(
-        { error: "AI ไม่สามารถสร้างคำตอบได้ กรุณาลองถามใหม่อีกครั้ง" },
-        { status: 502 },
-      );
+    if (usedFallback) {
+      replyText = buildFallbackTutorReply(rawMessage, {
+        classroomName: classroom.name,
+        focusedAssignment: focusedAssignment
+          ? {
+              title: focusedAssignment.title,
+              description: focusedAssignment.description,
+              due_date: focusedAssignment.due_date,
+              attachments: attachmentsByAssignment.get(focusedAssignment.id) ?? [],
+            }
+          : null,
+        assignments: assignmentList.map((a) => ({
+          title: a.title,
+          description: a.description,
+          due_date: a.due_date,
+          attachments: attachmentsByAssignment.get(a.id) ?? [],
+        })),
+        quizzes: (quizzes ?? []).map((q) => ({ title: q.title, due_date: q.due_date })),
+      });
     }
-
-    console.log(`tutor-chat: db=${t1 - t0}ms ai=${Date.now() - t1}ms model=${result.model}`);
-
-    await logAiUsage(ctx.supabaseAdmin, {
-      user_id: user.id,
-      classroom_id: classroomId,
-      feature: "tutor_chat",
-      model: result.model,
-      usage: result.usage,
-    });
 
     // บันทึกข้อความทั้ง 2 ฝั่งลง ai_chat_messages (เวลาห่างกัน 1ms เพื่อลำดับที่แน่นอน)
     const nowMs = Date.now();
@@ -330,6 +342,7 @@ export default {
 
     return Response.json({
       ok: true,
+      fallback: usedFallback,
       user_message: savedUser ?? {
         id: crypto.randomUUID(),
         role: "user",

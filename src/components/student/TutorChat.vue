@@ -592,8 +592,7 @@ watch(() => props.classroomId, loadHistory)
           </button>
         </form>
 
-        <div class="flex items-center justify-between gap-2 text-[11px] text-gray flex-wrap">
-          <span>AI ติวเตอร์ช่วยอธิบายและใบ้แนวทาง (ไม่เฉลยคำตอบตรงๆ) · ควรตรวจสอบความถูกต้องอีกครั้ง</span>
+        <div class="flex items-center justify-end gap-2 text-[11px] text-gray">
           <span class="font-mono tabular-nums" :class="inputText.length > MAX_MESSAGE_LENGTH - 100 ? 'text-danger-text font-bold' : ''">
             {{ inputText.length }}/{{ MAX_MESSAGE_LENGTH }}
           </span>

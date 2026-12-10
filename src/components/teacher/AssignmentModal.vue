@@ -425,8 +425,7 @@ function confirmScoreReduction() {
       <!-- เอกสารประกอบ -->
       <div>
         <label class="block text-[13px] font-bold mb-1.5">
-          เอกสารประกอบ (ถ้ามี)
-          <span class="font-normal text-gray text-[12px] tabular-nums">· {{ items.length }}/{{ maxItems }}</span>
+          เอกสารประกอบ
         </label>
 
         <ul v-if="items.length > 0" class="flex flex-col gap-2 mb-2.5">
@@ -459,7 +458,6 @@ function confirmScoreReduction() {
             แนบลิงก์เพิ่ม
           </button>
         </div>
-        <p class="text-[11px] text-gray mt-1.5">เลือกหลายไฟล์พร้อมกันได้ ไฟล์ละไม่เกิน 10 MB</p>
 
         <div v-if="showLinkInput" class="mt-2.5 flex gap-2">
           <input v-model="linkDraft" type="url" placeholder="https://..." @keydown.enter.prevent="addLink"

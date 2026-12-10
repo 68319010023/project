@@ -11,6 +11,8 @@ export type ChatContent = {
   parts: ChatPart[];
 };
 
+export type AiTask = "fast_json" | "tutor" | "vision";
+
 export type AiCallOpts = {
   apiKey?: string; // เก็บไว้เผื่อ caller เดิมส่งมา (ถ้าไม่ส่งจะอ่านจาก env เอง)
   models?: string[]; // เก็บไว้เผื่อ caller เดิมส่งมาสำหรับ Gemini
@@ -18,6 +20,9 @@ export type AiCallOpts = {
   systemInstruction?: string;
   json?: boolean;
   temperature?: number;
+  maxOutputTokens?: number;
+  task?: AiTask;
+  disableThinking?: boolean;
   thinkingLevel?: string;
   timeoutMs?: number;
   onTry?: (label: string) => void;
@@ -38,7 +43,11 @@ const DEFAULT_GROQ_MODELS = "llama-3.3-70b-versatile,llama-3.1-8b-instant";
 const DEFAULT_OPENROUTER_MODELS =
   "google/gemini-2.5-flash,meta-llama/llama-3.3-70b-instruct:free,openrouter/free";
 const DEFAULT_TYPHOON_MODELS = "typhoon-v2.1-12b-instruct";
-const DEFAULT_PROVIDER_ORDER = "gemini,groq,openrouter,typhoon";
+const TASK_PROVIDER_ORDER: Record<AiTask, ProviderName[]> = {
+  fast_json: ["groq", "gemini", "openrouter", "typhoon"],
+  tutor: ["gemini", "groq", "typhoon", "openrouter"],
+  vision: ["gemini"],
+};
 
 const OPENAI_ENDPOINTS: Record<Exclude<ProviderName, "gemini">, string> = {
   groq: "https://api.groq.com/openai/v1/chat/completions",
@@ -99,17 +108,31 @@ function sleep(ms: number) {
 }
 
 // ---------- 1. Google Gemini ----------
+function buildGeminiThinkingConfig(model: string, o: AiCallOpts): Record<string, unknown> | undefined {
+  // Gemini 2.5 รองรับ thinkingBudget (ตั้งเป็น 0 เพื่อปิดการคิดนานและเร่งความเร็ว 3-5 เท่า)
+  if (/^gemini-2\.5/i.test(model)) {
+    if (o.disableThinking) return { thinkingBudget: 0 };
+    return undefined;
+  }
+  // Gemini 3 รองรับ thinkingLevel
+  if (/^gemini-3/i.test(model) && o.thinkingLevel) {
+    return { thinkingLevel: o.thinkingLevel };
+  }
+  return undefined;
+}
+
 async function requestGeminiRaw(
   apiKey: string,
   model: string,
   o: AiCallOpts,
   withThinking: boolean,
 ) {
+  const thinkingConfig = withThinking ? buildGeminiThinkingConfig(model, o) : undefined;
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: "POST",
-      signal: AbortSignal.timeout(o.timeoutMs ?? 22000),
+      signal: AbortSignal.timeout(o.timeoutMs ?? 14000),
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         contents: o.contents,
@@ -118,31 +141,30 @@ async function requestGeminiRaw(
           : {}),
         generationConfig: {
           temperature: o.temperature ?? 0.4,
+          ...(o.maxOutputTokens ? { maxOutputTokens: o.maxOutputTokens } : {}),
           ...(o.json ? { responseMimeType: "application/json" } : {}),
-          ...(withThinking && o.thinkingLevel
-            ? { thinkingConfig: { thinkingLevel: o.thinkingLevel } }
-            : {}),
+          ...(thinkingConfig ? { thinkingConfig } : {}),
         },
       }),
     },
   );
   const data = await safeJson(res);
-  return { res, data };
+  return { res, data, sentThinking: !!thinkingConfig };
 }
 
 async function tryGemini(apiKey: string, model: string, o: AiCallOpts): Promise<AttemptResult> {
   try {
-    let { res, data } = await requestGeminiRaw(apiKey, model, o, true);
+    let { res, data, sentThinking } = await requestGeminiRaw(apiKey, model, o, true);
 
-    // รุ่นนี้ไม่รองรับ thinkingLevel → ลองรุ่นเดิมซ้ำโดยไม่ใส่
-    if (res.status === 400 && o.thinkingLevel) {
-      console.error(`[AI] gemini/${model} rejected thinkingLevel:`, data?.error?.message);
+    // รุ่นนี้ไม่รองรับ thinkingConfig ที่ส่งไป → ลองรุ่นเดิมซ้ำโดยไม่ใส่
+    if (res.status === 400 && sentThinking) {
+      console.error(`[AI] gemini/${model} rejected thinkingConfig:`, data?.error?.message);
       ({ res, data } = await requestGeminiRaw(apiKey, model, o, false));
     }
 
     // 503 โหลดสูงชั่วคราว → ลองซ้ำ 1 ครั้งสั้นๆ
     if (res.status === 503) {
-      await sleep(600);
+      await sleep(500);
       ({ res, data } = await requestGeminiRaw(apiKey, model, o, false));
     }
 
@@ -213,12 +235,13 @@ async function requestOpenAiRaw(
 
   const res = await fetch(OPENAI_ENDPOINTS[provider], {
     method: "POST",
-    signal: AbortSignal.timeout(o.timeoutMs ?? 22000),
+    signal: AbortSignal.timeout(o.timeoutMs ?? 14000),
     headers,
     body: JSON.stringify({
       model,
       messages: toOpenAiMessages(o),
       temperature: o.temperature ?? 0.4,
+      ...(o.maxOutputTokens ? { max_tokens: o.maxOutputTokens } : {}),
       ...(withJsonFormat && o.json ? { response_format: { type: "json_object" } } : {}),
     }),
   });
@@ -278,9 +301,18 @@ type Target = {
 };
 
 function buildFallbackTargets(o: AiCallOpts): Target[] {
-  const order = splitEnvList(Deno.env.get("AI_PROVIDER_ORDER"), DEFAULT_PROVIDER_ORDER)
-    .map((p) => p.toLowerCase()) as ProviderName[];
+  const customOrder = Deno.env.get("AI_PROVIDER_ORDER")?.trim();
   const multimodal = hasInlineData(o.contents);
+  const defaultOrder = multimodal
+    ? TASK_PROVIDER_ORDER.vision
+    : o.task
+      ? TASK_PROVIDER_ORDER[o.task]
+      : ["gemini", "groq", "openrouter", "typhoon"] as ProviderName[];
+  const order = (
+    customOrder
+      ? customOrder.split(",").map((p) => p.trim().toLowerCase()).filter(Boolean)
+      : defaultOrder
+  ) as ProviderName[];
 
   const targets: Target[] = [];
 

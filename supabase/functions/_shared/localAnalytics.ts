@@ -1,0 +1,442 @@
+// supabase/functions/_shared/localAnalytics.ts
+// เครื่องยนต์วิเคราะห์สถิติและโหมดสำรอง (Hybrid Rule-Based Analytics + Zero-Crash Fallback)
+// ทำงานบนเซิร์ฟเวอร์โดยตรง (< 5ms) ทั้งเสริมข้อมูลให้ LLM และรับช่วงต่ออัตโนมัติหาก AI ภายนอกล่มทุกค่าย
+
+export type StudentWorkRow = {
+  kind: "assignment" | "quiz";
+  title: string;
+  status: "graded" | "waiting" | "missing";
+  pct: number | null;
+  scoreText?: string;
+  late: boolean;
+  dateMs: number;
+  feedback?: string | null;
+};
+
+export type TrendDirection = "improving" | "stable" | "declining" | "insufficient";
+export type RiskLevel = "low" | "medium" | "high" | "unknown";
+
+export type StudentMetrics = {
+  totalCount: number;
+  submittedCount: number;
+  gradedCount: number;
+  missingCount: number;
+  lateCount: number;
+  avgScorePct: number | null;
+  assignmentAvgPct: number | null;
+  quizAvgPct: number | null;
+  submissionRate: number | null;
+  onTimeRate: number | null;
+  trend: TrendDirection;
+  trendDelta: number | null;
+  riskScore: number;
+  riskLevel: RiskLevel;
+};
+
+const avg = (nums: number[]): number | null =>
+  nums.length > 0 ? Math.round(nums.reduce((s, n) => s + n, 0) / nums.length) : null;
+
+export function computeStudentMetrics(rows: StudentWorkRow[]): StudentMetrics {
+  const totalCount = rows.length;
+  const submitted = rows.filter((r) => r.status !== "missing");
+  const graded = rows.filter((r) => r.status === "graded" && r.pct !== null);
+  const missingCount = rows.filter((r) => r.status === "missing").length;
+  const lateCount = rows.filter((r) => r.late).length;
+
+  const avgScorePct = avg(graded.map((r) => r.pct as number));
+  const assignmentAvgPct = avg(
+    graded.filter((r) => r.kind === "assignment").map((r) => r.pct as number),
+  );
+  const quizAvgPct = avg(
+    graded.filter((r) => r.kind === "quiz").map((r) => r.pct as number),
+  );
+
+  const submissionRate = totalCount > 0 ? Math.round((submitted.length / totalCount) * 100) : null;
+  const onTimeRate = submitted.length > 0
+    ? Math.round(((submitted.length - lateCount) / submitted.length) * 100)
+    : null;
+
+  // คำนวณแนวโน้มคะแนนจากลำดับเวลา (ต้องมีงานที่ตรวจแล้วอย่างน้อย 3 ชิ้น)
+  let trend: TrendDirection = "insufficient";
+  let trendDelta: number | null = null;
+  if (graded.length >= 3) {
+    const ordered = [...graded].sort((a, b) => a.dateMs - b.dateMs);
+    const mid = Math.floor(ordered.length / 2);
+    const firstAvg = ordered.slice(0, mid).reduce((s, r) => s + (r.pct as number), 0) / mid;
+    const recentSlice = ordered.slice(mid);
+    const secondAvg = recentSlice.reduce((s, r) => s + (r.pct as number), 0) / recentSlice.length;
+    trendDelta = Math.round(secondAvg - firstAvg);
+    if (trendDelta >= 6) trend = "improving";
+    else if (trendDelta <= -6) trend = "declining";
+    else trend = "stable";
+  }
+
+  // สูตรคำนวณดัชนีความเสี่ยง (At-Risk Score 0-100)
+  let riskScore = 0;
+  let riskLevel: RiskLevel = "unknown";
+  if (totalCount > 0) {
+    const missingPenalty = (missingCount / totalCount) * 50;
+    const scorePenalty = avgScorePct !== null && avgScorePct < 80
+      ? Math.min(35, ((80 - avgScorePct) / 50) * 35)
+      : 0;
+    const latePenalty = (lateCount / totalCount) * 15;
+    const trendAdjust = trend === "declining" ? 12 : trend === "improving" ? -5 : 0;
+
+    riskScore = Math.max(0, Math.min(100, Math.round(missingPenalty + scorePenalty + latePenalty + trendAdjust)));
+    riskLevel = riskScore >= 50 ? "high" : riskScore >= 22 ? "medium" : "low";
+  }
+
+  return {
+    totalCount,
+    submittedCount: submitted.length,
+    gradedCount: graded.length,
+    missingCount,
+    lateCount,
+    avgScorePct,
+    assignmentAvgPct,
+    quizAvgPct,
+    submissionRate,
+    onTimeRate,
+    trend,
+    trendDelta,
+    riskScore,
+    riskLevel,
+  };
+}
+
+const TREND_TH: Record<TrendDirection, string> = {
+  improving: "แนวโน้มดีขึ้น",
+  stable: "ทรงตัว",
+  declining: "แนวโน้มลดลง",
+  insufficient: "ข้อมูลยังไม่พอวัดแนวโน้ม",
+};
+
+const RISK_TH: Record<RiskLevel, string> = {
+  low: "ปกติ",
+  medium: "ควรติดตาม",
+  high: "เสี่ยงสูง (ควรดูแลใกล้ชิด)",
+  unknown: "ยังไม่มีข้อมูล",
+};
+
+export function metricsToPromptJson(m: StudentMetrics) {
+  return {
+    จำนวนงานที่นับรวม: m.totalCount,
+    ส่งแล้ว: m.submittedCount,
+    ตรวจแล้ว: m.gradedCount,
+    ค้างส่งเลยกำหนด: m.missingCount,
+    ส่งล่าช้า: m.lateCount,
+    อัตราส่งงาน_เปอร์เซ็นต์: m.submissionRate,
+    อัตราส่งตรงเวลา_เปอร์เซ็นต์: m.onTimeRate,
+    คะแนนเฉลี่ยรวม_เปอร์เซ็นต์: m.avgScorePct,
+    คะแนนเฉลี่ยการบ้าน_เปอร์เซ็นต์: m.assignmentAvgPct,
+    คะแนนเฉลี่ยแบบทดสอบ_เปอร์เซ็นต์: m.quizAvgPct,
+    แนวโน้มคะแนน: TREND_TH[m.trend],
+    ระดับความเสี่ยงเบื้องต้น: `${RISK_TH[m.riskLevel]} (${m.riskScore}/100)`,
+  };
+}
+
+export function buildFallbackStudentAnalysis(rows: StudentWorkRow[], m: StudentMetrics) {
+  const weaknesses: { topic: string; evidence: string }[] = [];
+  const strengths: string[] = [];
+  const suggestions: string[] = [];
+
+  // 1. ประเด็นงานค้างส่ง / ส่งช้า
+  const missingItems = rows.filter((r) => r.status === "missing");
+  if (missingItems.length > 0) {
+    const sample = missingItems.slice(0, 3).map((r) => `"${r.title}"`).join(", ");
+    weaknesses.push({
+      topic: "วินัยการส่งงาน (มีงานค้างส่งเลยกำหนด)",
+      evidence: `ยังไม่ได้ส่ง ${missingItems.length} ชิ้น ได้แก่ ${sample}${missingItems.length > 3 ? " และอื่นๆ" : ""}`,
+    });
+    suggestions.push(`ติดตามงานค้างส่ง ${missingItems.length} ชิ้น โดยเริ่มจากงานที่ใกล้ที่สุดหรือมีคะแนนสูงก่อน`);
+  }
+
+  // 2. งานที่ได้คะแนนต่ำ (< 60%)
+  const lowGraded = rows
+    .filter((r) => r.status === "graded" && r.pct !== null && r.pct < 60)
+    .sort((a, b) => (a.pct ?? 100) - (b.pct ?? 100));
+
+  for (const item of lowGraded.slice(0, 2)) {
+    weaknesses.push({
+      topic: `${item.kind === "quiz" ? "แบบทดสอบ" : "การบ้าน"}: ${item.title}`,
+      evidence: `ได้คะแนน ${item.scoreText ?? `${item.pct}%`} (${item.pct}%)${item.feedback ? ` · ครูระบุ: ${item.feedback.slice(0, 80)}` : ""}`,
+    });
+  }
+  if (lowGraded.length > 0) {
+    suggestions.push(`ทบทวนเนื้อหาในหัวข้อ "${lowGraded[0].title}" และให้แบบฝึกหัดเสริมทีละขั้น`);
+  }
+
+  // 3. เปรียบเทียบการบ้าน vs แบบทดสอบ
+  if (m.assignmentAvgPct !== null && m.quizAvgPct !== null) {
+    const gap = m.assignmentAvgPct - m.quizAvgPct;
+    if (gap >= 15) {
+      weaknesses.push({
+        topic: "คะแนนแบบทดสอบต่ำกว่าการบ้านอย่างเห็นได้ชัด",
+        evidence: `การบ้านเฉลี่ย ${m.assignmentAvgPct}% แต่แบบทดสอบเฉลี่ย ${m.quizAvgPct}%`,
+      });
+      suggestions.push("ฝึกทำโจทย์แบบจับเวลาหรือทบทวนความเข้าใจด้วยตนเองเพิ่มเติมก่อนสอบ");
+    } else if (gap <= -15) {
+      strengths.push(`ทำแบบทดสอบได้ดี (เฉลี่ย ${m.quizAvgPct}%) สูงกว่าคะแนนการบ้าน (${m.assignmentAvgPct}%)`);
+    }
+  }
+
+  // 4. ส่งล่าช้าหลายครั้ง
+  if (m.lateCount >= 2) {
+    weaknesses.push({
+      topic: "การบริหารเวลาในการส่งงาน",
+      evidence: `ส่งงานล่าช้า ${m.lateCount} จาก ${m.submittedCount} ชิ้นที่ส่งแล้ว`,
+    });
+    if (suggestions.length < 3) {
+      suggestions.push("ช่วยวางแผนแบ่งเวลาทำงานล่วงหน้าก่อนวันกำหนดส่งอย่างน้อย 1–2 วัน");
+    }
+  }
+
+  // 5. จุดแข็งที่อิงจากตัวเลขจริง
+  if (m.missingCount === 0 && m.submittedCount > 0) {
+    strengths.push(`ส่งงานครบทุกชิ้นที่ถึงกำหนด (${m.submittedCount}/${m.totalCount} ชิ้น)`);
+  }
+  if (m.onTimeRate !== null && m.onTimeRate >= 85 && m.submittedCount >= 2) {
+    strengths.push(`ส่งงานตรงเวลาสม่ำเสมอ (${m.onTimeRate}%)`);
+  }
+  const highGraded = rows
+    .filter((r) => r.status === "graded" && r.pct !== null && r.pct >= 80)
+    .sort((a, b) => (b.pct ?? 0) - (a.pct ?? 0));
+  if (highGraded.length > 0) {
+    strengths.push(
+      `ทำคะแนนได้ดีใน "${highGraded[0].title}" (${highGraded[0].pct}%)${highGraded.length > 1 ? ` และอีก ${highGraded.length - 1} ชิ้น` : ""}`,
+    );
+  }
+  if (m.trend === "improving" && m.trendDelta !== null) {
+    strengths.push(`คะแนนมีแนวโน้มพัฒนาขึ้น (+${m.trendDelta}% เทียบช่วงแรกกับช่วงล่าสุด)`);
+  }
+
+  // 6. เติมข้อเสนอแนะหากยังไม่มี
+  if (suggestions.length === 0) {
+    if (m.avgScorePct !== null && m.avgScorePct >= 80) {
+      suggestions.push("รักษามาตรฐานการเรียนได้ดีเยี่ยม สามารถมอบหมายโจทย์ท้าทายเพิ่มเติมเพื่อต่อยอด");
+    } else {
+      suggestions.push("ติดตามความคืบหน้าอย่างต่อเนื่องและให้ข้อเสนอแนะรายชิ้นเมื่อตรวจงานถัดไป");
+    }
+  }
+
+  // 7. สรุปภาพรวม
+  const smallSample = m.totalCount < 3;
+  const parts: string[] = [];
+  if (smallSample) {
+    parts.push(`ข้อมูลยังมีน้อย (${m.totalCount} ชิ้น) จึงเป็นการประเมินเบื้องต้น`);
+  }
+  if (m.avgScorePct !== null) {
+    parts.push(`คะแนนเฉลี่ยอยู่ที่ ${m.avgScorePct}% (${TREND_TH[m.trend]})`);
+  } else {
+    parts.push("ยังไม่มีงานที่ตรวจคะแนนครบ");
+  }
+  parts.push(
+    m.missingCount > 0
+      ? `ส่งงานแล้ว ${m.submittedCount}/${m.totalCount} ชิ้น (ค้างส่ง ${m.missingCount} ชิ้น)`
+      : `ส่งงานครบ ${m.submittedCount}/${m.totalCount} ชิ้น`,
+  );
+
+  return {
+    result: {
+      summary: parts.join(" · "),
+      weaknesses: weaknesses.slice(0, 3),
+      strengths: strengths.slice(0, 3),
+      suggestions: suggestions.slice(0, 3),
+      based_on: {
+        total: m.totalCount,
+        graded: m.gradedCount,
+      },
+      source: "local_analytics",
+    },
+    confidence: smallSample ? 0.35 : 0.65,
+  };
+}
+
+// ---------- สรุปภาพรวมห้องเรียน (Classroom Analytics + Fallback) ----------
+export type ClassroomStatItem = {
+  ประเภท: string;
+  ชื่องาน: string;
+  เลยกำหนดแล้ว: boolean;
+  ส่งแล้วกี่คน: number;
+  ยังไม่ส่งกี่คน: number;
+  อัตราส่งเป็นเปอร์เซ็นต์: number | null;
+  ส่งล่าช้ากี่คน: number;
+  คะแนนเฉลี่ยเป็นเปอร์เซ็นต์: number | null;
+  ตรวจแล้วกี่คน: number;
+};
+
+export type ClassroomMetrics = {
+  avgSubmissionRate: number | null;
+  avgScorePct: number | null;
+  overdueWithMissing: ClassroomStatItem[];
+  lowScoreItems: ClassroomStatItem[];
+  ungradedTotal: number;
+  healthScore: number;
+};
+
+export function computeClassroomMetrics(
+  _memberCount: number,
+  items: ClassroomStatItem[],
+): ClassroomMetrics {
+  const subRates = items
+    .map((i) => i.อัตราส่งเป็นเปอร์เซ็นต์)
+    .filter((v): v is number => v !== null);
+  const scores = items
+    .map((i) => i.คะแนนเฉลี่ยเป็นเปอร์เซ็นต์)
+    .filter((v): v is number => v !== null);
+
+  const avgSubmissionRate = avg(subRates);
+  const avgScorePct = avg(scores);
+  const overdueWithMissing = items
+    .filter((i) => i.เลยกำหนดแล้ว && i.ยังไม่ส่งกี่คน > 0)
+    .sort((a, b) => b.ยังไม่ส่งกี่คน - a.ยังไม่ส่งกี่คน);
+  const lowScoreItems = items
+    .filter((i) => i.คะแนนเฉลี่ยเป็นเปอร์เซ็นต์ !== null && i.คะแนนเฉลี่ยเป็นเปอร์เซ็นต์ < 65)
+    .sort((a, b) => (a.คะแนนเฉลี่ยเป็นเปอร์เซ็นต์ ?? 100) - (b.คะแนนเฉลี่ยเป็นเปอร์เซ็นต์ ?? 100));
+  const ungradedTotal = items.reduce(
+    (sum, i) => sum + Math.max(0, i.ส่งแล้วกี่คน - i.ตรวจแล้วกี่คน),
+    0,
+  );
+
+  const subPart = avgSubmissionRate ?? 70;
+  const scorePart = avgScorePct ?? 70;
+  const healthScore = Math.round(subPart * 0.5 + scorePart * 0.5);
+
+  return {
+    avgSubmissionRate,
+    avgScorePct,
+    overdueWithMissing,
+    lowScoreItems,
+    ungradedTotal,
+    healthScore,
+  };
+}
+
+export function buildFallbackClassroomSummary(
+  classroomName: string,
+  memberCount: number,
+  items: ClassroomStatItem[],
+  m: ClassroomMetrics,
+) {
+  const concerns: string[] = [];
+  const suggestions: string[] = [];
+  const smallClass = memberCount < 5;
+
+  for (const item of m.overdueWithMissing.slice(0, 2)) {
+    concerns.push(
+      `${item.ประเภท} "${item.ชื่องาน}" เลยกำหนดแล้ว ยังไม่ส่ง ${item.ยังไม่ส่งกี่คน} คน (ส่งแล้ว ${item.ส่งแล้วกี่คน}/${memberCount} คน)`,
+    );
+  }
+  if (m.lowScoreItems.length > 0 && concerns.length < 3) {
+    const low = m.lowScoreItems[0];
+    concerns.push(
+      `${low.ประเภท} "${low.ชื่องาน}" คะแนนเฉลี่ยค่อนข้างต่ำ (${low.คะแนนเฉลี่ยเป็นเปอร์เซ็นต์}%)`,
+    );
+  }
+  if (m.ungradedTotal > 0 && concerns.length < 3) {
+    concerns.push(`มีงานที่นักเรียนส่งแล้วรอตรวจอยู่ ${m.ungradedTotal} รายการ`);
+  }
+
+  if (m.overdueWithMissing.length > 0) {
+    suggestions.push(
+      `ติดตามนักเรียนที่ค้างส่งใน "${m.overdueWithMissing[0].ชื่องาน}" เพื่อลดงานค้างสะสม`,
+    );
+  }
+  if (m.lowScoreItems.length > 0) {
+    suggestions.push(
+      `ทบทวนเนื้อหาสำคัญของ "${m.lowScoreItems[0].ชื่องาน}" เพิ่มเติมในคาบถัดไป`,
+    );
+  }
+  if (m.ungradedTotal > 0 && suggestions.length < 3) {
+    suggestions.push(`ตรวจให้คะแนนงานที่ค้างตรวจ (${m.ungradedTotal} รายการ) เพื่อให้นักเรียนได้รับฟีดแบ็กไวขึ้น`);
+  }
+  if (suggestions.length === 0) {
+    suggestions.push("ภาพรวมการส่งงานและคะแนนอยู่ในเกณฑ์ดี สามารถเดินหน้าบทเรียนถัดไปได้ตามแผน");
+  }
+
+  const summary = smallClass
+    ? `ห้อง "${classroomName}" มีนักเรียน ${memberCount} คน (น้อยกว่า 5 คน ข้อมูลน้อยเกินกว่าจะสรุปแนวโน้มทั้งห้อง) จากงานทั้งหมด ${items.length} ชิ้น${m.overdueWithMissing.length ? ` มี ${m.overdueWithMissing.length} ชิ้นที่เลยกำหนดและยังมีคนค้างส่ง` : " ยังไม่พบงานค้างส่งที่เลยกำหนด"}`
+    : `ห้อง "${classroomName}" (${memberCount} คน, ${items.length} งาน) มีอัตราส่งงานเฉลี่ย ${m.avgSubmissionRate ?? "-"}%${m.avgScorePct !== null ? ` และคะแนนเฉลี่ย ${m.avgScorePct}%` : " และยังมีบางงานที่ตรวจไม่ครบ"}${m.overdueWithMissing.length ? ` ควรจับตางานเลยกำหนด ${m.overdueWithMissing.length} ชิ้น` : ""}`;
+
+  return {
+    summary,
+    concerns: concerns.slice(0, 3),
+    suggestions: suggestions.slice(0, 3),
+    source: "local_analytics",
+  };
+}
+
+// ---------- ค้นหาคำตอบจากเนื้อหาห้องเรียน (Tutor Chat Fallback) ----------
+export type TutorFallbackContext = {
+  classroomName: string;
+  focusedAssignment: {
+    title: string;
+    description: string | null;
+    due_date: string | null;
+    attachments: string[];
+  } | null;
+  assignments: {
+    title: string;
+    description: string | null;
+    due_date: string | null;
+    attachments: string[];
+  }[];
+  quizzes: { title: string; due_date: string | null }[];
+};
+
+function tokenizeQuery(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}\s]/gu, " ")
+    .split(/\s+/)
+    .filter((w) => w.length >= 2);
+}
+
+function fmtThaiDue(due: string | null): string {
+  if (!due) return "ไม่ระบุกำหนดส่ง";
+  const d = new Date(due);
+  if (Number.isNaN(d.getTime())) return due;
+  return d.toLocaleDateString("th-TH", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Bangkok" });
+}
+
+export function buildFallbackTutorReply(userMessage: string, ctx: TutorFallbackContext): string {
+  const tokens = tokenizeQuery(userMessage);
+  const scoredAssignments = ctx.assignments
+    .map((a) => {
+      const hay = `${a.title} ${a.description ?? ""} ${a.attachments.join(" ")}`.toLowerCase();
+      let score = 0;
+      for (const t of tokens) {
+        if (hay.includes(t)) score += a.title.toLowerCase().includes(t) ? 3 : 1;
+      }
+      if (ctx.focusedAssignment && a.title === ctx.focusedAssignment.title) score += 5;
+      return { item: a, score };
+    })
+    .sort((a, b) => b.score - a.score);
+
+  const topMatch = scoredAssignments[0]?.score > 0
+    ? scoredAssignments[0].item
+    : ctx.focusedAssignment ?? ctx.assignments[0] ?? null;
+
+  const lines: string[] = [
+    "ตอนนี้บริการ AI ภายนอกตอบสนองช้าชั่วคราว ฉันจึงค้นหาข้อมูลที่เกี่ยวข้องจากเนื้อหาในห้องเรียนให้ก่อนครับ:",
+  ];
+
+  if (topMatch) {
+    lines.push("");
+    lines.push(`**หัวข้อที่เกี่ยวข้อง:** ${topMatch.title} (กำหนดส่ง: ${fmtThaiDue(topMatch.due_date)})`);
+    if (topMatch.description?.trim()) {
+      const desc = topMatch.description.trim();
+      lines.push(`**รายละเอียดจากครู:** ${desc.length > 350 ? desc.slice(0, 350) + "..." : desc}`);
+    }
+    if (topMatch.attachments.length > 0) {
+      lines.push(`**เอกสารประกอบ:** ${topMatch.attachments.slice(0, 4).join(", ")}`);
+    }
+  } else if (ctx.quizzes.length > 0) {
+    lines.push("");
+    lines.push(`**แบบทดสอบในห้อง "${ctx.classroomName}":** ${ctx.quizzes.slice(0, 4).map((q) => q.title).join(", ")}`);
+  }
+
+  lines.push("");
+  lines.push("ลองอ่านรายละเอียดและเอกสารประกอบด้านบน หรือส่งคำถามใหม่อีกครั้งในอีกสักครู่เพื่อให้ AI ติวเตอร์ช่วยอธิบายเพิ่มเติมนะครับ");
+  return lines.join("\n");
+}

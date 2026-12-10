@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Pencil, Trash2 } from 'lucide-vue-next'
 import { getClassroomColorById } from '../lib/classroomColors'
+import { formatFullName, getNameInitials } from '../lib/formatName'
 
 const props = defineProps({
   classroom: { type: Object, required: true },
@@ -16,10 +17,10 @@ const roomColor = computed(() => getClassroomColorById(props.classroomId))
 // ข้อมูลครูเจ้าของห้อง (จาก select profiles:teacher_id(name, lastname, img))
 const teacher = computed(() => props.classroom.profiles ?? null)
 const teacherName = computed(() =>
-  teacher.value ? `${teacher.value.name ?? ''} ${teacher.value.lastname ?? ''}`.trim() : ''
+  teacher.value ? formatFullName(teacher.value.name, teacher.value.lastname) : ''
 )
-const teacherInitials = computed(
-  () => ((teacher.value?.name?.[0] ?? '') + (teacher.value?.lastname?.[0] ?? '')).toUpperCase() || '?'
+const teacherInitials = computed(() =>
+  getNameInitials(teacher.value?.name, teacher.value?.lastname)
 )
 </script>
 

@@ -3,6 +3,12 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { logAiUsage } from "../_shared/aiUsage.ts";
 import { callAi, hasAnyAiProvider, parseAiJson } from "../_shared/gemini.ts";
+import {
+  buildFallbackStudentAnalysis,
+  computeStudentMetrics,
+  metricsToPromptJson,
+  type StudentWorkRow,
+} from "../_shared/localAnalytics.ts";
 import { checkAiRateLimit } from "../_shared/rateLimit.ts";
 
 const SYSTEM_INSTRUCTION = `คุณเป็นผู้ช่วยครู วิเคราะห์ผลการเรียนของนักเรียนหนึ่งคนจากข้อมูล JSON ที่ได้รับเท่านั้น
@@ -42,10 +48,6 @@ export default {
       .from("classrooms").select("id, teacher_id").eq("id", classroom_id).single();
     if (!user || !classroom || classroom.teacher_id !== user.id) {
       return Response.json({ error: "ไม่มีสิทธิ์ดูห้องเรียนนี้" }, { status: 403 });
-    }
-
-    if (!hasAnyAiProvider()) {
-      return Response.json({ error: "ระบบ AI ยังไม่พร้อมใช้งาน" }, { status: 500 });
     }
 
     // ตรวจ rate limit รายชั่วโมงต่อครู (ไม่บล็อกตอนครูตรวจงานหลายคนติดกัน แต่กันสแปม)
@@ -88,9 +90,9 @@ export default {
         .eq("classroom_id", classroom_id).eq("student_id", student_id)
         .eq("status", "accepted").maybeSingle(),
       ctx.supabase.from("assignments")
-        .select("id, title, due_date, max_score").eq("classroom_id", classroom_id),
+        .select("id, title, due_date, max_score, created_at").eq("classroom_id", classroom_id),
       ctx.supabase.from("quizzes")
-        .select("id, title, due_date, max_score").eq("classroom_id", classroom_id),
+        .select("id, title, due_date, max_score, created_at").eq("classroom_id", classroom_id),
     ]);
     if (!enr) return Response.json({ error: "ไม่พบนักเรียนในห้องนี้" }, { status: 404 });
 
@@ -110,40 +112,69 @@ export default {
     ]);
 
     const toRow = (
-      kind: string,
-      item: { title: string; due_date: string | null; max_score: number | null },
+      kind: "assignment" | "quiz",
+      item: { title: string; due_date: string | null; max_score: number | null; created_at?: string | null },
       sub: any,
     ) => {
       const max = Number(item.max_score) || 100;
       const due = item.due_date ? new Date(item.due_date) : null;
       const submitted = !!sub?.submitted_at;
-      const graded = submitted && sub.score != null && (kind === "การบ้าน" || sub.is_graded);
+      const graded = submitted && sub.score != null && (kind === "assignment" || sub.is_graded);
       if (!submitted && !(due && due < now)) return null; // ยังไม่ถึงกำหนด ไม่นับ
-      return {
-        ประเภท: kind,
+      const pctVal = graded ? Math.round((Number(sub.score) / max) * 100) : null;
+      const late = submitted && due ? new Date(sub.submitted_at) > due : false;
+      const dateStr = sub?.submitted_at ?? item.due_date ?? item.created_at;
+      const dateMs = dateStr ? new Date(dateStr).getTime() : 0;
+      const status: "graded" | "waiting" | "missing" = !submitted
+        ? "missing"
+        : graded
+          ? "graded"
+          : "waiting";
+
+      const metricRow: StudentWorkRow = {
+        kind,
+        title: item.title,
+        status,
+        pct: pctVal,
+        scoreText: graded ? `${sub.score}/${max}` : undefined,
+        late,
+        dateMs: Number.isFinite(dateMs) ? dateMs : 0,
+        feedback: sub?.feedback ?? null,
+      };
+      const promptRow = {
+        ประเภท: kind === "assignment" ? "การบ้าน" : "แบบทดสอบ",
         ชื่องาน: item.title,
-        สถานะ: !submitted ? "ไม่ได้ส่ง (เลยกำหนดแล้ว)" : graded ? "ตรวจแล้ว" : "ส่งแล้วรอตรวจ",
-        ...(graded
-          ? { คะแนน: `${sub.score}/${max}`, เปอร์เซ็นต์: Math.round((Number(sub.score) / max) * 100) }
-          : {}),
-        ส่งล่าช้า: submitted && due ? new Date(sub.submitted_at) > due : false,
+        สถานะ: status === "missing" ? "ไม่ได้ส่ง (เลยกำหนดแล้ว)" : status === "graded" ? "ตรวจแล้ว" : "ส่งแล้วรอตรวจ",
+        ...(graded ? { คะแนน: `${sub.score}/${max}`, เปอร์เซ็นต์: pctVal } : {}),
+        ส่งล่าช้า: late,
         ...(sub?.feedback ? { feedback_จากครู: sub.feedback } : {}),
       };
+      return { metricRow, promptRow };
     };
 
-    const rows = [
+    const paired = [
       ...(assignments ?? []).map((a) =>
-        toRow("การบ้าน", a, (aSubs ?? []).find((s) => s.assignment_id === a.id))),
+        toRow("assignment", a, (aSubs ?? []).find((s) => s.assignment_id === a.id))),
       ...(quizzes ?? []).map((q) =>
-        toRow("แบบทดสอบ", q, (qSubs ?? []).find((s) => s.quiz_id === q.id))),
-    ].filter(Boolean);
+        toRow("quiz", q, (qSubs ?? []).find((s) => s.quiz_id === q.id))),
+    ].filter((x): x is NonNullable<typeof x> => x !== null);
 
-    if (rows.length === 0) {
+    if (paired.length === 0) {
       return Response.json({ ok: false, reason: "no_graded_work" });
     }
 
-    // ไม่ส่งชื่อนักเรียนไปให้ AI และส่งเฉพาะข้อมูลใน user message (แยกจาก systemInstruction)
-    const userDataPrompt = `ข้อมูลงานทั้งหมดของนักเรียนในห้องนี้ (รวมงานที่ไม่ได้ส่ง):\n<student_work_data>\n${JSON.stringify(rows, null, 2)}\n</student_work_data>`;
+    const workRows = paired.map((p) => p.metricRow);
+    const rows = paired.map((p) => p.promptRow);
+    const localMetrics = computeStudentMetrics(workRows);
+
+    // ถ้าไม่มี API key เลย → ใช้เครื่องยนต์วิเคราะห์สถิติของเราทันที (Zero-Crash Fallback)
+    if (!hasAnyAiProvider()) {
+      const fb = buildFallbackStudentAnalysis(workRows, localMetrics);
+      return Response.json({ ok: true, result: fb.result, confidence: fb.confidence, fallback: true });
+    }
+
+    // ไม่ส่งชื่อนักเรียนไปให้ AI และแนบค่าสถิติที่ระบบเราคำนวณไว้ (Hybrid AI)
+    const userDataPrompt = `สรุปสถิติที่ระบบคำนวณไว้:\n<computed_metrics>\n${JSON.stringify(metricsToPromptJson(localMetrics), null, 2)}\n</computed_metrics>\n\nรายละเอียดงานทั้งหมดของนักเรียนในห้องนี้:\n<student_work_data>\n${JSON.stringify(rows, null, 2)}\n</student_work_data>`;
 
     const t1 = Date.now();
     const result = await callAi({
@@ -151,18 +182,14 @@ export default {
       contents: [{ role: "user", parts: [{ text: userDataPrompt }] }],
       json: true,
       temperature: 0.3,
-      thinkingLevel: Deno.env.get("GEMINI_THINKING_LEVEL") ?? "low",
+      maxOutputTokens: 800,
+      task: "fast_json",
+      disableThinking: true,
     });
     if (result.error) {
-      console.error(`weakness failed: db=${t1 - t0}ms ai=${Date.now() - t1}ms err=${result.error}`);
-      return Response.json(
-        {
-          error: result.rateLimited
-            ? "ตอนนี้โควตา AI เต็มชั่วคราว กรุณารอสักครู่แล้วลองใหม่อีกครั้ง"
-            : "AI ใช้งานไม่ได้ชั่วคราว",
-        },
-        { status: result.rateLimited ? 429 : 502 },
-      );
+      console.error(`weakness AI failed -> local fallback: db=${t1 - t0}ms ai=${Date.now() - t1}ms err=${result.error}`);
+      const fb = buildFallbackStudentAnalysis(workRows, localMetrics);
+      return Response.json({ ok: true, result: fb.result, confidence: fb.confidence, fallback: true });
     }
     console.log(`weakness: db=${t1 - t0}ms ai=${Date.now() - t1}ms model=${result.model}`);
 
@@ -178,7 +205,8 @@ export default {
     try {
       parsed = parseAiJson(result.text ?? "");
     } catch {
-      return Response.json({ error: "bad_json_from_model" }, { status: 502 });
+      const fb = buildFallbackStudentAnalysis(workRows, localMetrics);
+      return Response.json({ ok: true, result: fb.result, confidence: fb.confidence, fallback: true });
     }
 
     const out = {
@@ -188,8 +216,9 @@ export default {
       suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : [],
       based_on: {
         total: rows.length,
-        graded: rows.filter((r: any) => r.สถานะ === "ตรวจแล้ว").length,
+        graded: localMetrics.gradedCount,
       },
+      source: "ai",
     };
     const confidence = Math.min(1, Math.max(0, Number(parsed.confidence) || 0));
 

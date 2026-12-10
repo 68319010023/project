@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { Users, Search, X } from 'lucide-vue-next'
+import { formatFullName, getNameInitials } from '../../lib/formatName'
 
 const props = defineProps({
   classroom: { type: Object, default: null },
@@ -26,8 +27,7 @@ const filteredMembers = computed(() => {
 })
 
 function initialsOf(profile) {
-  const text = `${profile?.name?.[0] ?? ''}${profile?.lastname?.[0] ?? ''}`.trim()
-  return text || '?'
+  return getNameInitials(profile?.name, profile?.lastname)
 }
 </script>
 
@@ -44,7 +44,7 @@ function initialsOf(profile) {
       <div class="min-w-0">
         <p class="text-[11px] font-bold text-dark/70 font-mono uppercase">ครูประจำวิชา</p>
         <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark truncate">
-          {{ classroom.profiles?.name }} {{ classroom.profiles?.lastname }}
+          {{ formatFullName(classroom.profiles?.name, classroom.profiles?.lastname) }}
         </p>
       </div>
     </div>
@@ -93,11 +93,11 @@ function initialsOf(profile) {
         <div class="w-9 h-9 shrink-0 rounded-full border-2 border-dark bg-purple-light overflow-hidden
                     flex items-center justify-center font-mali font-bold text-[13px] text-dark">
           <img v-if="member.profiles?.img" :src="member.profiles.img" class="w-full h-full object-cover"
-            :alt="`${member.profiles?.name ?? ''} ${member.profiles?.lastname ?? ''}`" />
+            :alt="formatFullName(member.profiles?.name, member.profiles?.lastname)" />
           <span v-else>{{ initialsOf(member.profiles) }}</span>
         </div>
         <p class="min-w-0 text-[13.5px] font-medium text-dark truncate">
-          {{ member.profiles?.name }} {{ member.profiles?.lastname }}
+          {{ formatFullName(member.profiles?.name, member.profiles?.lastname) }}
         </p>
       </div>
     </div>
