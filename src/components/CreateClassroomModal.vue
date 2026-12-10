@@ -108,7 +108,7 @@ async function handleCreate() {
 
       <div>
         <label for="create-classroom-grade" class="block text-[13px] font-semibold text-dark">
-          ระดับชั้น <span class="text-gray font-normal">(ถ้ามี)</span>
+          ระดับชั้น
         </label>
         <input
           id="create-classroom-grade"

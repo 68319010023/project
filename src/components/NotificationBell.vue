@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Bell, ClipboardCheck, FileCheck, BookOpen, Trash2, CheckCheck, RefreshCw } from 'lucide-vue-next'
+import { Bell, ClipboardCheck, FileCheck, BookOpen, Trash2, CheckCheck, RefreshCw, AlertTriangle } from 'lucide-vue-next'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../composables/useAuth'
 import { useToast } from '../composables/useToast'
@@ -265,6 +265,7 @@ async function performDeleteAll() {
 }
 
 function iconFor(type) {
+  if (type === 'quiz_focus_alert') return AlertTriangle
   if (type === 'new_submission' || type === 'resubmission') return FileCheck
   if (type === 'graded') return ClipboardCheck
   return BookOpen
@@ -440,7 +441,7 @@ watch(
                   :stroke-width="2.5"
                   aria-hidden="true"
                   class="shrink-0 mt-0.5"
-                  :class="n.is_read ? 'text-gray-600' : 'text-purple-dark'"
+                  :class="n.is_read ? 'text-gray-600' : (n.type === 'quiz_focus_alert' ? 'text-danger-text' : 'text-purple-dark')"
                 />
                 <div class="flex-1 min-w-0">
                   <p

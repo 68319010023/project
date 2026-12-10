@@ -3,11 +3,17 @@ import { ref, computed, onMounted } from 'vue'
 import { supabase } from '../../lib/supabase'
 import { toast } from '../../composables/useToast.js'
 import BaseModal from '../BaseModal.vue'
+import ThaiDateTimePicker from '../ThaiDateTimePicker.vue'
 import {
   isSafeHttpUrl, validateUploadFile, getFileExtension,
   MAX_UPLOAD_FILE_SIZE, MAX_UPLOAD_ITEMS,
 } from '../../lib/security.js'
-import { X, Paperclip, Link2, Upload, Plus, ChevronLeft, AlertTriangle } from 'lucide-vue-next'
+import {
+  getWorkPublishStatus, isoToLocalDateTime, buildPublishPayload, validatePublishSchedule,
+} from '../../lib/workPublish.js'
+import {
+  X, Paperclip, Link2, Upload, Plus, ChevronLeft, AlertTriangle, Send, FileEdit, Clock,
+} from 'lucide-vue-next'
 
 const props = defineProps({
   classroomId: { type: String, required: true },
@@ -23,6 +29,10 @@ const title = ref('')
 const description = ref('')
 const dueDateDate = ref('')
 const dueDateTime = ref('23:59')
+const publishMode = ref('now') // 'now' | 'draft' | 'schedule'
+const publishDate = ref('')
+const publishTime = ref('08:00')
+const initialPublishState = ref({ mode: 'now', date: '', time: '08:00' })
 const maxScore = ref(100)
 const saving = ref(false)
 const loading = ref(false)
@@ -55,10 +65,25 @@ function makeSnapshot() {
     description: description.value,
     dueDateDate: dueDateDate.value,
     dueDateTime: dueDateTime.value,
+    publishMode: publishMode.value,
+    publishDate: publishDate.value,
+    publishTime: publishTime.value,
     maxScore: maxScore.value,
     items: items.value.map((i) => ({ kind: i.kind, url: i.url || '', label: i.label })),
   })
 }
+
+const submitButtonText = computed(() => {
+  if (saving.value) return 'กำลังบันทึก...'
+  if (isEdit.value) {
+    if (publishMode.value === 'draft') return 'บันทึกฉบับร่าง'
+    if (publishMode.value === 'schedule') return 'บันทึกเวลาปล่อย'
+    return 'บันทึกการแก้ไข'
+  }
+  if (publishMode.value === 'draft') return 'บันทึกฉบับร่าง'
+  if (publishMode.value === 'schedule') return 'ตั้งเวลาปล่อย'
+  return 'สร้างการบ้าน'
+})
 
 const isDirty = computed(() => {
   if (loading.value || loadFailed.value) return false
@@ -85,10 +110,10 @@ onMounted(async () => {
   }
   loading.value = true
 
-  const [aRes, attRes] = await Promise.all([
+  let [aRes, attRes] = await Promise.all([
     supabase
       .from('assignments')
-      .select('id, title, description, due_date, max_score')
+      .select('id, title, description, due_date, max_score, is_published, publish_at')
       .eq('id', props.assignmentId)
       .single(),
     supabase
@@ -98,6 +123,14 @@ onMounted(async () => {
       .order('created_at', { ascending: true })
       .order('id', { ascending: true }),
   ])
+
+  if (aRes.error?.code === '42703') {
+    aRes = await supabase
+      .from('assignments')
+      .select('id, title, description, due_date, max_score')
+      .eq('id', props.assignmentId)
+      .single()
+  }
 
   loading.value = false
 
@@ -117,6 +150,23 @@ onMounted(async () => {
   if (data.due_date) {
     dueDateDate.value = data.due_date.slice(0, 10)
     dueDateTime.value = data.due_date.slice(11, 16) || '23:59'
+  }
+
+  const pubStatus = getWorkPublishStatus(data)
+  if (pubStatus === 'draft') {
+    publishMode.value = 'draft'
+  } else if (pubStatus === 'scheduled') {
+    publishMode.value = 'schedule'
+    const localPub = isoToLocalDateTime(data.publish_at)
+    publishDate.value = localPub.date
+    publishTime.value = localPub.time
+  } else {
+    publishMode.value = 'now'
+  }
+  initialPublishState.value = {
+    mode: publishMode.value,
+    date: publishDate.value,
+    time: publishTime.value,
   }
 
   const existing = (attRes.data || []).map((row) => ({
@@ -218,6 +268,16 @@ async function handleSubmit() {
   if (maxScore.value === null || maxScore.value === '' || maxScore.value <= 0) {
     fieldErrors.value.maxScore = 'กรุณากรอกคะแนนเต็มให้ถูกต้อง'
   }
+  const scheduleCheck = validatePublishSchedule({
+    mode: publishMode.value,
+    publishDate: publishDate.value,
+    publishTime: publishTime.value,
+    dueDate: dueDateDate.value,
+    dueTime: dueDateTime.value,
+  })
+  if (!scheduleCheck.ok) {
+    fieldErrors.value.publishAt = scheduleCheck.error
+  }
   if (Object.keys(fieldErrors.value).length > 0) return
 
   saving.value = true
@@ -276,6 +336,7 @@ async function handleSubmit() {
       : null
 
     let assignmentId = props.assignmentId
+    const publishPayload = buildPublishPayload(publishMode.value, publishDate.value, publishTime.value)
 
     if (isEdit.value) {
       const { error } = await supabase.rpc('update_assignment', {
@@ -286,8 +347,28 @@ async function handleSubmit() {
         p_max_score: maxScore.value,
       })
       if (error) throw error
+
+      const publishChanged =
+        publishMode.value !== initialPublishState.value.mode ||
+        publishDate.value !== initialPublishState.value.date ||
+        publishTime.value !== initialPublishState.value.time
+
+      if (publishChanged) {
+        const { error: pubErr } = await supabase.rpc('set_work_publish_state', {
+          p_kind: 'assignment',
+          p_work_id: assignmentId,
+          p_is_published: publishPayload.is_published,
+          p_publish_at: publishPayload.publish_at,
+        })
+        if (pubErr) {
+          if (pubErr.code === '42883' || pubErr.code === 'PGRST202') {
+            throw new Error('กรุณารันไฟล์ SQL work_publish_schedule.sql ใน Supabase ก่อนใช้ระบบฉบับร่าง/ตั้งเวลาปล่อย')
+          }
+          throw pubErr
+        }
+      }
     } else {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('assignments')
         .insert({
           classroom_id: props.classroomId,
@@ -295,9 +376,29 @@ async function handleSubmit() {
           description: description.value.trim() || null,
           due_date,
           max_score: maxScore.value,
+          ...publishPayload,
         })
         .select('id')
         .single()
+
+      if (error?.code === '42703') {
+        if (publishMode.value !== 'now') {
+          throw new Error('กรุณารันไฟล์ SQL work_publish_schedule.sql ใน Supabase ก่อนใช้ระบบฉบับร่าง/ตั้งเวลาปล่อย')
+        }
+        const legacy = await supabase
+          .from('assignments')
+          .insert({
+            classroom_id: props.classroomId,
+            title: title.value.trim(),
+            description: description.value.trim() || null,
+            due_date,
+            max_score: maxScore.value,
+          })
+          .select('id')
+          .single()
+        data = legacy.data
+        error = legacy.error
+      }
       if (error) throw error
       assignmentId = data.id
     }
@@ -318,7 +419,14 @@ async function handleSubmit() {
       await removeStorageFiles(toRemove)
     }
 
-    toast.success(isEdit.value ? 'บันทึกการแก้ไขการบ้านเรียบร้อยแล้ว' : 'สร้างการบ้านเรียบร้อยแล้ว')
+    const successMsg = isEdit.value
+      ? 'บันทึกการแก้ไขการบ้านเรียบร้อยแล้ว'
+      : publishMode.value === 'draft'
+        ? 'บันทึกฉบับร่างการบ้านเรียบร้อยแล้ว'
+        : publishMode.value === 'schedule'
+          ? 'ตั้งเวลาปล่อยการบ้านเรียบร้อยแล้ว'
+          : 'สร้างการบ้านเรียบร้อยแล้ว'
+    toast.success(successMsg)
     emit(isEdit.value ? 'updated' : 'created')
     emit('close')
   } catch (err) {
@@ -339,7 +447,7 @@ function confirmScoreReduction() {
 </script>
 
 <template>
-  <BaseModal :model-value="true" :busy="saving" :close-on-backdrop="!isDirty" max-width="max-w-lg"
+  <BaseModal :model-value="true" :busy="saving" :close-on-backdrop="!isDirty" max-width="max-w-xl"
     @close="handleRequestClose">
     <template #header="{ titleId }">
       <div class="shrink-0 flex items-center gap-2.5 px-5 sm:px-6 py-4 border-b-3 border-dark bg-purple-light">
@@ -399,18 +507,60 @@ function confirmScoreReduction() {
         <label for="assignment-desc" class="block text-[13px] font-bold mb-1.5">รายละเอียด</label>
         <textarea id="assignment-desc" v-model="description" rows="3"
           class="w-full border-2 border-dark rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition"
-          placeholder="รายละเอียดเพิ่มเติม (ถ้ามี)" />
+          placeholder="รายละเอียดเพิ่มเติม" />
       </div>
 
-      <!-- กำหนดส่ง: แถวเต็มความกว้าง ไม่บีบช่องวันที่ -->
-      <div>
-        <label for="assignment-due-date" class="block text-[13px] font-bold mb-1.5">กำหนดส่ง (ถ้ามี)</label>
-        <div class="grid grid-cols-1 sm:grid-cols-[1fr_130px] gap-2.5">
-          <input id="assignment-due-date" v-model="dueDateDate" type="date"
-            class="w-full border-2 border-dark rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition" />
-          <input v-model="dueDateTime" type="time" aria-label="เวลากำหนดส่ง"
-            class="w-full border-2 border-dark rounded-lg px-3 py-2.5 text-[14px] focus:outline-none focus:bg-purple-light/20 transition" />
+      <!-- การเผยแพร่: เผยแพร่ทันที / ฉบับร่าง / ตั้งเวลาปล่อย -->
+      <div class="rounded-xl border-2 border-dark bg-gray-light/40 p-3.5 flex flex-col gap-3">
+        <span class="block text-[13px] font-bold text-dark">การเผยแพร่</span>
+        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl border-2 border-dark bg-white">
+          <button type="button" @click="publishMode = 'now'" :disabled="saving"
+            class="inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[12.5px] font-bold transition"
+            :class="publishMode === 'now' ? 'bg-dark text-white' : 'text-dark hover:bg-gray-light'">
+            <Send :size="13" :stroke-width="2.5" />
+            เผยแพร่ทันที
+          </button>
+          <button type="button" @click="publishMode = 'draft'" :disabled="saving"
+            class="inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[12.5px] font-bold transition"
+            :class="publishMode === 'draft' ? 'bg-dark text-white' : 'text-dark hover:bg-gray-light'">
+            <FileEdit :size="13" :stroke-width="2.5" />
+            ฉบับร่าง
+          </button>
+          <button type="button" @click="publishMode = 'schedule'" :disabled="saving"
+            class="inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[12.5px] font-bold transition"
+            :class="publishMode === 'schedule' ? 'bg-dark text-white' : 'text-dark hover:bg-gray-light'">
+            <Clock :size="13" :stroke-width="2.5" />
+            ตั้งเวลาปล่อย
+          </button>
         </div>
+
+        <p v-if="publishMode === 'draft'" class="text-[12px] text-dark/80 leading-relaxed">
+          บันทึกเก็บไว้เฉพาะฝั่งครู นักเรียนจะยังไม่เห็นงานนี้จนกว่าครูจะกดปุ่ม "เผยแพร่เลย"
+        </p>
+
+        <div v-else-if="publishMode === 'schedule'" class="flex flex-col gap-1.5">
+          <label for="assignment-publish-at" class="block text-[12.5px] font-bold text-dark">
+            วันและเวลาที่จะปล่อยให้นักเรียนเห็น *
+          </label>
+          <ThaiDateTimePicker
+            input-id="assignment-publish-at"
+            v-model:date="publishDate"
+            v-model:time="publishTime"
+            :disabled="saving"
+          />
+          <p v-if="fieldErrors.publishAt" class="text-danger-text text-[12px] font-medium">{{ fieldErrors.publishAt }}</p>
+        </div>
+      </div>
+
+      <!-- กำหนดส่ง: ปฏิทินภาษาไทย (วัน/เดือน/ปี) + เวลา 24 ชั่วโมง -->
+      <div>
+        <label for="assignment-due-date" class="block text-[13px] font-bold mb-1.5">กำหนดส่ง</label>
+        <ThaiDateTimePicker
+          input-id="assignment-due-date"
+          v-model:date="dueDateDate"
+          v-model:time="dueDateTime"
+          :disabled="saving"
+        />
       </div>
 
       <div>
@@ -513,7 +663,7 @@ function confirmScoreReduction() {
         </button>
         <button type="submit" form="assignment-modal-form" :disabled="saving"
           class="border-2 border-dark rounded-xl px-5 py-2.5 font-bold text-[13.5px] bg-orange text-dark shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50 disabled:hover:translate-y-0">
-          {{ saving ? 'กำลังบันทึก...' : (isEdit ? 'บันทึกการแก้ไข' : 'สร้างการบ้าน') }}
+          {{ submitButtonText }}
         </button>
       </div>
     </template>

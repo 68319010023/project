@@ -3,6 +3,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { Sparkles, RefreshCw, AlertTriangle, Lightbulb, Check, Copy } from 'lucide-vue-next'
 import { supabase } from '../../lib/supabase.js'
 import { toast } from '../../composables/useToast.js'
+import AiConfidenceBadge from '../AiConfidenceBadge.vue'
 
 const props = defineProps({
   classroomId: { type: String, required: true },
@@ -195,7 +196,7 @@ async function copyText() {
           <p class="text-[12.5px] text-gray mt-0.5">
             ส่งเฉพาะตัวเลขรวม ไม่ส่งชื่อนักเรียน
             <template v-if="updatedAt && !loading">
-              · สรุปล่าสุด {{ new Date(updatedAt).toLocaleString('th-TH') }}
+              · สรุปล่าสุด {{ new Date(updatedAt).toLocaleString('th-TH', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }) }}
             </template>
           </p>
         </div>
@@ -266,6 +267,14 @@ async function copyText() {
           class="self-start inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-2 border-dark bg-[#fff0d6] text-[11px] font-bold text-dark">
           โหมดวิเคราะห์สถิติสำรอง (AI ภายนอกไม่พร้อมชั่วคราว)
         </div>
+
+        <AiConfidenceBadge
+          v-if="result.confidence !== undefined && result.confidence !== null"
+          :confidence="result.confidence"
+          :reason="result.confidence_reason || ''"
+          :source="result.source || 'ai'"
+        />
+
         <p class="text-[14.5px] text-dark leading-relaxed whitespace-pre-wrap">{{ result.summary }}</p>
 
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">

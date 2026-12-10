@@ -3,15 +3,21 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import {
   Calendar, Star, FileQuestion, Send, Clock, Check, X, Lock, AlertTriangle,
-  ArrowLeft, ChevronLeft, ChevronRight, Hourglass, ListOrdered,
+  ArrowLeft, ChevronLeft, ChevronRight, Hourglass, ListOrdered, ZoomIn,
 } from 'lucide-vue-next'
+import { supabase } from '../../lib/supabase.js'
 import { useClassroomDetail } from '../../composables/useClassroomDetail.js'
 import { useAuth } from '../../composables/useAuth.js'
+import { useQuizFocusGuard } from '../../composables/useQuizFocusGuard.js'
 import { toast } from '../../composables/useToast.js'
 import { getClassroomColorById } from '../../lib/classroomColors'
 import { formatFullName, getNameInitials } from '../../lib/formatName'
+import {
+  parseQuizContent, extractQuizImagePaths, createQuizImageUrlMap, resolveSubmittedChoiceContent,
+} from '../../lib/quizMedia.js'
 import AppNavbar from '../../components/AppNavbar.vue'
 import BaseModal from '../../components/BaseModal.vue'
+import ImageLightbox from '../../components/ImageLightbox.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -33,9 +39,29 @@ const submitting = ref(false)
 const submitError = ref('')
 const draftRestored = ref(false)
 
+const nowTick = ref(Date.now())
+let dueCheckTimer = null
+
 const hasSubmitted = computed(() => !!myQuizSubmission.value)
-const isOverdueLocked = computed(() => !hasSubmitted.value && isLate(quizDetail.value?.due_date))
+const isOverdueLocked = computed(() => {
+  void nowTick.value
+  return !hasSubmitted.value && isLate(quizDetail.value?.due_date)
+})
 const totalQuestions = computed(() => quizQuestions.value.length)
+const activeQuestionCount = computed(() => (quizQuestionsLoading.value ? 0 : quizQuestions.value.length))
+const userId = computed(() => user.value?.id ?? null)
+
+// ตรวจจับการสลับแท็บ/หน้าต่างแบบเงียบ (แจ้งเฉพาะฝั่งครู ไม่แสดงเตือนนักเรียน)
+const { syncExistingLog } = useQuizFocusGuard({
+  quizId,
+  userId,
+  quizDetail,
+  questionCount: activeQuestionCount,
+  hasSubmitted,
+  onExpired: () => {
+    nowTick.value = Date.now()
+  },
+})
 
 const draftKey = computed(() =>
   user.value?.id && quizId.value ? `quiz-draft-${quizId.value}-${user.value.id}` : null
@@ -156,13 +182,40 @@ const dueChip = computed(() => {
 const CHOICE_LETTERS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ', 'ช', 'ซ']
 const choiceLetter = (i) => CHOICE_LETTERS[i] ?? String(i + 1)
 
-function choiceLabel(c) {
-  if (typeof c === 'string') return c
-  return c?.text ?? c?.label ?? String(c)
+const imageUrlMap = ref({})
+const lightboxSrc = ref('')
+
+function imageSrc(path) {
+  return path ? imageUrlMap.value[path] || '' : ''
+}
+
+function questionContent(q) {
+  return parseQuizContent(q?.question ?? '')
+}
+
+function choiceContent(c) {
+  return parseQuizContent(c)
+}
+
+function questionHasChoiceImages(q) {
+  return Array.isArray(q?.choices) && q.choices.some((c) => !!parseQuizContent(c).imagePath)
 }
 
 function answerFor(questionId) {
   return (myQuizSubmission.value?.answers || []).find((a) => a.question_id === questionId) ?? null
+}
+
+function submittedMcAnswer(q) {
+  return resolveSubmittedChoiceContent(answerFor(q.id)?.answer, q.choices)
+}
+
+async function loadQuizImages() {
+  const paths = extractQuizImagePaths(quizQuestions.value, myQuizSubmission.value?.answers || [])
+  if (paths.length === 0) {
+    imageUrlMap.value = {}
+    return
+  }
+  imageUrlMap.value = await createQuizImageUrlMap(supabase, paths)
 }
 
 function buildAnswers() {
@@ -213,6 +266,7 @@ async function confirmSubmit() {
   draftRestored.value = false
   // โหลด submission เต็มจาก DB เพื่อให้ผลรายข้อ (answers, is_correct, points_awarded) แสดงทันที
   await loadMyQuizSubmission(quizId.value, user.value.id)
+  await loadQuizImages()
   toast.success('ส่งข้อสอบเรียบร้อยแล้ว!')
   currentPage.value = 1
   window.scrollTo({ top: 0, behavior: 'smooth' })
@@ -269,19 +323,25 @@ async function loadPageData() {
 
   if (quizDetail.value) {
     await loadQuizQuestions(quizId.value)
+    await loadQuizImages()
     if (!myQuizSubmission.value && !isLate(quizDetail.value.due_date)) {
       loadDraft()
+      syncExistingLog()
     }
   }
 }
 
 onMounted(() => {
   window.addEventListener('beforeunload', handleBeforeUnload)
+  dueCheckTimer = setInterval(() => {
+    nowTick.value = Date.now()
+  }, 15000)
   loadPageData()
 })
 
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', handleBeforeUnload)
+  clearInterval(dueCheckTimer)
 })
 
 watch([classroomId, quizId], loadPageData)
@@ -538,17 +598,64 @@ watch([classroomId, quizId], loadPageData)
                         </span>
                         <span class="font-mono text-[11px] text-gray whitespace-nowrap tabular-nums">{{ q.points }} คะแนน</span>
                       </div>
-                      <p class="font-mali font-bold text-[16px] text-dark whitespace-pre-wrap break-words">{{ q.question }}</p>
+                      <p v-if="questionContent(q).text" class="font-mali font-bold text-[16px] text-dark whitespace-pre-wrap break-words">
+                        {{ questionContent(q).text }}
+                      </p>
+                      <div v-if="questionContent(q).imagePath && imageSrc(questionContent(q).imagePath)" class="mt-3">
+                        <button type="button" @click="lightboxSrc = imageSrc(questionContent(q).imagePath)" title="คลิกเพื่อขยายรูป"
+                          class="group relative inline-block max-w-full rounded-xl border-2 border-dark bg-gray-light/40 p-2 hover:shadow-offset-xs transition">
+                          <img :src="imageSrc(questionContent(q).imagePath)" :alt="`ภาพประกอบข้อที่ ${startIndex + i + 1}`"
+                            class="max-h-72 max-w-full object-contain rounded-lg bg-white" />
+                          <span class="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-lg border-2 border-dark bg-white/95
+                                       text-[11px] font-bold text-dark opacity-90 group-hover:opacity-100 transition">
+                            <ZoomIn :size="12" :stroke-width="2.5" />
+                            ขยายรูป
+                          </span>
+                        </button>
+                      </div>
                     </div>
                   </div>
 
                   <!-- ปรนัย -->
-                  <div v-if="q.type !== 'essay'" class="flex flex-col gap-2.5">
-                    <label v-for="(c, ci) in q.choices" :key="ci" class="block"
+                  <div v-if="q.type !== 'essay'"
+                    :class="questionHasChoiceImages(q) ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'flex flex-col gap-2.5'">
+                    <label v-for="(c, ci) in q.choices" :key="ci" class="block h-full"
                       :class="isOverdueLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
                       <input type="radio" class="sr-only peer" :name="`q-${q.id}`" :value="ci" v-model="answers[q.id]"
                         :disabled="isOverdueLocked" />
-                      <div class="flex items-center gap-3 border-3 border-dark rounded-xl px-4 py-2.5 text-[14px] text-dark transition
+                      <!-- การ์ดตัวเลือกเมื่อมีรูปภาพประกอบตัวเลือก -->
+                      <div v-if="questionHasChoiceImages(q)"
+                        class="flex flex-col gap-2.5 h-full border-3 border-dark rounded-xl p-3.5 text-[14px] text-dark transition
+                               peer-focus-visible:ring-2 peer-focus-visible:ring-purple-dark peer-focus-visible:ring-offset-2"
+                        :class="answers[q.id] === ci
+                          ? 'bg-purple-light shadow-offset-sm -translate-y-0.5'
+                          : 'bg-white hover:bg-gray-light hover:-translate-y-0.5'">
+                        <div class="flex items-center gap-2.5">
+                          <span
+                            class="w-8 h-8 shrink-0 rounded-full border-2 border-dark flex items-center justify-center font-mali font-bold text-[14px] transition"
+                            :class="answers[q.id] === ci ? 'bg-dark text-white' : 'bg-white text-dark'">
+                            <Check v-if="answers[q.id] === ci" :size="14" :stroke-width="3.5" />
+                            <span v-else>{{ choiceLetter(ci) }}</span>
+                          </span>
+                          <span v-if="choiceContent(c).text" class="flex-1 min-w-0 break-words font-medium">
+                            {{ choiceContent(c).text }}
+                          </span>
+                          <button v-if="choiceContent(c).imagePath && imageSrc(choiceContent(c).imagePath)"
+                            type="button" @click.prevent.stop="lightboxSrc = imageSrc(choiceContent(c).imagePath)"
+                            title="ขยายรูปตัวเลือก" aria-label="ขยายรูปตัวเลือก"
+                            class="ml-auto shrink-0 w-7 h-7 rounded-lg border-2 border-dark bg-white text-dark flex items-center justify-center hover:bg-orange/30 transition">
+                            <ZoomIn :size="13" :stroke-width="2.5" />
+                          </button>
+                        </div>
+                        <div v-if="choiceContent(c).imagePath && imageSrc(choiceContent(c).imagePath)"
+                          class="flex-1 flex items-center justify-center rounded-lg border border-dark/15 bg-white p-1.5">
+                          <img :src="imageSrc(choiceContent(c).imagePath)" :alt="`รูปตัวเลือก ${choiceLetter(ci)}`"
+                            class="max-h-44 max-w-full object-contain rounded" />
+                        </div>
+                      </div>
+
+                      <!-- การ์ดตัวเลือกข้อความล้วน -->
+                      <div v-else class="flex items-center gap-3 border-3 border-dark rounded-xl px-4 py-2.5 text-[14px] text-dark transition
                                   peer-focus-visible:ring-2 peer-focus-visible:ring-purple-dark peer-focus-visible:ring-offset-2"
                         :class="answers[q.id] === ci
                           ? 'bg-purple-light shadow-offset-sm -translate-y-0.5'
@@ -559,7 +666,7 @@ watch([classroomId, quizId], loadPageData)
                           <Check v-if="answers[q.id] === ci" :size="14" :stroke-width="3.5" />
                           <span v-else>{{ choiceLetter(ci) }}</span>
                         </span>
-                        <span class="min-w-0 break-words">{{ choiceLabel(c) }}</span>
+                        <span class="min-w-0 break-words">{{ choiceContent(c).text }}</span>
                       </div>
                     </label>
                   </div>
@@ -582,9 +689,17 @@ watch([classroomId, quizId], loadPageData)
               <div v-for="(q, i) in pagedQuestions" :key="q.id"
                 class="bg-white border-3 border-dark rounded-2xl shadow-offset-sm p-4 sm:p-5">
                 <div class="flex items-start justify-between gap-3">
-                  <p class="font-semibold text-[14px] text-dark whitespace-pre-wrap break-words min-w-0">
-                    {{ startIndex + i + 1 }}. {{ q.question }}
-                  </p>
+                  <div class="min-w-0 flex-1">
+                    <p class="font-semibold text-[14px] text-dark whitespace-pre-wrap break-words">
+                      {{ startIndex + i + 1 }}. {{ questionContent(q).text || 'ข้อคำถาม (ภาพประกอบ)' }}
+                    </p>
+                    <button v-if="questionContent(q).imagePath && imageSrc(questionContent(q).imagePath)"
+                      type="button" @click="lightboxSrc = imageSrc(questionContent(q).imagePath)"
+                      class="mt-2 inline-block rounded-lg border-2 border-dark/40 bg-gray-light/40 p-1 hover:border-dark transition">
+                      <img :src="imageSrc(questionContent(q).imagePath)" :alt="`ภาพประกอบข้อที่ ${startIndex + i + 1}`"
+                        class="max-h-40 max-w-full object-contain rounded bg-white" />
+                    </button>
+                  </div>
                   <span
                     class="shrink-0 font-mono text-[11.5px] font-bold border-2 border-dark rounded-lg px-2 py-0.5 bg-white tabular-nums">
                     {{ answerFor(q.id)?.points_awarded ?? 0 }}/{{ q.points }} คะแนน
@@ -593,12 +708,27 @@ watch([classroomId, quizId], loadPageData)
 
                 <!-- ปรนัย -->
                 <template v-if="q.type === 'mc'">
-                  <p class="text-[13px] mt-2.5 flex items-center gap-1.5 font-semibold"
-                    :class="answerFor(q.id)?.is_correct ? 'text-green-dark' : 'text-danger-text'">
-                    <Check v-if="answerFor(q.id)?.is_correct" :size="14" :stroke-width="3" />
-                    <X v-else :size="14" :stroke-width="3" />
-                    คำตอบของคุณ: {{ answerFor(q.id)?.answer ?? '(ไม่ได้ตอบ)' }}
-                  </p>
+                  <div class="mt-2.5 flex flex-col gap-1.5">
+                    <p class="text-[13px] flex items-center gap-1.5 font-semibold flex-wrap"
+                      :class="answerFor(q.id)?.is_correct ? 'text-green-dark' : 'text-danger-text'">
+                      <Check v-if="answerFor(q.id)?.is_correct" :size="14" :stroke-width="3" />
+                      <X v-else :size="14" :stroke-width="3" />
+                      <span>
+                        คำตอบของคุณ:
+                        <template v-if="submittedMcAnswer(q).empty">(ไม่ได้ตอบ)</template>
+                        <template v-else>
+                          <span v-if="submittedMcAnswer(q).choiceIndex !== null">{{ choiceLetter(submittedMcAnswer(q).choiceIndex) }}. </span>
+                          {{ submittedMcAnswer(q).text || '(รูปภาพ)' }}
+                        </template>
+                      </span>
+                    </p>
+                    <button v-if="submittedMcAnswer(q).imagePath && imageSrc(submittedMcAnswer(q).imagePath)"
+                      type="button" @click="lightboxSrc = imageSrc(submittedMcAnswer(q).imagePath)"
+                      class="self-start rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
+                      <img :src="imageSrc(submittedMcAnswer(q).imagePath)" alt="รูปคำตอบของคุณ"
+                        class="max-h-28 max-w-[220px] object-contain rounded" />
+                    </button>
+                  </div>
                 </template>
 
                 <!-- อัตนัย -->
@@ -737,5 +867,6 @@ watch([classroomId, quizId], loadPageData)
         </div>
       </template>
     </BaseModal>
+    <ImageLightbox :src="lightboxSrc" @close="lightboxSrc = ''" />
   </div>
 </template>

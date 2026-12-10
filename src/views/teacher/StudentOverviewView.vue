@@ -5,7 +5,9 @@ import { supabase } from '../../lib/supabase.js'
 import { getClassroomColorById } from '../../lib/classroomColors'
 import { formatFullName, getNameInitials } from '../../lib/formatName'
 import { computeStudentAnalytics, RISK_META, TREND_META } from '../../lib/studentAnalytics'
+import { isWorkVisibleToStudents } from '../../lib/workPublish'
 import AppNavbar from '../../components/AppNavbar.vue'
+import AiConfidenceBadge from '../../components/AiConfidenceBadge.vue'
 import {
   ArrowLeft, ClipboardList, FileQuestion, Sparkles, RefreshCw, AlertTriangle,
   TrendingUp, TrendingDown, Minus, ShieldAlert, Clock,
@@ -25,7 +27,7 @@ const rows = ref([])
 function formatDate(d) {
   if (!d) return ''
   return new Date(d).toLocaleString('th-TH', {
-    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit',
+    day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false,
   })
 }
 
@@ -173,12 +175,20 @@ async function load() {
   classroom.value = cls
   student.value = prof
 
-  const [{ data: assignments }, { data: quizzes }] = await Promise.all([
-    supabase.from('assignments').select('id, title, due_date, max_score, created_at').eq('classroom_id', classroomId.value),
-    supabase.from('quizzes').select('id, title, due_date, max_score, created_at').eq('classroom_id', classroomId.value),
+  let [aRes, qRes] = await Promise.all([
+    supabase.from('assignments').select('id, title, due_date, max_score, is_published, publish_at, created_at').eq('classroom_id', classroomId.value),
+    supabase.from('quizzes').select('id, title, due_date, max_score, is_published, publish_at, created_at').eq('classroom_id', classroomId.value),
   ])
-  const aIds = (assignments ?? []).map((a) => a.id)
-  const qIds = (quizzes ?? []).map((q) => q.id)
+  if (aRes.error?.code === '42703' || qRes.error?.code === '42703') {
+    ;[aRes, qRes] = await Promise.all([
+      supabase.from('assignments').select('id, title, due_date, max_score, created_at').eq('classroom_id', classroomId.value),
+      supabase.from('quizzes').select('id, title, due_date, max_score, created_at').eq('classroom_id', classroomId.value),
+    ])
+  }
+  const assignments = (aRes.data ?? []).filter((a) => isWorkVisibleToStudents(a))
+  const quizzes = (qRes.data ?? []).filter((q) => isWorkVisibleToStudents(q))
+  const aIds = assignments.map((a) => a.id)
+  const qIds = quizzes.map((q) => q.id)
 
   const [{ data: aSubs }, { data: qSubs }] = await Promise.all([
     aIds.length
@@ -407,6 +417,13 @@ watch([classroomId, studentId], initPage)
               class="self-start inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-2 border-dark bg-[#fff0d6] text-[11px] font-bold text-dark">
               โหมดวิเคราะห์สถิติสำรอง (AI ภายนอกไม่พร้อมชั่วคราว)
             </div>
+
+            <AiConfidenceBadge
+              :confidence="analysis.confidence ?? analysis.result.confidence"
+              :reason="analysis.result.confidence_reason || ''"
+              :source="analysis.result.source || 'ai'"
+            />
+
             <p class="text-[14px] text-dark leading-relaxed">{{ analysis.result.summary }}</p>
 
             <div v-if="analysis.result.weaknesses?.length">

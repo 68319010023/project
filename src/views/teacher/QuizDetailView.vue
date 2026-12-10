@@ -1,16 +1,24 @@
 <script setup>
-import { ref, reactive, computed, watch, onMounted } from 'vue'
+import { ref, reactive, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute } from 'vue-router'
 import { supabase } from '../../lib/supabase.js'
 import { useClassroomDetail } from '../../composables/useClassroomDetail.js'
 import { toast } from '../../composables/useToast.js'
 import { getClassroomColorById } from '../../lib/classroomColors'
 import { formatFullName, getNameInitials } from '../../lib/formatName'
+import {
+  parseQuizContent, extractQuizImagePaths, createQuizImageUrlMap, resolveSubmittedChoiceContent,
+} from '../../lib/quizMedia.js'
+import {
+  formatAwayDuration, formatFocusReason, formatFocusTime, getFocusSeverity,
+} from '../../lib/quizFocus.js'
 import AppNavbar from '../../components/AppNavbar.vue'
 import BaseModal from '../../components/BaseModal.vue'
+import ImageLightbox from '../../components/ImageLightbox.vue'
 import {
   ArrowLeft, Calendar, Star, FileQuestion, Check, X,
   Users, Clock, CheckCircle2, Search, UserX, ChevronRight,
+  AlertTriangle, ShieldCheck,
 } from 'lucide-vue-next'
 
 const route = useRoute()
@@ -28,6 +36,88 @@ const questions = ref([])
 const questionsLoading = ref(true)
 const submissions = ref([])
 const submissionsLoading = ref(true)
+const focusLogByStudent = ref({})
+const imageUrlMap = ref({})
+const lightboxSrc = ref('')
+let focusChannel = null
+
+const CHOICE_LETTERS = ['ก', 'ข', 'ค', 'ง', 'จ', 'ฉ', 'ช', 'ซ']
+const choiceLetter = (i) => CHOICE_LETTERS[i] ?? String(i + 1)
+
+function focusLogFor(studentId) {
+  return focusLogByStudent.value[studentId] ?? null
+}
+
+const flaggedFocusCount = computed(() =>
+  Object.values(focusLogByStudent.value).filter((l) => (l?.leave_count || 0) > 0).length
+)
+
+async function loadFocusLogs() {
+  if (!quizId.value) return
+  try {
+    const { data, error } = await supabase
+      .from('quiz_focus_logs')
+      .select('student_id, leave_count, total_away_sec, events, last_left_at')
+      .eq('quiz_id', quizId.value)
+
+    if (error) {
+      // กรณีครูยังไม่ได้รัน SQL สร้างตาราง quiz_focus_logs ให้ทำงานต่อได้โดยไม่พัง
+      focusLogByStudent.value = {}
+      return
+    }
+    const map = {}
+    for (const row of data || []) {
+      map[row.student_id] = row
+    }
+    focusLogByStudent.value = map
+  } catch {
+    focusLogByStudent.value = {}
+  }
+}
+
+function subscribeFocusLogs() {
+  if (focusChannel) {
+    supabase.removeChannel(focusChannel)
+    focusChannel = null
+  }
+  if (!quizId.value) return
+  focusChannel = supabase
+    .channel(`quiz-focus-${quizId.value}-${crypto.randomUUID()}`)
+    .on(
+      'postgres_changes',
+      {
+        event: '*',
+        schema: 'public',
+        table: 'quiz_focus_logs',
+        filter: `quiz_id=eq.${quizId.value}`,
+      },
+      (payload) => {
+        const row = payload.new
+        if (!row?.student_id) return
+        focusLogByStudent.value = {
+          ...focusLogByStudent.value,
+          [row.student_id]: row,
+        }
+      },
+    )
+    .subscribe()
+}
+
+function imageSrc(path) {
+  return path ? imageUrlMap.value[path] || '' : ''
+}
+
+function questionContent(q) {
+  return parseQuizContent(q?.question ?? '')
+}
+
+function correctContent(q) {
+  return resolveSubmittedChoiceContent(q?.correct_answer, q?.choices)
+}
+
+function submittedMcAnswer(sub, q) {
+  return resolveSubmittedChoiceContent(answerFor(sub, q.id)?.answer, q.choices)
+}
 
 const hasEssayQuestions = computed(() => questions.value.some((q) => q.type !== 'mc'))
 
@@ -265,11 +355,22 @@ async function saveGrading(sub, { advance = false } = {}) {
 
 async function loadPageData() {
   modalSub.value = null
+  imageUrlMap.value = {}
+  focusLogByStudent.value = {}
   await Promise.all([loadQuizDetail(quizId.value), loadMembers()])
-  await Promise.all([loadQuestions(), loadSubmissions()])
+  await Promise.all([loadQuestions(), loadSubmissions(), loadFocusLogs()])
+  subscribeFocusLogs()
+  const allAnswers = submissions.value.flatMap((s) => s.answers || [])
+  const paths = extractQuizImagePaths(questions.value, allAnswers)
+  if (paths.length > 0) {
+    imageUrlMap.value = await createQuizImageUrlMap(supabase, paths)
+  }
 }
 
 onMounted(loadPageData)
+onBeforeUnmount(() => {
+  if (focusChannel) supabase.removeChannel(focusChannel)
+})
 watch([classroomId, quizId], loadPageData)
 </script>
 
@@ -426,6 +527,15 @@ watch([classroomId, quizId], loadPageData)
               {{ f.label }}
             </button>
           </div>
+
+          <div v-if="flaggedFocusCount > 0"
+            class="rounded-xl border-2 border-danger bg-red-50 px-3.5 py-2.5 flex items-center gap-2.5 text-[12.5px] text-dark">
+            <AlertTriangle :size="16" :stroke-width="2.5" class="text-danger-text shrink-0" />
+            <span>
+              พบนักเรียนสลับออกจากหน้าข้อสอบระหว่างทำแบบทดสอบ <b class="text-danger-text">{{ flaggedFocusCount }} คน</b>
+              (คลิกที่ชื่อนักเรียนเพื่อดูเวลาและรายละเอียด)
+            </span>
+          </div>
         </div>
 
         <!-- ===== แท็บ: ยังไม่ส่ง ===== -->
@@ -451,7 +561,15 @@ watch([classroomId, quizId], loadPageData)
               </div>
               <div class="min-w-0 flex-1">
                 <p class="font-semibold text-[13.5px] text-dark truncate">{{ formatFullName(m.profiles?.name, m.profiles?.lastname) }}</p>
-                <p class="text-[11px] text-danger-text font-semibold">ยังไม่ส่งแบบทดสอบ</p>
+                <p v-if="(focusLogFor(m.student_id)?.leave_count || 0) > 0"
+                  class="inline-flex items-center gap-1 mt-0.5 text-[11px] text-danger-text font-bold">
+                  <AlertTriangle :size="11" :stroke-width="2.5" />
+                  สลับจอ {{ focusLogFor(m.student_id).leave_count }} ครั้ง
+                  <span v-if="focusLogFor(m.student_id).total_away_sec > 0">
+                    ({{ formatAwayDuration(focusLogFor(m.student_id).total_away_sec) }})
+                  </span>
+                </p>
+                <p v-else class="text-[11px] text-danger-text font-semibold">ยังไม่ส่งแบบทดสอบ</p>
               </div>
               <ChevronRight :size="16" :stroke-width="2.5" class="shrink-0 text-gray group-hover:translate-x-0.5 transition" />
             </router-link>
@@ -495,6 +613,18 @@ watch([classroomId, quizId], loadPageData)
                   </p>
                   <p v-else class="text-[11px] text-gray truncate">
                     {{ formatDate(sub.submitted_at) }}
+                  </p>
+                  <p v-if="(focusLogFor(sub.student_id)?.leave_count || 0) > 0"
+                    class="inline-flex items-center gap-1 mt-0.5 px-1.5 py-0.5 rounded-md border border-danger bg-red-50 text-[10.5px] font-bold text-danger-text">
+                    <AlertTriangle :size="10" :stroke-width="2.5" />
+                    สลับจอ {{ focusLogFor(sub.student_id).leave_count }} ครั้ง
+                    <span v-if="focusLogFor(sub.student_id).total_away_sec > 0">
+                      · {{ formatAwayDuration(focusLogFor(sub.student_id).total_away_sec) }}
+                    </span>
+                  </p>
+                  <p v-else class="inline-flex items-center gap-1 mt-0.5 text-[10.5px] font-semibold text-green-dark">
+                    <ShieldCheck :size="11" :stroke-width="2.5" />
+                    อยู่ในหน้าข้อสอบตลอด
                   </p>
                 </div>
 
@@ -546,6 +676,41 @@ watch([classroomId, quizId], loadPageData)
       </template>
 
       <div v-if="modalSub" class="flex flex-col gap-3">
+        <!-- บันทึกการอยู่ในหน้าข้อสอบ -->
+        <div
+          class="rounded-xl border-2 px-3.5 py-3 flex flex-col gap-2"
+          :class="getFocusSeverity(focusLogFor(modalSub.student_id)?.leave_count) === 'clean'
+            ? 'border-dark bg-[#e8f5e9]'
+            : 'border-danger bg-red-50'">
+          <div class="flex items-center gap-2">
+            <ShieldCheck v-if="getFocusSeverity(focusLogFor(modalSub.student_id)?.leave_count) === 'clean'"
+              :size="16" :stroke-width="2.5" class="text-green-dark shrink-0" />
+            <AlertTriangle v-else :size="16" :stroke-width="2.5" class="text-danger-text shrink-0" />
+            <p class="text-[13px] font-bold"
+              :class="getFocusSeverity(focusLogFor(modalSub.student_id)?.leave_count) === 'clean' ? 'text-green-dark' : 'text-danger-text'">
+              <template v-if="getFocusSeverity(focusLogFor(modalSub.student_id)?.leave_count) === 'clean'">
+                อยู่ในหน้าข้อสอบตลอด (ไม่พบการสลับแท็บหรือหน้าต่าง)
+              </template>
+              <template v-else>
+                สลับออกจากหน้าข้อสอบ {{ focusLogFor(modalSub.student_id).leave_count }} ครั้ง
+                <span v-if="focusLogFor(modalSub.student_id).total_away_sec > 0">
+                  · รวม {{ formatAwayDuration(focusLogFor(modalSub.student_id).total_away_sec) }}
+                </span>
+              </template>
+            </p>
+          </div>
+          <ul v-if="(focusLogFor(modalSub.student_id)?.events || []).length > 0"
+            class="flex flex-col gap-1 pl-6 text-[11.5px] text-dark/85 max-h-32 overflow-y-auto">
+            <li v-for="(ev, ei) in focusLogFor(modalSub.student_id).events" :key="ei" class="flex items-center gap-1.5 flex-wrap">
+              <span class="font-mono font-bold tabular-nums">{{ formatFocusTime(ev.at) }}</span>
+              <span>· {{ formatFocusReason(ev.reason) }}</span>
+              <span v-if="ev.duration_sec" class="text-danger-text font-semibold">
+                (หายไป {{ formatAwayDuration(ev.duration_sec) }})
+              </span>
+            </li>
+          </ul>
+        </div>
+
         <div v-for="(q, index) in questions" :key="q.id" class="border-2 border-dark rounded-xl p-3.5"
           :class="q.type === 'mc'
             ? (answerFor(modalSub, q.id)?.is_correct ? 'bg-[#e8f5e9]' : 'bg-[#ffebee]')
@@ -554,9 +719,17 @@ watch([classroomId, quizId], loadPageData)
             <span class="w-7 h-7 shrink-0 rounded-full border-2 border-dark bg-white flex items-center justify-center font-mali font-bold text-[13px] tabular-nums">
               {{ index + 1 }}
             </span>
-            <p class="flex-1 min-w-0 font-semibold text-[13.5px] text-dark whitespace-pre-wrap break-words pt-0.5">
-              {{ q.question }}
-            </p>
+            <div class="flex-1 min-w-0 pt-0.5">
+              <p class="font-semibold text-[13.5px] text-dark whitespace-pre-wrap break-words">
+                {{ questionContent(q).text || 'ข้อคำถาม (ภาพประกอบ)' }}
+              </p>
+              <button v-if="questionContent(q).imagePath && imageSrc(questionContent(q).imagePath)"
+                type="button" @click="lightboxSrc = imageSrc(questionContent(q).imagePath)"
+                class="mt-2 inline-block rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
+                <img :src="imageSrc(questionContent(q).imagePath)" :alt="`ภาพประกอบข้อที่ ${index + 1}`"
+                  class="max-h-36 max-w-full object-contain rounded" />
+              </button>
+            </div>
             <span class="shrink-0 border-2 border-dark rounded-lg px-1.5 py-0.5 font-mono text-[10.5px] font-bold bg-white tabular-nums">
               {{ q.type === 'mc' ? `${answerFor(modalSub, q.id)?.points_awarded ?? 0}/` : '' }}{{ q.points }} คะแนน
             </span>
@@ -564,15 +737,43 @@ watch([classroomId, quizId], loadPageData)
 
           <!-- ปรนัย -->
           <template v-if="q.type === 'mc'">
-            <p class="text-[13px] mt-2.5 flex items-center gap-1.5 font-semibold"
-              :class="answerFor(modalSub, q.id)?.is_correct ? 'text-green-dark' : 'text-danger-text'">
-              <Check v-if="answerFor(modalSub, q.id)?.is_correct" :size="14" :stroke-width="3" />
-              <X v-else :size="14" :stroke-width="3" />
-              ตอบ: {{ answerFor(modalSub, q.id)?.answer ?? '(ไม่ได้ตอบ)' }}
-            </p>
-            <p v-if="!answerFor(modalSub, q.id)?.is_correct" class="text-[12px] text-dark mt-1">
-              เฉลย: <span class="font-bold">{{ q.correct_answer }}</span>
-            </p>
+            <div class="mt-2.5 flex flex-col gap-1.5">
+              <p class="text-[13px] flex items-center gap-1.5 font-semibold flex-wrap"
+                :class="answerFor(modalSub, q.id)?.is_correct ? 'text-green-dark' : 'text-danger-text'">
+                <Check v-if="answerFor(modalSub, q.id)?.is_correct" :size="14" :stroke-width="3" />
+                <X v-else :size="14" :stroke-width="3" />
+                <span>
+                  ตอบ:
+                  <template v-if="submittedMcAnswer(modalSub, q).empty">(ไม่ได้ตอบ)</template>
+                  <template v-else>
+                    <span v-if="submittedMcAnswer(modalSub, q).choiceIndex !== null">{{ choiceLetter(submittedMcAnswer(modalSub, q).choiceIndex) }}. </span>
+                    {{ submittedMcAnswer(modalSub, q).text || '(รูปภาพ)' }}
+                  </template>
+                </span>
+              </p>
+              <button v-if="submittedMcAnswer(modalSub, q).imagePath && imageSrc(submittedMcAnswer(modalSub, q).imagePath)"
+                type="button" @click="lightboxSrc = imageSrc(submittedMcAnswer(modalSub, q).imagePath)"
+                class="self-start rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
+                <img :src="imageSrc(submittedMcAnswer(modalSub, q).imagePath)" alt="รูปคำตอบที่นักเรียนเลือก"
+                  class="max-h-24 max-w-[200px] object-contain rounded" />
+              </button>
+
+              <template v-if="!answerFor(modalSub, q.id)?.is_correct">
+                <p class="text-[12px] text-dark mt-0.5">
+                  เฉลย:
+                  <span class="font-bold">
+                    <span v-if="correctContent(q).choiceIndex !== null">{{ choiceLetter(correctContent(q).choiceIndex) }}. </span>
+                    {{ correctContent(q).text || '(รูปภาพ)' }}
+                  </span>
+                </p>
+                <button v-if="correctContent(q).imagePath && imageSrc(correctContent(q).imagePath)"
+                  type="button" @click="lightboxSrc = imageSrc(correctContent(q).imagePath)"
+                  class="self-start rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
+                  <img :src="imageSrc(correctContent(q).imagePath)" alt="รูปเฉลย"
+                    class="max-h-24 max-w-[200px] object-contain rounded" />
+                </button>
+              </template>
+            </div>
           </template>
 
           <!-- อัตนัย -->
@@ -634,5 +835,6 @@ watch([classroomId, quizId], loadPageData)
         </div>
       </template>
     </BaseModal>
+    <ImageLightbox :src="lightboxSrc" @close="lightboxSrc = ''" />
   </div>
 </template>

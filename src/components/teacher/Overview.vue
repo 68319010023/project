@@ -1,5 +1,6 @@
 <script setup>
 import { ref, computed, watch } from 'vue'
+import { isWorkVisibleToStudents } from '../../lib/workPublish'
 import {
   Users, ClipboardList, FileQuestion, PartyPopper, BellRing,
   ChevronRight, ChevronLeft, Hourglass, ArrowRight, Flame,
@@ -25,6 +26,7 @@ const items = computed(() => {
       kind: 'assignment',
       title: x.title,
       due_date: x.due_date,
+      visible: isWorkVisibleToStudents(x),
       submitted: subs.length,
       pending: subs.filter((s) => s.score == null).length,
     }
@@ -36,6 +38,7 @@ const items = computed(() => {
       kind: 'quiz',
       title: x.title,
       due_date: x.due_date,
+      visible: isWorkVisibleToStudents(x),
       submitted: subs.length,
       pending: subs.filter((s) => !s.is_graded).length,
     }
@@ -64,7 +67,7 @@ watch(totalPages, (n) => {
 const dueSoonMissing = computed(() => {
   const now = new Date()
   return items.value
-    .filter((i) => i.due_date)
+    .filter((i) => i.visible && i.due_date)
     .map((i) => {
       const due = new Date(i.due_date)
       return {
@@ -91,7 +94,7 @@ const percent = (i) => {
 
 const fmtDate = (d) =>
   new Date(d).toLocaleDateString('th-TH', {
-    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit',
+    day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', hour12: false,
   })
 
 const dueText = (daysLeft) => {

@@ -191,7 +191,7 @@ async function confirmRemoveMember() {
           title="ลบออกจากห้อง"
           @click.stop="requestRemoveMember(member.student_id, formatFullName(member.profiles?.name, member.profiles?.lastname))"
           class="shrink-0 w-9 h-9 rounded-full border-2 border-dark flex items-center justify-center
-                 text-danger-text bg-white hover:bg-red-50 transition">
+                 text-danger-text bg-white hover:bg-danger hover:text-white transition">
           <UserX :size="15" :stroke-width="2.5" />
         </button>
       </div>

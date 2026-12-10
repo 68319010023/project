@@ -135,6 +135,65 @@ export function metricsToPromptJson(m: StudentMetrics) {
   };
 }
 
+export type ConfidenceAssessment = {
+  confidence: number; // 0.00 - 1.00
+  reason: string;
+};
+
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+// คำนวณคะแนนความมั่นใจแบบ Hybrid (อิงปริมาณข้อมูลจริง + ความครบถ้วนการตรวจ + ค่าจาก LLM)
+export function computeStudentConfidence(
+  rows: StudentWorkRow[],
+  m: StudentMetrics,
+  opts?: { llmConfidence?: number | null; isFallback?: boolean },
+): ConfidenceAssessment {
+  if (m.totalCount === 0) {
+    return { confidence: 0, reason: "ยังไม่มีข้อมูลงานที่ใช้ประเมินได้" };
+  }
+
+  // 1. คะแนนจากจำนวนงานทั้งหมด (กันไม่ให้ AI มั่นใจเกินจริงเมื่อข้อมูลมีแค่ 1-2 ชิ้น)
+  const volumeScore =
+    m.totalCount === 1
+      ? 0.36
+      : m.totalCount === 2
+        ? 0.52
+        : m.totalCount <= 4
+          ? 0.74
+          : m.totalCount <= 7
+            ? 0.87
+            : 0.95;
+
+  // 2. ความครบถ้วนของการตรวจคะแนน
+  const gradedRatio = m.gradedCount / m.totalCount;
+  const coverageFactor = 0.62 + 0.38 * gradedRatio;
+
+  // 3. โบนัสเล็กน้อยเมื่อครูเขียน feedback ประกอบ (ข้อมูลเชิงคุณภาพช่วยวิเคราะห์แม่นขึ้น)
+  const hasFeedback = rows.some((r) => !!(r.feedback && r.feedback.trim()));
+  const dataScore = Math.min(0.96, volumeScore * coverageFactor + (hasFeedback ? 0.04 : 0));
+
+  let finalScore = dataScore;
+  const rawLlm = Number(opts?.llmConfidence);
+  if (!opts?.isFallback && Number.isFinite(rawLlm) && rawLlm > 0 && rawLlm <= 1) {
+    // ถ่วงน้ำหนักข้อมูลจริง 65% + การประเมินของ AI 35% (ไม่ยอมให้ AI ประเมินเกินเพดานข้อมูลจริงมากนัก)
+    const boundedLlm = Math.min(rawLlm, dataScore + 0.08);
+    finalScore = 0.65 * dataScore + 0.35 * boundedLlm;
+  } else if (opts?.isFallback) {
+    // โหมดสถิติสำรองไม่ได้อ่านความหมายเชิงลึกของ feedback จึงลดเพดานเล็กน้อยอย่างโปร่งใส
+    finalScore = Math.min(0.8, dataScore * 0.88);
+  }
+
+  finalScore = round2(Math.max(0.15, Math.min(0.96, finalScore)));
+
+  const reason = m.totalCount < 3
+    ? `ข้อมูลยังมีน้อย (${m.totalCount} ชิ้น, ตรวจแล้ว ${m.gradedCount} ชิ้น) ผลวิเคราะห์เป็นแนวทางเบื้องต้น`
+    : m.gradedCount === 0
+      ? `อ้างอิงจากสถิติการส่ง ${m.totalCount} ชิ้น (ยังไม่มีงานที่ตรวจคะแนน)`
+      : `อ้างอิงจากงาน ${m.totalCount} ชิ้น (ตรวจแล้ว ${m.gradedCount} ชิ้น${hasFeedback ? " พร้อมฟีดแบ็กครู" : ""})`;
+
+  return { confidence: finalScore, reason };
+}
+
 export function buildFallbackStudentAnalysis(rows: StudentWorkRow[], m: StudentMetrics) {
   const weaknesses: { topic: string; evidence: string }[] = [];
   const strengths: string[] = [];
@@ -236,6 +295,8 @@ export function buildFallbackStudentAnalysis(rows: StudentWorkRow[], m: StudentM
       : `ส่งงานครบ ${m.submittedCount}/${m.totalCount} ชิ้น`,
   );
 
+  const conf = computeStudentConfidence(rows, m, { isFallback: true });
+
   return {
     result: {
       summary: parts.join(" · "),
@@ -246,9 +307,11 @@ export function buildFallbackStudentAnalysis(rows: StudentWorkRow[], m: StudentM
         total: m.totalCount,
         graded: m.gradedCount,
       },
+      confidence: conf.confidence,
+      confidence_reason: conf.reason,
       source: "local_analytics",
     },
-    confidence: smallSample ? 0.35 : 0.65,
+    confidence: conf.confidence,
   };
 }
 
@@ -312,6 +375,50 @@ export function computeClassroomMetrics(
   };
 }
 
+export function computeClassroomConfidence(
+  memberCount: number,
+  items: ClassroomStatItem[],
+  _m: ClassroomMetrics,
+  opts?: { llmConfidence?: number | null; isFallback?: boolean },
+): ConfidenceAssessment {
+  if (memberCount <= 0 || items.length === 0) {
+    return { confidence: 0, reason: "ยังไม่มีนักเรียนหรืองานในห้องเรียน" };
+  }
+
+  const sizeScore = memberCount < 5 ? 0.42 : memberCount < 15 ? 0.78 : 0.94;
+  const itemScore =
+    items.length === 1
+      ? 0.48
+      : items.length <= 3
+        ? 0.72
+        : items.length <= 6
+          ? 0.86
+          : 0.95;
+
+  const scoredItems = items.filter((i) => i.คะแนนเฉลี่ยเป็นเปอร์เซ็นต์ !== null).length;
+  const gradedRatio = scoredItems / items.length;
+  const coverageFactor = 0.68 + 0.32 * gradedRatio;
+
+  const dataScore = Math.min(0.95, (sizeScore * 0.55 + itemScore * 0.45) * coverageFactor);
+
+  let finalScore = dataScore;
+  const rawLlm = Number(opts?.llmConfidence);
+  if (!opts?.isFallback && Number.isFinite(rawLlm) && rawLlm > 0 && rawLlm <= 1) {
+    const boundedLlm = Math.min(rawLlm, dataScore + 0.08);
+    finalScore = 0.65 * dataScore + 0.35 * boundedLlm;
+  } else if (opts?.isFallback) {
+    finalScore = Math.min(0.8, dataScore * 0.88);
+  }
+
+  finalScore = round2(Math.max(0.18, Math.min(0.95, finalScore)));
+
+  const reason = memberCount < 5
+    ? `จำนวนนักเรียนน้อย (${memberCount} คน, ${items.length} งาน) ข้อมูลอาจยังไม่สะท้อนแนวโน้มทั้งห้อง`
+    : `คำนวณจากนักเรียน ${memberCount} คน และงาน ${items.length} ชิ้น (มีคะแนนเฉลี่ยแล้ว ${scoredItems}/${items.length} ชิ้น)`;
+
+  return { confidence: finalScore, reason };
+}
+
 export function buildFallbackClassroomSummary(
   classroomName: string,
   memberCount: number,
@@ -358,10 +465,14 @@ export function buildFallbackClassroomSummary(
     ? `ห้อง "${classroomName}" มีนักเรียน ${memberCount} คน (น้อยกว่า 5 คน ข้อมูลน้อยเกินกว่าจะสรุปแนวโน้มทั้งห้อง) จากงานทั้งหมด ${items.length} ชิ้น${m.overdueWithMissing.length ? ` มี ${m.overdueWithMissing.length} ชิ้นที่เลยกำหนดและยังมีคนค้างส่ง` : " ยังไม่พบงานค้างส่งที่เลยกำหนด"}`
     : `ห้อง "${classroomName}" (${memberCount} คน, ${items.length} งาน) มีอัตราส่งงานเฉลี่ย ${m.avgSubmissionRate ?? "-"}%${m.avgScorePct !== null ? ` และคะแนนเฉลี่ย ${m.avgScorePct}%` : " และยังมีบางงานที่ตรวจไม่ครบ"}${m.overdueWithMissing.length ? ` ควรจับตางานเลยกำหนด ${m.overdueWithMissing.length} ชิ้น` : ""}`;
 
+  const conf = computeClassroomConfidence(memberCount, items, m, { isFallback: true });
+
   return {
     summary,
     concerns: concerns.slice(0, 3),
     suggestions: suggestions.slice(0, 3),
+    confidence: conf.confidence,
+    confidence_reason: conf.reason,
     source: "local_analytics",
   };
 }

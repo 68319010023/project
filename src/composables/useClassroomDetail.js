@@ -1,5 +1,6 @@
 import { ref, computed, unref } from 'vue'
 import { supabase } from '../lib/supabase'
+import { isWorkVisibleToStudents } from '../lib/workPublish'
 
 export function useClassroomDetail(classroomId) {
   const getClassroomId = () => unref(classroomId)
@@ -80,6 +81,7 @@ export function useClassroomDetail(classroomId) {
     const limit = new Date()
     limit.setDate(limit.getDate() + 3)
     const isDueSoon = (item) => {
+      if (!isWorkVisibleToStudents(item)) return false
       if (!item.due_date) return false
       const due = new Date(item.due_date)
       return due >= now && due <= limit
@@ -172,17 +174,27 @@ export function useClassroomDetail(classroomId) {
     }
   }
 
-  // แก้แล้ว: เพิ่ม max_score กลับเข้ามา (คอลัมน์มีจริงแล้วหลัง migration)
+  // แก้แล้ว: เพิ่ม max_score, is_published, publish_at (มี fallback กรณียังไม่ได้รัน SQL)
   async function loadAssignments() {
     const id = getClassroomId()
     const version = loadVersion
     assignmentsLoading.value = true
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('assignments')
-        .select('id, title, description, due_date, max_score, attachment_url, attachment_name, created_at')
+        .select('id, title, description, due_date, max_score, attachment_url, attachment_name, is_published, publish_at, created_at')
         .eq('classroom_id', id)
         .order('due_date', { ascending: true })
+
+      if (error?.code === '42703') {
+        const legacy = await supabase
+          .from('assignments')
+          .select('id, title, description, due_date, max_score, attachment_url, attachment_name, created_at')
+          .eq('classroom_id', id)
+          .order('due_date', { ascending: true })
+        data = legacy.data
+        error = legacy.error
+      }
 
       if (version !== loadVersion) return
       if (error) {
@@ -206,11 +218,21 @@ export function useClassroomDetail(classroomId) {
     const version = loadVersion
     quizzesLoading.value = true
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('quizzes')
-        .select('id, title, due_date, max_score, created_at')
+        .select('id, title, due_date, max_score, is_published, publish_at, created_at')
         .eq('classroom_id', id)
         .order('created_at', { ascending: false })
+
+      if (error?.code === '42703') {
+        const legacy = await supabase
+          .from('quizzes')
+          .select('id, title, due_date, max_score, created_at')
+          .eq('classroom_id', id)
+          .order('created_at', { ascending: false })
+        data = legacy.data
+        error = legacy.error
+      }
 
       if (version !== loadVersion) return
       if (error) {
@@ -448,6 +470,7 @@ export function useClassroomDetail(classroomId) {
       year: 'numeric',
       hour: '2-digit',
       minute: '2-digit',
+      hour12: false,
     })
   }
 
@@ -492,10 +515,10 @@ export function useClassroomDetail(classroomId) {
 
       const items = [
         ...assignments.value
-          .filter((a) => a.due_date && !mySubmittedAssignmentIds.has(a.id))
+          .filter((a) => isWorkVisibleToStudents(a) && a.due_date && !mySubmittedAssignmentIds.has(a.id))
           .map((a) => ({ id: a.id, title: a.title, due_date: a.due_date, kind: 'assignment' })),
         ...quizzes.value
-          .filter((q) => q.due_date && !mySubmittedQuizIds.has(q.id))
+          .filter((q) => isWorkVisibleToStudents(q) && q.due_date && !mySubmittedQuizIds.has(q.id))
           .map((q) => ({ id: q.id, title: q.title, due_date: q.due_date, kind: 'quiz' })),
       ]
 

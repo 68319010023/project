@@ -2,11 +2,16 @@
 import { ref, computed } from 'vue'
 import { supabase } from '../../lib/supabase.js'
 import { toast } from '../../composables/useToast.js'
+import { extractQuizImagePaths } from '../../lib/quizMedia.js'
+import { getWorkPublishStatus } from '../../lib/workPublish.js'
 import BaseModal from '../BaseModal.vue'
 import CreateWorkModal from './CreateWorkModal.vue'
 import AssignmentModal from './AssignmentModal.vue'
 import QuizModal from './QuizModal.vue'
-import { ClipboardList, FileQuestion, Calendar, Plus, Search, Trash2, Pencil, AlertTriangle, X } from 'lucide-vue-next'
+import {
+  ClipboardList, FileQuestion, Calendar, Plus, Search, Trash2, Pencil,
+  AlertTriangle, X, FileEdit, Clock, Send,
+} from 'lucide-vue-next'
 
 const props = defineProps({
   classroomId: { type: String, required: true },
@@ -27,23 +32,39 @@ const props = defineProps({
 const emit = defineEmits(['reload-assignments', 'reload-submissions', 'reload-quizzes'])
 
 const searchQuery = ref('')
-const filterKind = ref('all') // 'all' | 'assignment' | 'quiz'
+const filterKind = ref('all') // 'all' | 'assignment' | 'quiz' | 'unpublished'
+const publishingKey = ref(null)
 
-const filters = [
-  { id: 'all', label: 'ทั้งหมด', icon: null },
-  { id: 'assignment', label: 'การบ้าน', icon: ClipboardList },
-  { id: 'quiz', label: 'Quiz', icon: FileQuestion },
-]
+const allItems = computed(() => {
+  const items = [
+    ...props.assignments.map((a) => ({ ...a, kind: 'assignment', publishStatus: getWorkPublishStatus(a) })),
+    ...props.quizzes.map((q) => ({ ...q, kind: 'quiz', publishStatus: getWorkPublishStatus(q) })),
+  ]
+  return items.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
+})
+
+const unpublishedCount = computed(() =>
+  allItems.value.filter((i) => i.publishStatus !== 'published').length
+)
+
+const filters = computed(() => {
+  const base = [
+    { id: 'all', label: 'ทั้งหมด', icon: null },
+    { id: 'assignment', label: 'การบ้าน', icon: ClipboardList },
+    { id: 'quiz', label: 'Quiz', icon: FileQuestion },
+  ]
+  if (unpublishedCount.value > 0) {
+    base.push({ id: 'unpublished', label: `ฉบับร่าง/รอปล่อย (${unpublishedCount.value})`, icon: FileEdit })
+  }
+  return base
+})
 
 const combinedItems = computed(() => {
-  const items = [
-    ...props.assignments.map((a) => ({ ...a, kind: 'assignment' })),
-    ...props.quizzes.map((q) => ({ ...q, kind: 'quiz' })),
-  ]
+  let result = allItems.value
 
-  let result = items.sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
-
-  if (filterKind.value !== 'all') {
+  if (filterKind.value === 'unpublished') {
+    result = result.filter((item) => item.publishStatus !== 'published')
+  } else if (filterKind.value !== 'all') {
     result = result.filter((item) => item.kind === filterKind.value)
   }
 
@@ -54,6 +75,30 @@ const combinedItems = computed(() => {
 
   return result
 })
+
+async function publishNow(item) {
+  const key = `${item.kind}-${item.id}`
+  if (publishingKey.value) return
+  publishingKey.value = key
+  try {
+    const { error } = await supabase.rpc('set_work_publish_state', {
+      p_kind: item.kind,
+      p_work_id: item.id,
+      p_is_published: true,
+      p_publish_at: null,
+    })
+    if (error) throw error
+    const label = item.kind === 'quiz' ? 'แบบทดสอบ' : 'การบ้าน'
+    toast.success(`เผยแพร่${label} "${item.title}" ให้นักเรียนเห็นแล้ว`)
+    if (item.kind === 'quiz') emit('reload-quizzes')
+    else emit('reload-assignments')
+  } catch (err) {
+    console.error('publishNow error:', err)
+    toast.error(err?.message || 'เผยแพร่งานไม่สำเร็จ ลองใหม่อีกครั้ง')
+  } finally {
+    publishingKey.value = null
+  }
+}
 
 const showCreateModal = ref(false)
 
@@ -144,6 +189,12 @@ async function confirmDelete() {
     attachmentPaths = (data || [])
       .map((r) => r.url)
       .filter((u) => u && !/^https?:\/\//.test(u))
+  } else {
+    const { data } = await supabase
+      .from('quiz_questions')
+      .select('question, choices')
+      .eq('quiz_id', target.id)
+    attachmentPaths = extractQuizImagePaths(data || [])
   }
 
   const { error } =
@@ -231,6 +282,7 @@ async function confirmDelete() {
     <div v-else-if="combinedItems.length === 0"
       class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px]">
       <template v-if="searchQuery.trim()">ไม่พบงานที่ตรงกับ "{{ searchQuery }}"</template>
+      <template v-else-if="filterKind === 'unpublished'">ไม่มีฉบับร่างหรืองานที่ตั้งเวลาปล่อย</template>
       <template v-else-if="filterKind !== 'all'">ไม่มี{{ filterKind === 'quiz' ? ' Quiz ' : 'การบ้าน' }}ในห้องนี้</template>
       <template v-else>ยังไม่มีงานในห้องนี้ กดปุ่ม "สร้างงาน" ด้านบนเพื่อเริ่มต้น</template>
     </div>
@@ -240,28 +292,53 @@ async function confirmDelete() {
         <!-- การ์ดการบ้าน -->
         <router-link v-if="item.kind === 'assignment'"
           :to="{ name: 'teacher-assignment-detail', params: { id: classroomId, assignmentId: item.id } }"
-          class="flex items-start gap-3 bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5
-                 hover:-translate-y-1 hover:shadow-offset-lg transition">
-          <div class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark bg-orange flex items-center justify-center">
+          class="flex items-start gap-3 border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5
+                 hover:-translate-y-1 hover:shadow-offset-lg transition"
+          :class="item.publishStatus !== 'published' ? 'bg-[#faf6ee] border-dashed' : 'bg-white'">
+          <div class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark flex items-center justify-center"
+            :class="item.publishStatus !== 'published' ? 'bg-gray-200' : 'bg-orange'">
             <ClipboardList :size="18" :stroke-width="2.5" class="text-dark" />
           </div>
           <div class="flex-1 min-w-0">
             <div class="flex items-start justify-between gap-3 sm:gap-4 flex-col sm:flex-row">
               <div class="min-w-0">
-                <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark break-words">{{ item.title }}</p>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark break-words">{{ item.title }}</p>
+                  <span v-if="item.publishStatus === 'draft'"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border-2 border-dark bg-gray-200 text-dark text-[10.5px] font-bold">
+                    <FileEdit :size="10" :stroke-width="2.5" />
+                    ฉบับร่าง
+                  </span>
+                  <span v-else-if="item.publishStatus === 'scheduled'"
+                    class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border-2 border-dark bg-[#fff0d6] text-dark text-[10.5px] font-bold">
+                    <Clock :size="10" :stroke-width="2.5" />
+                    ปล่อย {{ formatDate(item.publish_at) }}
+                  </span>
+                </div>
                 <p v-if="item.description" class="text-[12.5px] sm:text-[13px] text-gray mt-1.5 line-clamp-1">
                   {{ item.description }}
                 </p>
               </div>
               <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                <span v-if="pendingAssignmentsFor(item.id) > 0"
-                  class="border-2 border-dark rounded-2xl px-2.5 py-1 font-mono text-[11px] font-bold bg-orange text-dark tabular-nums whitespace-nowrap">
-                  รอตรวจ {{ pendingAssignmentsFor(item.id) }}
-                </span>
-                <span
-                  class="border-2 border-dark rounded-2xl px-3 py-1 font-mono text-[11px] font-bold bg-purple-light text-dark tabular-nums whitespace-nowrap">
-                  ส่งแล้ว {{ submissionsFor(item.id).length }}/{{ memberCount }}
-                </span>
+                <template v-if="item.publishStatus !== 'published'">
+                  <button type="button" @click.prevent.stop="publishNow(item)"
+                    :disabled="publishingKey === `${item.kind}-${item.id}`"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-dark bg-[#c8e6c9] text-dark text-[11.5px] font-bold
+                           hover:bg-green-300 transition disabled:opacity-50 whitespace-nowrap">
+                    <Send :size="12" :stroke-width="2.5" />
+                    {{ publishingKey === `${item.kind}-${item.id}` ? 'กำลังเผยแพร่...' : 'เผยแพร่เลย' }}
+                  </button>
+                </template>
+                <template v-else>
+                  <span v-if="pendingAssignmentsFor(item.id) > 0"
+                    class="border-2 border-dark rounded-2xl px-2.5 py-1 font-mono text-[11px] font-bold bg-orange text-dark tabular-nums whitespace-nowrap">
+                    รอตรวจ {{ pendingAssignmentsFor(item.id) }}
+                  </span>
+                  <span
+                    class="border-2 border-dark rounded-2xl px-3 py-1 font-mono text-[11px] font-bold bg-purple-light text-dark tabular-nums whitespace-nowrap">
+                    ส่งแล้ว {{ submissionsFor(item.id).length }}/{{ memberCount }}
+                  </span>
+                </template>
                 <button type="button" title="แก้ไข" :aria-label="`แก้ไขการบ้าน ${item.title}`"
                   @click.prevent.stop="startEdit(item)"
                   class="w-9 h-9 inline-flex items-center justify-center rounded-lg border-2 border-dark bg-white hover:bg-purple-light transition">
@@ -287,23 +364,48 @@ async function confirmDelete() {
         <!-- การ์ด Quiz -->
         <router-link v-else
           :to="{ name: 'teacher-quiz-detail', params: { id: classroomId, quizId: item.id } }"
-          class="flex items-start gap-3 bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5
-                 hover:-translate-y-1 hover:shadow-offset-lg transition">
-          <div class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark bg-purple-light flex items-center justify-center">
+          class="flex items-start gap-3 border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5
+                 hover:-translate-y-1 hover:shadow-offset-lg transition"
+          :class="item.publishStatus !== 'published' ? 'bg-[#faf6ee] border-dashed' : 'bg-white'">
+          <div class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark flex items-center justify-center"
+            :class="item.publishStatus !== 'published' ? 'bg-gray-200' : 'bg-purple-light'">
             <FileQuestion :size="18" :stroke-width="2.5" class="text-dark" />
           </div>
           <div class="flex-1 min-w-0">
             <div class="flex items-start justify-between gap-3 sm:gap-4 flex-col sm:flex-row">
-              <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark break-words">{{ item.title }}</p>
+              <div class="flex items-center gap-2 flex-wrap min-w-0">
+                <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark break-words">{{ item.title }}</p>
+                <span v-if="item.publishStatus === 'draft'"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border-2 border-dark bg-gray-200 text-dark text-[10.5px] font-bold">
+                  <FileEdit :size="10" :stroke-width="2.5" />
+                  ฉบับร่าง
+                </span>
+                <span v-else-if="item.publishStatus === 'scheduled'"
+                  class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border-2 border-dark bg-[#fff0d6] text-dark text-[10.5px] font-bold">
+                  <Clock :size="10" :stroke-width="2.5" />
+                  ปล่อย {{ formatDate(item.publish_at) }}
+                </span>
+              </div>
               <div class="flex items-center gap-2 shrink-0 flex-wrap">
-                <span v-if="pendingQuizzesFor(item.id) > 0"
-                  class="border-2 border-dark rounded-2xl px-2.5 py-1 font-mono text-[11px] font-bold bg-orange text-dark tabular-nums whitespace-nowrap">
-                  รอตรวจ {{ pendingQuizzesFor(item.id) }}
-                </span>
-                <span
-                  class="border-2 border-dark rounded-2xl px-3 py-1 font-mono text-[11px] font-bold bg-purple-light text-dark tabular-nums whitespace-nowrap">
-                  ส่งแล้ว {{ quizSubmissionsFor(item.id).length }}/{{ memberCount }}
-                </span>
+                <template v-if="item.publishStatus !== 'published'">
+                  <button type="button" @click.prevent.stop="publishNow(item)"
+                    :disabled="publishingKey === `${item.kind}-${item.id}`"
+                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-dark bg-[#c8e6c9] text-dark text-[11.5px] font-bold
+                           hover:bg-green-300 transition disabled:opacity-50 whitespace-nowrap">
+                    <Send :size="12" :stroke-width="2.5" />
+                    {{ publishingKey === `${item.kind}-${item.id}` ? 'กำลังเผยแพร่...' : 'เผยแพร่เลย' }}
+                  </button>
+                </template>
+                <template v-else>
+                  <span v-if="pendingQuizzesFor(item.id) > 0"
+                    class="border-2 border-dark rounded-2xl px-2.5 py-1 font-mono text-[11px] font-bold bg-orange text-dark tabular-nums whitespace-nowrap">
+                    รอตรวจ {{ pendingQuizzesFor(item.id) }}
+                  </span>
+                  <span
+                    class="border-2 border-dark rounded-2xl px-3 py-1 font-mono text-[11px] font-bold bg-purple-light text-dark tabular-nums whitespace-nowrap">
+                    ส่งแล้ว {{ quizSubmissionsFor(item.id).length }}/{{ memberCount }}
+                  </span>
+                </template>
                 <button type="button" title="แก้ไข" :aria-label="`แก้ไขแบบทดสอบ ${item.title}`"
                   @click.prevent.stop="startEdit(item)"
                   class="w-9 h-9 inline-flex items-center justify-center rounded-lg border-2 border-dark bg-white hover:bg-purple-light transition">

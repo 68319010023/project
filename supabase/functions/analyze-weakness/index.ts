@@ -5,6 +5,7 @@ import { logAiUsage } from "../_shared/aiUsage.ts";
 import { callAi, hasAnyAiProvider, parseAiJson } from "../_shared/gemini.ts";
 import {
   buildFallbackStudentAnalysis,
+  computeStudentConfidence,
   computeStudentMetrics,
   metricsToPromptJson,
   type StudentWorkRow,
@@ -85,16 +86,22 @@ export default {
 
     const t0 = Date.now();
     const now = new Date();
-    const [{ data: enr }, { data: assignments }, { data: quizzes }] = await Promise.all([
+    const isVisibleWork = (w: { is_published?: boolean | null; publish_at?: string | null }) =>
+      w.is_published !== false && (!w.publish_at || new Date(w.publish_at) <= now);
+
+    const [{ data: enr }, aRes, qRes] = await Promise.all([
       ctx.supabase.from("classroom_enrollments").select("id")
         .eq("classroom_id", classroom_id).eq("student_id", student_id)
         .eq("status", "accepted").maybeSingle(),
       ctx.supabase.from("assignments")
-        .select("id, title, due_date, max_score, created_at").eq("classroom_id", classroom_id),
+        .select("id, title, due_date, max_score, is_published, publish_at, created_at").eq("classroom_id", classroom_id),
       ctx.supabase.from("quizzes")
-        .select("id, title, due_date, max_score, created_at").eq("classroom_id", classroom_id),
+        .select("id, title, due_date, max_score, is_published, publish_at, created_at").eq("classroom_id", classroom_id),
     ]);
     if (!enr) return Response.json({ error: "ไม่พบนักเรียนในห้องนี้" }, { status: 404 });
+
+    const assignments = (aRes.data ?? []).filter(isVisibleWork);
+    const quizzes = (qRes.data ?? []).filter(isVisibleWork);
 
     const aIds = (assignments ?? []).map((a) => a.id);
     const qIds = (quizzes ?? []).map((q) => q.id);
@@ -209,6 +216,9 @@ export default {
       return Response.json({ ok: true, result: fb.result, confidence: fb.confidence, fallback: true });
     }
 
+    const conf = computeStudentConfidence(workRows, localMetrics, {
+      llmConfidence: parsed.confidence,
+    });
     const out = {
       summary: parsed.summary ?? "",
       weaknesses: Array.isArray(parsed.weaknesses) ? parsed.weaknesses : [],
@@ -218,9 +228,11 @@ export default {
         total: rows.length,
         graded: localMetrics.gradedCount,
       },
+      confidence: conf.confidence,
+      confidence_reason: conf.reason,
       source: "ai",
     };
-    const confidence = Math.min(1, Math.max(0, Number(parsed.confidence) || 0));
+    const confidence = conf.confidence;
 
     const { error: saveErr } = await ctx.supabaseAdmin
       .from("ai_analysis_cache")

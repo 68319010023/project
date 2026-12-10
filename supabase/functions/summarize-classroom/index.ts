@@ -4,6 +4,7 @@ import { logAiUsage } from "../_shared/aiUsage.ts";
 import { callAi, hasAnyAiProvider, parseAiJson } from "../_shared/gemini.ts";
 import {
   buildFallbackClassroomSummary,
+  computeClassroomConfidence,
   computeClassroomMetrics,
 } from "../_shared/localAnalytics.ts";
 import { checkAiRateLimit } from "../_shared/rateLimit.ts";
@@ -23,7 +24,8 @@ const SYSTEM_INSTRUCTION = `คุณเป็นผู้ช่วยครู 
 {
   "summary": "สรุปภาพรวม 2-3 ประโยค",
   "concerns": ["ประเด็นที่ควรจับตา ไม่เกิน 3 ข้อ"],
-  "suggestions": ["ข้อเสนอแนะที่ครูทำได้จริง ไม่เกิน 3 ข้อ"]
+  "suggestions": ["ข้อเสนอแนะที่ครูทำได้จริง ไม่เกิน 3 ข้อ"],
+  "confidence": 0.0
 }`;
 
 export default {
@@ -76,15 +78,21 @@ export default {
         try {
           stage("collect", "กำลังรวบรวมข้อมูลห้องเรียน...");
 
-          const [{ count }, { data: assignments }, { data: quizzes }] = await Promise.all([
+          const now = new Date();
+          const isVisibleWork = (w: { is_published?: boolean | null; publish_at?: string | null }) =>
+            w.is_published !== false && (!w.publish_at || new Date(w.publish_at) <= now);
+
+          const [{ count }, aRes, qRes] = await Promise.all([
             ctx.supabase.from("classroom_enrollments")
               .select("*", { count: "exact", head: true })
               .eq("classroom_id", classroom_id).eq("status", "accepted"),
             ctx.supabase.from("assignments")
-              .select("id, title, due_date, max_score").eq("classroom_id", classroom_id),
+              .select("id, title, due_date, max_score, is_published, publish_at").eq("classroom_id", classroom_id),
             ctx.supabase.from("quizzes")
-              .select("id, title, due_date, max_score").eq("classroom_id", classroom_id),
+              .select("id, title, due_date, max_score, is_published, publish_at").eq("classroom_id", classroom_id),
           ]);
+          const assignments = (aRes.data ?? []).filter(isVisibleWork);
+          const quizzes = (qRes.data ?? []).filter(isVisibleWork);
           const memberCount = count ?? 0;
 
           if (!memberCount || ((assignments?.length ?? 0) + (quizzes?.length ?? 0)) === 0) {
@@ -233,10 +241,15 @@ export default {
             send({ type: "result", data: fbOut, updated_at: new Date().toISOString(), fallback: true });
             return;
           }
+          const conf = computeClassroomConfidence(memberCount, items, localMetrics, {
+            llmConfidence: parsed.confidence,
+          });
           const out = {
             summary: parsed.summary ?? "",
             concerns: Array.isArray(parsed.concerns) ? parsed.concerns : [],
             suggestions: Array.isArray(parsed.suggestions) ? parsed.suggestions : [],
+            confidence: conf.confidence,
+            confidence_reason: conf.reason,
             source: "ai",
           };
 

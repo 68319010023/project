@@ -38,7 +38,7 @@ export const barColor = (n) => {
 }
 
 export const fmtDateTime = (ts) =>
-  ts ? new Date(ts).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Bangkok' }) : '-'
+  ts ? new Date(ts).toLocaleString('th-TH', { dateStyle: 'medium', timeStyle: 'short', hour12: false, timeZone: 'Asia/Bangkok' }) : '-'
 
 export const fmtDate = (ts) =>
   ts ? new Date(ts).toLocaleDateString('th-TH', { dateStyle: 'medium', timeZone: 'Asia/Bangkok' }) : '-'
