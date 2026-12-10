@@ -406,7 +406,7 @@ onBeforeUnmount(() => {
                     class="relative flex h-10 w-full items-center justify-center rounded-xl text-[14px] font-mono tabular-nums transition focus:outline-none focus-visible:ring-2 focus-visible:ring-purple-dark"
                     :class="[
                       cell.iso === date
-                        ? 'bg-dark text-white font-bold border-2 border-dark shadow-[2px_2px_0_#c4a7d6]'
+                        ? 'bg-dark text-white font-bold border-2 border-dark shadow-[2px_2px_0_var(--purple)]'
                         : cell.isToday
                           ? 'bg-purple-light text-dark font-bold border-2 border-purple-dark'
                           : 'text-dark font-medium border-2 border-transparent hover:bg-purple-light/45 hover:border-dark/20',

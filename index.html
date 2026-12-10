@@ -9,6 +9,18 @@
       content="ห้องเรียนของฉัน — ระบบจัดการห้องเรียนอัจฉริยะสำหรับครูและนักเรียน มอบหมายการบ้าน แบบทดสอบ ตรวจงาน และมี AI ติวเตอร์ช่วยเรียนครบในที่เดียว"
     />
     <meta name="theme-color" content="#1a1a1a" />
+    <script>
+      (function () {
+        try {
+          var t = localStorage.getItem('app_theme_v1');
+          if (t === 'academic') t = 'ocean';
+          if (t === 'slate') t = 'midnight';
+          if (t && ['ocean', 'matcha', 'warm', 'midnight'].indexOf(t) !== -1) {
+            document.documentElement.dataset.theme = t;
+          }
+        } catch (e) {}
+      })();
+    </script>
     <link rel="icon" type="image/png" href="/img/logo.png" />
     <link rel="apple-touch-icon" href="/img/logo.png" />
     <meta property="og:type" content="website" />

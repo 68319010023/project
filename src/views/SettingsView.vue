@@ -14,6 +14,8 @@ import {
     EyeOff,
     AlertTriangle,
     ChevronDown,
+    Palette,
+    RotateCcw,
 } from 'lucide-vue-next'
 import { supabase } from '../lib/supabase'
 import { MIN_PASSWORD_LENGTH } from '../lib/security'
@@ -26,6 +28,7 @@ import {
     getNameInitials,
 } from '../lib/formatName'
 import { useAuth } from '../composables/useAuth'
+import { useTheme } from '../composables/useTheme'
 import { toast } from '../composables/useToast'
 import AppNavbar from '../components/AppNavbar.vue'
 import LogoutModal from '../components/LogoutModal.vue'
@@ -35,6 +38,19 @@ import BaseModal from '../components/BaseModal.vue'
 const route = useRoute()
 const router = useRouter()
 const { profile, updateProfile } = useAuth()
+const { themes, themeId, currentTheme, isDefaultTheme, setTheme, resetTheme } = useTheme()
+
+function handleSelectTheme(id) {
+    if (id === themeId.value) return
+    const meta = setTheme(id)
+    toast.success(`เปลี่ยนเป็นธีม "${meta.shortName}" แล้ว`)
+}
+
+function handleResetTheme() {
+    if (isDefaultTheme.value) return
+    const meta = resetTheme()
+    toast.success(`คืนค่าเป็นธีมเริ่มต้น (${meta.shortName}) แล้ว`)
+}
 
 const isAdmin = computed(() => profile.value?.role === 'admin')
 const homePath = computed(() => {
@@ -62,6 +78,7 @@ const breadcrumb = computed(() =>
 // ============ หมวดใน sidebar (เก็บหมวดที่เปิดอยู่ใน URL: /settings?tab=...) ============
 const tabs = [
     { key: 'account', label: 'บัญชี', icon: User, desc: 'แก้ไขรูปโปรไฟล์ ชื่อ และอีเมลของบัญชี' },
+    { key: 'theme', label: 'ธีมสี', icon: Palette, desc: 'เลือกโทนสีของเว็บไซต์ให้สบายตาและเข้ากับสไตล์การใช้งานของคุณ' },
     { key: 'security', label: 'ความปลอดภัย', icon: ShieldCheck, desc: 'เปลี่ยนรหัสผ่านของบัญชี' },
     { key: 'notifications', label: 'การแจ้งเตือน', icon: Bell, desc: 'เลือกว่าจะรับการแจ้งเตือนหรือไม่' },
     { key: 'help', label: 'ความช่วยเหลือ', icon: MessageCircle, desc: 'พบปัญหาการใช้งาน แจ้งทีมงานได้' },
@@ -637,6 +654,148 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                                 </button>
                             </div>
                         </form>
+                    </div>
+
+                    <!-- ---------- ธีมสี ---------- -->
+                    <div v-else-if="activeTab === 'theme'" class="flex flex-col gap-4">
+                        <div class="flex items-center justify-between gap-3 flex-wrap bg-gray-light border-2 border-dark rounded-xl px-4 py-3">
+                            <div class="flex items-center gap-2.5 min-w-0">
+                                <span
+                                    class="w-7 h-7 shrink-0 rounded-lg border-2 border-dark flex items-center justify-center"
+                                    :style="{ backgroundColor: currentTheme.preview.primaryLight }"
+                                    aria-hidden="true">
+                                    <span class="w-3 h-3 rounded-full border border-dark"
+                                        :style="{ backgroundColor: currentTheme.preview.accent }"></span>
+                                </span>
+                                <div class="min-w-0">
+                                    <p class="text-[11.5px] text-gray leading-tight">ธีมที่กำลังใช้งาน</p>
+                                    <p class="text-[14px] font-bold text-dark truncate">{{ currentTheme.name }}</p>
+                                </div>
+                            </div>
+
+                            <button v-if="!isDefaultTheme" type="button" @click="handleResetTheme"
+                                class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-xl border-2 border-dark bg-white text-dark text-[12px] font-bold shadow-offset-xs hover:bg-purple-light/40 hover:-translate-y-0.5 transition">
+                                <RotateCcw :size="13" :stroke-width="2.5" aria-hidden="true" />
+                                คืนค่าเริ่มต้น
+                            </button>
+                        </div>
+
+                        <div role="radiogroup" aria-label="เลือกธีมสีของเว็บไซต์"
+                            class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                            <button v-for="t in themes" :key="t.id" type="button"
+                                role="radio" :aria-checked="themeId === t.id"
+                                @click="handleSelectTheme(t.id)"
+                                class="group text-left rounded-2xl border-3 bg-white p-3.5 flex flex-col gap-3 transition"
+                                :class="themeId === t.id
+                                    ? 'border-dark shadow-offset -translate-y-0.5 ring-2 ring-purple-dark ring-offset-2'
+                                    : 'border-dark/35 hover:border-dark hover:shadow-offset-sm hover:-translate-y-0.5'">
+
+                                <!-- พรีวิวหน้าตาจิ๋วของแต่ละธีม -->
+                                <div class="w-full rounded-xl border-2 overflow-hidden flex flex-col"
+                                    :style="{ borderColor: t.preview.border, backgroundColor: t.preview.bg }"
+                                    aria-hidden="true">
+                                    <!-- Mini Navbar -->
+                                    <div class="h-5 px-2.5 flex items-center justify-between"
+                                        :style="{ backgroundColor: t.preview.nav }">
+                                        <span class="flex items-center gap-1">
+                                            <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: t.preview.accent }"></span>
+                                            <span class="w-8 h-1.5 rounded-full bg-white/85"></span>
+                                        </span>
+                                        <span class="flex items-center gap-1">
+                                            <span class="w-4 h-1.5 rounded-full bg-white/40"></span>
+                                            <span class="w-2.5 h-2.5 rounded-full border border-white/60" :style="{ backgroundColor: t.preview.primaryLight }"></span>
+                                        </span>
+                                    </div>
+
+                                    <!-- Mini Hero Banner -->
+                                    <div class="h-6 px-2.5 flex items-center justify-between border-b"
+                                        :style="{
+                                            background: `linear-gradient(135deg, ${t.preview.primaryLight} 0%, ${t.preview.primary} 100%)`,
+                                            borderColor: t.preview.border,
+                                        }">
+                                        <span class="w-16 h-2 rounded-full" :style="{ backgroundColor: t.preview.ink, opacity: 0.78 }"></span>
+                                        <span class="w-8 h-3 rounded-full border"
+                                            :style="{ backgroundColor: t.preview.surface, borderColor: t.preview.border }"></span>
+                                    </div>
+
+                                    <!-- Mini Content Area -->
+                                    <div class="p-2.5 grid grid-cols-3 gap-2">
+                                        <div class="col-span-2 rounded-lg border p-2 flex flex-col gap-1.5"
+                                            :style="{
+                                                backgroundColor: t.preview.surface,
+                                                borderColor: t.preview.border,
+                                                boxShadow: `2px 2px 0 ${t.preview.border}`,
+                                            }">
+                                            <span class="w-3/4 h-1.5 rounded-full" :style="{ backgroundColor: t.preview.ink, opacity: 0.78 }"></span>
+                                            <span class="w-1/2 h-1.5 rounded-full" :style="{ backgroundColor: t.preview.primaryDark, opacity: 0.65 }"></span>
+                                            <span class="mt-0.5 inline-flex items-center gap-1">
+                                                <span class="w-10 h-3 rounded-md border"
+                                                    :style="{ backgroundColor: t.preview.accent, borderColor: t.preview.border }"></span>
+                                                <span class="w-7 h-3 rounded-md border"
+                                                    :style="{ backgroundColor: t.preview.primaryLight, borderColor: t.preview.border }"></span>
+                                            </span>
+                                        </div>
+                                        <div class="rounded-lg border p-2 flex flex-col justify-between"
+                                            :style="{
+                                                backgroundColor: t.preview.primaryLight,
+                                                borderColor: t.preview.border,
+                                                boxShadow: `2px 2px 0 ${t.preview.border}`,
+                                            }">
+                                            <span class="w-full h-1.5 rounded-full" :style="{ backgroundColor: t.preview.ink, opacity: 0.65 }"></span>
+                                            <span class="w-4 h-4 rounded-full border self-end"
+                                                :style="{ backgroundColor: t.preview.accent, borderColor: t.preview.border }"></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- ชื่อธีม + ป้ายสถานะ + แถบสี -->
+                                <div class="flex flex-col gap-1.5 flex-1">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                                            <span class="font-mali font-bold text-[14.5px] text-dark leading-snug">
+                                                {{ t.name }}
+                                            </span>
+                                            <span v-if="t.isDefault"
+                                                class="px-2 py-0.5 rounded-full border border-dark/30 bg-gray-light text-[10.5px] font-bold text-gray">
+                                                ค่าเริ่มต้น
+                                            </span>
+                                            <span v-else-if="t.isDark"
+                                                class="px-2 py-0.5 rounded-full border border-dark/30 bg-purple-light text-[10.5px] font-bold text-dark">
+                                                โหมดมืด
+                                            </span>
+                                        </div>
+
+                                        <span v-if="themeId === t.id"
+                                            class="w-6 h-6 shrink-0 rounded-full border-2 border-dark bg-orange text-dark flex items-center justify-center"
+                                            aria-label="ธีมที่เลือกอยู่">
+                                            <Check :size="13" :stroke-width="3.5" aria-hidden="true" />
+                                        </span>
+                                        <span v-else
+                                            class="w-6 h-6 shrink-0 rounded-full border-2 border-dark/30 bg-white group-hover:border-dark transition"
+                                            aria-hidden="true"></span>
+                                    </div>
+
+                                    <p class="text-[12px] text-gray leading-relaxed">{{ t.desc }}</p>
+
+                                    <div class="flex items-center justify-between gap-2 mt-auto pt-1.5">
+                                        <div class="flex items-center gap-1.5" aria-hidden="true">
+                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.nav }" title="แถบนำทาง"></span>
+                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.bg }" title="พื้นหลัง"></span>
+                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.surface }" title="พื้นการ์ด"></span>
+                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.primary }" title="สีหลัก"></span>
+                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.accent }" title="สีเน้นหลัก"></span>
+                                        </div>
+                                        <span v-if="themeId === t.id" class="text-[11px] font-bold text-purple-dark">
+                                            กำลังใช้งาน
+                                        </span>
+                                    </div>
+                                </div>
+                            </button>
+                        </div>
+
+                        <p class="text-[12px] text-gray">
+                            ระบบจะจดจำธีมสีที่คุณเลือกไว้บนอุปกรณ์นี้ และปรับใช้กับทุกหน้าโดยอัตโนมัติ
+                        </p>
                     </div>
 
                     <!-- ---------- ความปลอดภัย ---------- -->

@@ -103,7 +103,8 @@ onMounted(() => {
 
           <!-- Subtle right fade cue for horizontal scroll on mobile -->
           <div
-            class="pointer-events-none lg:hidden absolute top-[3px] right-[3px] bottom-[3px] w-8 rounded-r-[13px] bg-gradient-to-l from-white via-white/75 to-transparent"
+            class="pointer-events-none lg:hidden absolute top-[3px] right-[3px] bottom-[3px] w-8 rounded-r-[13px]"
+            style="background: linear-gradient(to left, var(--surface), rgb(var(--surface-rgb) / 0.75), transparent);"
             aria-hidden="true"
           ></div>
         </div>

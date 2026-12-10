@@ -398,7 +398,7 @@ onMounted(() => {
 
       <!-- แบนเนอร์บอกหัวข้อที่โฟกัสอยู่ -->
       <div v-if="selectedAssignment"
-        class="shrink-0 px-4 sm:px-6 py-2 bg-[#fff0d6] border-b-2 border-dark/20 flex items-center justify-between gap-2 text-[12px]">
+        class="shrink-0 px-4 sm:px-6 py-2 bg-accent-soft border-b-2 border-dark/20 flex items-center justify-between gap-2 text-[12px]">
         <p class="text-dark truncate">
           <span class="font-bold">กำลังอ้างอิงงาน:</span> {{ selectedAssignment.title }}
         </p>
@@ -466,7 +466,7 @@ onMounted(() => {
               :class="msg.role === 'user' ? 'items-end' : 'items-start'">
 
               <div v-if="msg.role === 'user'"
-                class="px-4 py-2.5 rounded-2xl rounded-tr-none border-2 border-dark bg-[#fff0d6] text-dark text-[13.5px] leading-relaxed whitespace-pre-wrap break-words shadow-offset-sm">
+                class="px-4 py-2.5 rounded-2xl rounded-tr-none border-2 border-dark bg-accent-soft text-dark text-[13.5px] leading-relaxed whitespace-pre-wrap break-words shadow-offset-sm">
                 {{ msg.content }}
               </div>
 

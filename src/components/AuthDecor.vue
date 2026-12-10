@@ -17,7 +17,7 @@ import { BookOpen, GraduationCap, Sparkles, Star, Check, Pencil } from 'lucide-v
 
     <!-- มุมซ้ายบน: กระดาษโน้ตแปะเทป -->
     <div class="hidden lg:block absolute top-12 left-[6%] xl:left-[9%] -rotate-6 auth-sticker-slow">
-      <div class="relative w-[164px] bg-[#fff0d6] border-3 border-dark rounded-2xl shadow-[5px_5px_0_#1a1a1a] p-3.5">
+      <div class="relative w-[164px] bg-accent-soft border-3 border-dark rounded-2xl shadow-offset p-3.5">
         <span class="absolute -top-2.5 left-1/2 -translate-x-1/2 w-12 h-4 bg-purple-light border-2 border-dark rounded-sm rotate-2" />
         <div class="flex items-center gap-2 mb-1.5">
           <span class="w-7 h-7 rounded-lg border-2 border-dark bg-orange flex items-center justify-center shrink-0">

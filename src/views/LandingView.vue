@@ -269,12 +269,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div id="top" class="bg-white text-dark font-mitr overflow-x-hidden">
+    <div id="top" class="bg-gray-light text-dark font-mitr overflow-x-hidden">
 
         <!-- ========== 1. NAVBAR ========== -->
         <header class="sticky top-0 z-30" style="overflow-anchor: none;">
             <div
-                class="bg-dark border-b-4 border-purple h-[var(--navbar-height)] box-border flex items-center gap-2 md:gap-4 px-3 sm:px-4 md:px-6 relative">
+                class="bg-nav border-b-4 border-purple h-[var(--navbar-height)] box-border flex items-center gap-2 md:gap-4 px-3 sm:px-4 md:px-6 relative">
                 <a href="#top" @click.prevent="scrollToTop"
                     class="flex items-center gap-2 md:gap-2.5 min-w-0 shrink-0 rounded-lg py-1">
                     <img src="/img/logo.png"
@@ -304,7 +304,7 @@ onUnmounted(() => {
                         เข้าสู่ระบบ
                     </router-link>
                     <router-link to="/register"
-                        class="px-[18px] py-2 rounded-xl border-2 border-dark bg-orange text-dark text-[13.5px] font-bold whitespace-nowrap hover:bg-white transition">
+                        class="px-[18px] py-2 rounded-xl border-2 border-dark bg-orange text-dark text-[13.5px] font-bold whitespace-nowrap hover:brightness-110 hover:-translate-y-0.5 transition">
                         สมัครสมาชิก
                     </router-link>
                 </div>
@@ -321,7 +321,7 @@ onUnmounted(() => {
 
             <Transition name="slide-down">
                 <nav v-if="mobileMenuOpen" id="landing-mobile-menu" aria-label="เมนูนำทางมือถือ"
-                    class="absolute top-[var(--navbar-height)] left-0 right-0 md:hidden bg-dark border-b-4 border-purple px-4 py-3 flex flex-col gap-1 z-40 shadow-navbar">
+                    class="absolute top-[var(--navbar-height)] left-0 right-0 md:hidden bg-nav border-b-4 border-purple px-4 py-3 flex flex-col gap-1 z-40 shadow-navbar">
                     <a href="#features" @click="mobileMenuOpen = false"
                         class="px-3.5 py-2.5 min-h-[44px] flex items-center rounded-lg text-base text-gray-200 hover:bg-white/10 hover:text-white">ฟีเจอร์</a>
                     <a href="#problem" @click="mobileMenuOpen = false"
@@ -338,7 +338,7 @@ onUnmounted(() => {
                             เข้าสู่ระบบ
                         </router-link>
                         <router-link to="/register" @click="mobileMenuOpen = false"
-                            class="flex-1 text-center px-3 py-2.5 min-h-[44px] flex items-center justify-center rounded-xl border-2 border-dark bg-orange text-dark text-[13.5px] font-bold hover:bg-white transition">
+                            class="flex-1 text-center px-3 py-2.5 min-h-[44px] flex items-center justify-center rounded-xl border-2 border-dark bg-orange text-dark text-[13.5px] font-bold hover:brightness-110 transition">
                             สมัครสมาชิก
                         </router-link>
                     </div>
@@ -349,9 +349,9 @@ onUnmounted(() => {
         <main>
             <!-- ========== 2. HERO: ซ้ายข้อความ / ขวาตัวอย่างรายงาน AI ========== -->
             <section class="relative bg-[url('/img/bg.png')] bg-cover bg-center bg-no-repeat overflow-hidden border-b-3 border-dark">
-                <!-- Scrim เพื่อความคมชัดของข้อความบนภาพพื้นหลัง -->
+                <!-- Scrim เพื่อความคมชัดของข้อความบนภาพพื้นหลัง (ปรับตามธีมสว่าง/โหมดมืด) -->
                 <div aria-hidden="true"
-                    class="absolute inset-0 bg-gradient-to-b from-white/85 via-white/75 to-purple-light/80 pointer-events-none"></div>
+                    class="absolute inset-0 landing-hero-scrim pointer-events-none"></div>
 
                 <div
                     class="relative z-10 max-w-[1100px] mx-auto px-4 sm:px-6 py-12 sm:py-20 grid md:grid-cols-[1.1fr_0.9fr] gap-12 md:gap-10 items-center">
@@ -443,7 +443,7 @@ onUnmounted(() => {
             <!-- ========== สถิติ (หน้าสมุดโน้ต — แสดงเมื่อโหลดสำเร็จและมีข้อมูลจริง) ========== -->
             <section v-if="showStatsSection" v-reveal class="max-w-[1000px] mx-auto px-4 sm:px-6 pt-14 sm:pt-16 pb-4">
                 <div class="relative bg-white border-3 border-dark rounded-2xl shadow-offset -rotate-[0.6deg] pt-10 pb-6 overflow-visible"
-                    style="background-image: repeating-linear-gradient(transparent 0, transparent 35px, rgba(0,0,0,0.09) 35px, rgba(0,0,0,0.09) 36px);">
+                    style="background-image: repeating-linear-gradient(transparent 0, transparent 35px, rgb(var(--dark-rgb) / 0.1) 35px, rgb(var(--dark-rgb) / 0.1) 36px);">
 
                     <!-- ห่วงสมุดสันกระดาษ -->
                     <div class="absolute -top-4 left-0 right-0 flex justify-around px-6 sm:px-10" aria-hidden="true">
@@ -632,21 +632,21 @@ onUnmounted(() => {
             </section>
 
             <!-- ========== 6. ไทม์ไลน์ ========== -->
-            <div class="bg-gray-800">
+            <div class="bg-nav border-y-3 border-dark">
                 <section id="history" v-reveal
                     class="scroll-mt-[calc(var(--navbar-height)+16px)] max-w-[1100px] mx-auto px-4 sm:px-6 py-14 sm:py-20">
                     <h2 class="text-[clamp(24px,3vw,32px)] text-white text-left">ประวัติความเป็นมาของโครงงาน</h2>
 
                     <div class="mt-10 grid grid-cols-1 md:grid-cols-4 gap-6 md:gap-0 relative">
                         <!-- เส้นเชื่อมแนวนอน (Desktop) -->
-                        <div class="hidden md:block absolute top-[9px] left-0 right-0 h-[3px] bg-purple-light" aria-hidden="true"></div>
+                        <div class="hidden md:block absolute top-[9px] left-0 right-0 h-[3px] bg-orange/70" aria-hidden="true"></div>
                         <!-- เส้นเชื่อมแนวตั้ง (Mobile) -->
-                        <div class="md:hidden absolute left-[8.5px] top-2 bottom-2 w-[3px] bg-purple-light/70" aria-hidden="true"></div>
+                        <div class="md:hidden absolute left-[8.5px] top-2 bottom-2 w-[3px] bg-orange/70" aria-hidden="true"></div>
 
                         <div v-for="item in timeline" :key="item.title" class="relative md:pr-6 pl-8 md:pl-0 text-left">
-                            <div class="absolute left-0 top-1 md:top-0 w-5 h-5 rounded-full bg-purple border-3 border-dark"
+                            <div class="absolute left-0 top-1 md:top-0 w-5 h-5 rounded-full bg-orange border-3 border-dark"
                                 aria-hidden="true"></div>
-                            <div class="md:pt-8 text-[12px] text-purple-light font-semibold">{{ item.date }}</div>
+                            <div class="md:pt-8 text-[12px] text-orange font-semibold">{{ item.date }}</div>
                             <h3 class="text-[16px] text-white mt-1">{{ item.title }}</h3>
                             <p class="text-sm mt-1.5 text-gray-300 leading-relaxed">{{ item.desc }}</p>
                         </div>
@@ -731,7 +731,7 @@ onUnmounted(() => {
                         ให้ <span class="text-orange font-semibold">"ห้องเรียนของฉัน"</span> ช่วยดูแลนักเรียนทีละคน ไม่ปล่อยให้ใครหลุดจากการเรียนรู้
                     </p>
                     <router-link to="/register"
-                        class="shrink-0 px-[26px] py-3 min-h-[48px] inline-flex items-center justify-center rounded-xl border-2 border-dark bg-orange text-dark text-[15px] font-bold hover:bg-white transition">
+                        class="shrink-0 px-[26px] py-3 min-h-[48px] inline-flex items-center justify-center rounded-xl border-2 border-dark bg-orange text-dark text-[15px] font-bold hover:brightness-110 hover:-translate-y-0.5 transition">
                         สมัครสมาชิก
                     </router-link>
                 </div>
@@ -739,7 +739,7 @@ onUnmounted(() => {
         </main>
 
         <!-- ========== FOOTER ========== -->
-        <footer class="bg-dark border-t-4 border-purple text-gray-200 px-4 sm:px-6 pt-10 pb-6">
+        <footer class="bg-nav border-t-4 border-purple text-gray-200 px-4 sm:px-6 pt-10 pb-6">
             <div class="max-w-[1100px] mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr] gap-8 text-left">
 
                 <div>

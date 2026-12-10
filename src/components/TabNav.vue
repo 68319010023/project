@@ -47,7 +47,7 @@ function onKeydown(event, index) {
 <template>
   <nav
     aria-label="เมนูภายในห้องเรียน"
-    class="border-b-3 border-dark bg-dark sticky top-[var(--navbar-height)] z-20"
+    class="theme-tabnav border-b-3 border-dark bg-nav sticky top-[var(--navbar-height)] z-20 transition-colors duration-200"
   >
     <div class="relative max-w-[1000px] mx-auto">
       <div

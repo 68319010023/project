@@ -3,6 +3,9 @@ import App from './App.vue'
 import router from './router'
 import './style.css'
 import { useAuth } from './composables/useAuth'
+import { initTheme } from './composables/useTheme'
+
+initTheme()
 
 const app = createApp(App)
 

@@ -75,7 +75,7 @@ function goToSettings() {
 </script>
 
 <template>
-  <header class="sticky top-0 z-30 bg-dark border-b-4 border-purple h-[var(--navbar-height)] box-border">
+  <header class="sticky top-0 z-30 bg-nav border-b-4 border-purple h-[var(--navbar-height)] box-border transition-colors duration-200">
     <div class="h-full flex items-center gap-1.5 sm:gap-3 md:gap-4 px-2.5 sm:px-4 md:px-6">
       <!-- Mobile back button when inside nested pages -->
       <router-link
@@ -250,7 +250,7 @@ function goToSettings() {
     <Transition name="slide-down">
       <div
         v-if="showSearch && mobileSearchOpen"
-        class="lg:hidden absolute left-0 right-0 top-full bg-dark border-b-4 border-purple px-3 sm:px-4 py-2.5 shadow-navbar"
+        class="lg:hidden absolute left-0 right-0 top-full bg-nav border-b-4 border-purple px-3 sm:px-4 py-2.5 shadow-navbar"
       >
         <div class="relative max-w-[640px] mx-auto">
           <Search

@@ -28,13 +28,22 @@ const loadError = ref('')
 
 const filteredClassrooms = computed(() => {
   const q = props.searchQuery.trim().toLowerCase()
-  if (!q) return classrooms.value
-  return classrooms.value.filter((room) => {
-    const name = String(room.name ?? '').toLowerCase()
-    const grade = String(room.gradeLevel ?? '').toLowerCase()
-    const teacher = String(room.teacherName ?? '').toLowerCase()
-    return name.includes(q) || grade.includes(q) || teacher.includes(q)
-  })
+  return classrooms.value
+    .filter((room) => {
+      if (!q) return true
+      const name = String(room.name ?? '').toLowerCase()
+      const grade = String(room.gradeLevel ?? '').toLowerCase()
+      const teacher = String(room.teacherName ?? '').toLowerCase()
+      return name.includes(q) || grade.includes(q) || teacher.includes(q)
+    })
+    .map((room) => {
+      const color = getClassroomColorById(room.id)
+      return {
+        ...room,
+        colorFrom: color.from,
+        colorTo: color.to,
+      }
+    })
 })
 
 // --- แก้ไขห้องเรียน (ครูเท่านั้น) ---

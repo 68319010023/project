@@ -267,7 +267,7 @@ function onBandKeydown(event, idx) {
             </g>
 
             <!-- พื้นที่ใต้เส้น -->
-            <path :d="chart.area" fill="#c4a7d6" fill-opacity="0.45" aria-hidden="true" />
+            <path :d="chart.area" fill="var(--purple)" fill-opacity="0.45" aria-hidden="true" />
 
             <!-- เส้นนำสายตาของวันที่เลือก -->
             <line
@@ -276,7 +276,7 @@ function onBandKeydown(event, idx) {
               :x2="activeDay.x"
               :y1="CH.t"
               :y2="chart.base"
-              :stroke="focusedDay === activeDay.day ? '#5b3a7a' : '#1a1a1a'"
+              :stroke="focusedDay === activeDay.day ? 'var(--purple-dark)' : 'var(--dark)'"
               :stroke-width="focusedDay === activeDay.day ? 2.5 : 1.5"
               stroke-dasharray="4 4"
               aria-hidden="true"
@@ -286,7 +286,7 @@ function onBandKeydown(event, idx) {
             <path
               :d="chart.line"
               fill="none"
-              stroke="#1a1a1a"
+              stroke="var(--dark)"
               stroke-width="3"
               stroke-linejoin="round"
               stroke-linecap="round"
@@ -301,7 +301,7 @@ function onBandKeydown(event, idx) {
                 :cy="r.y"
                 r="12"
                 fill="none"
-                stroke="#5b3a7a"
+                stroke="var(--purple-dark)"
                 stroke-width="3"
                 aria-hidden="true"
               />
@@ -310,8 +310,8 @@ function onBandKeydown(event, idx) {
                 :cx="r.x"
                 :cy="r.y"
                 :r="r.day === activeDay?.day ? 7 : 4.5"
-                :fill="r.day === activeDay?.day ? '#ff9800' : '#ffffff'"
-                stroke="#1a1a1a"
+                :fill="r.day === activeDay?.day ? 'var(--orange)' : '#ffffff'"
+                stroke="var(--dark)"
                 stroke-width="2.5"
                 aria-hidden="true"
               />
@@ -343,8 +343,8 @@ function onBandKeydown(event, idx) {
               :y="CH.t"
               :width="Math.max(12, chart.band)"
               :height="plot.h"
-              :fill="focusedDay === r.day ? 'rgba(91, 58, 122, 0.12)' : 'transparent'"
-              :stroke="focusedDay === r.day ? '#5b3a7a' : 'none'"
+              :fill="focusedDay === r.day ? 'rgb(var(--purple-dark-rgb) / 0.12)' : 'transparent'"
+              :stroke="focusedDay === r.day ? 'var(--purple-dark)' : 'none'"
               stroke-width="2"
               stroke-dasharray="4 3"
               rx="4"
