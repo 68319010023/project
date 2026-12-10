@@ -220,7 +220,7 @@ export function useClassroomDetail(classroomId) {
     try {
       let { data, error } = await supabase
         .from('quizzes')
-        .select('id, title, due_date, max_score, is_published, publish_at, created_at')
+        .select('id, title, due_date, max_score, is_published, publish_at, time_limit_minutes, shuffle_questions, shuffle_choices, created_at')
         .eq('classroom_id', id)
         .order('created_at', { ascending: false })
 
@@ -542,14 +542,29 @@ export function useClassroomDetail(classroomId) {
   async function loadQuizDetail(quizId) {
     quizDetailLoading.value = true
     try {
-      const { data, error } = await supabase
+      let { data, error } = await supabase
         .from('quizzes')
         .select(`
         id, title, due_date, max_score, classroom_id,
+        time_limit_minutes, shuffle_questions, shuffle_choices,
+        is_published, publish_at,
         classrooms(name, profiles:teacher_id(name, lastname, img))
       `)
         .eq('id', quizId)
         .single()
+
+      if (error?.code === '42703') {
+        const legacy = await supabase
+          .from('quizzes')
+          .select(`
+          id, title, due_date, max_score, classroom_id,
+          classrooms(name, profiles:teacher_id(name, lastname, img))
+        `)
+          .eq('id', quizId)
+          .single()
+        data = legacy.data
+        error = legacy.error
+      }
 
       if (error) {
         console.error('loadQuizDetail error:', error)

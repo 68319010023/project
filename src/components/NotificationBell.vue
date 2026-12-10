@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
-import { Bell, ClipboardCheck, FileCheck, BookOpen, Trash2, CheckCheck, RefreshCw, AlertTriangle } from 'lucide-vue-next'
+import { Bell, ClipboardCheck, FileCheck, BookOpen, Trash2, CheckCheck, RefreshCw, AlertTriangle, Megaphone } from 'lucide-vue-next'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../composables/useAuth'
 import { useToast } from '../composables/useToast'
@@ -266,6 +266,7 @@ async function performDeleteAll() {
 
 function iconFor(type) {
   if (type === 'quiz_focus_alert') return AlertTriangle
+  if (type === 'announcement') return Megaphone
   if (type === 'new_submission' || type === 'resubmission') return FileCheck
   if (type === 'graded') return ClipboardCheck
   return BookOpen

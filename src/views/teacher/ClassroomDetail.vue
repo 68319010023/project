@@ -11,8 +11,10 @@ import AppNavbar from '../../components/AppNavbar.vue'
 import HeroSection from '../../components/HeroSection.vue'
 import TabNav from '../../components/TabNav.vue'
 import Overview from '../../components/teacher/Overview.vue'
+import ClassroomAnnouncements from '../../components/ClassroomAnnouncements.vue'
 import ClassroomMembers from '../../components/teacher/Members.vue'
 import ClassroomAssignments from '../../components/teacher/Assignments.vue'
+import Gradebook from '../../components/teacher/Gradebook.vue'
 import AiClassroomSummary from '../../components/teacher/AiSummary.vue'
 
 const props = defineProps({
@@ -35,7 +37,14 @@ const route = useRoute()
 const router = useRouter()
 const { profile } = useAuth()
 
-const VALID_TABS = ['overview', 'members', 'assignments']
+const TEACHER_TABS = [
+  { id: 'overview', label: 'ภาพรวม' },
+  { id: 'announcements', label: 'ประกาศ/สื่อ' },
+  { id: 'assignments', label: 'การบ้าน' },
+  { id: 'gradebook', label: 'สมุดคะแนน' },
+  { id: 'members', label: 'สมาชิก' },
+]
+const VALID_TABS = TEACHER_TABS.map((t) => t.id)
 
 function resolveTab(tabQuery) {
   return typeof tabQuery === 'string' && VALID_TABS.includes(tabQuery) ? tabQuery : 'overview'
@@ -175,12 +184,15 @@ async function handleDeleteConfirm() {
       <HeroSection :classroom="classroom" :classroom-id="classroomId" :can-manage="canManage"
         @edit="showEditModal = true" @delete="openDeleteModal" />
 
-      <TabNav v-model:active-tab="activeTab" />
+      <TabNav v-model:active-tab="activeTab" :tabs="TEACHER_TABS" />
 
       <Overview v-if="activeTab === 'overview'" :classroom-id="classroomId" :member-count="memberCount"
         :assignments="assignments" :submissions="submissions" :quizzes="quizzes" :quiz-submissions="quizSubmissions"
         :loading="loading || membersLoading || assignmentsLoading || submissionsLoading || quizzesLoading || quizSubmissionsLoading"
         @go-tab="activeTab = $event" />
+
+      <ClassroomAnnouncements v-else-if="activeTab === 'announcements'" :classroom-id="classroomId"
+        :can-manage="canManage" :format-date="formatDate" />
 
       <ClassroomMembers v-else-if="activeTab === 'members'" :classroom-id="classroomId"
         :class-code="classroom.class_code" :members="members" :members-loading="membersLoading"
@@ -193,6 +205,11 @@ async function handleDeleteConfirm() {
         :fetch-submission-items="fetchSubmissionItems" :format-date="formatDate" :is-late="isLate"
         @reload-assignments="loadAssignments" @reload-submissions="loadSubmissions"
         @reload-quizzes="async () => { await loadQuizzes(); await loadQuizSubmissions() }" />
+
+      <Gradebook v-else-if="activeTab === 'gradebook'" :classroom-id="classroomId" :classroom-name="classroom.name"
+        :members="members" :assignments="assignments" :submissions="submissions"
+        :quizzes="quizzes" :quiz-submissions="quizSubmissions"
+        :loading="membersLoading || assignmentsLoading || submissionsLoading || quizzesLoading || quizSubmissionsLoading" />
 
       <AiClassroomSummary
         v-if="activeTab === 'overview'"

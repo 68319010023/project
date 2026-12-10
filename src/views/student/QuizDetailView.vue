@@ -3,7 +3,7 @@ import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import {
   Calendar, Star, FileQuestion, Send, Clock, Check, X, Lock, AlertTriangle,
-  ArrowLeft, ChevronLeft, ChevronRight, Hourglass, ListOrdered, ZoomIn,
+  ArrowLeft, ChevronLeft, ChevronRight, Hourglass, ListOrdered, ZoomIn, Timer,
 } from 'lucide-vue-next'
 import { supabase } from '../../lib/supabase.js'
 import { useClassroomDetail } from '../../composables/useClassroomDetail.js'
@@ -13,8 +13,12 @@ import { toast } from '../../composables/useToast.js'
 import { getClassroomColorById } from '../../lib/classroomColors'
 import { formatFullName, getNameInitials } from '../../lib/formatName'
 import {
-  parseQuizContent, extractQuizImagePaths, createQuizImageUrlMap, resolveSubmittedChoiceContent,
+  parseQuizContent, extractQuizImagePaths, createQuizImageUrlMap,
+  resolveSubmittedChoiceContent, buildQuizSubmissionAnswers,
 } from '../../lib/quizMedia.js'
+import {
+  prepareQuizQuestionsForStudent, computeRemainingSeconds, formatCountdown,
+} from '../../lib/quizShuffle.js'
 import AppNavbar from '../../components/AppNavbar.vue'
 import BaseModal from '../../components/BaseModal.vue'
 import ImageLightbox from '../../components/ImageLightbox.vue'
@@ -42,14 +46,89 @@ const draftRestored = ref(false)
 const nowTick = ref(Date.now())
 let dueCheckTimer = null
 
+// จับเวลาทำข้อสอบ (ซิงก์ started_at จากเซิร์ฟเวอร์)
+const attemptStartedAt = ref(null)
+const serverClockOffsetMs = ref(0)
+const countdownNowMs = ref(Date.now())
+let countdownTimer = null
+let autoSubmittedOnce = false
+
 const hasSubmitted = computed(() => !!myQuizSubmission.value)
 const isOverdueLocked = computed(() => {
   void nowTick.value
   return !hasSubmitted.value && isLate(quizDetail.value?.due_date)
 })
-const totalQuestions = computed(() => quizQuestions.value.length)
-const activeQuestionCount = computed(() => (quizQuestionsLoading.value ? 0 : quizQuestions.value.length))
+const displayQuestions = computed(() =>
+  prepareQuizQuestionsForStudent(quizQuestions.value, {
+    quizId: quizId.value,
+    studentId: user.value?.id ?? '',
+    shuffleQuestions: !!quizDetail.value?.shuffle_questions && !hasSubmitted.value,
+    shuffleChoices: !!quizDetail.value?.shuffle_choices && !hasSubmitted.value,
+  })
+)
+const totalQuestions = computed(() => displayQuestions.value.length)
+const activeQuestionCount = computed(() => (quizQuestionsLoading.value ? 0 : displayQuestions.value.length))
 const userId = computed(() => user.value?.id ?? null)
+
+const hasTimeLimit = computed(() => Number(quizDetail.value?.time_limit_minutes) > 0)
+const remainingSeconds = computed(() => {
+  if (!hasTimeLimit.value || hasSubmitted.value || isOverdueLocked.value) return null
+  return computeRemainingSeconds({
+    startedAt: attemptStartedAt.value,
+    timeLimitMinutes: quizDetail.value?.time_limit_minutes,
+    dueDate: quizDetail.value?.due_date,
+    nowMs: countdownNowMs.value + serverClockOffsetMs.value,
+  })
+})
+
+async function initQuizAttemptTimer() {
+  clearInterval(countdownTimer)
+  countdownTimer = null
+  attemptStartedAt.value = null
+  autoSubmittedOnce = false
+
+  if (!hasTimeLimit.value || hasSubmitted.value || isOverdueLocked.value || totalQuestions.value === 0) return
+
+  const localKey = user.value?.id && quizId.value ? `quiz-started-${quizId.value}-${user.value.id}` : null
+
+  try {
+    const { data, error } = await supabase.rpc('start_quiz_attempt', { p_quiz_id: quizId.value })
+    if (!error && data?.ok && data?.started_at) {
+      attemptStartedAt.value = data.started_at
+      if (data.server_now) {
+        serverClockOffsetMs.value = new Date(data.server_now).getTime() - Date.now()
+      }
+    } else {
+      throw error || new Error('fallback')
+    }
+  } catch {
+    // Fallback เมื่อยังไม่ได้รัน SQL quiz_timer_and_announcements.sql
+    serverClockOffsetMs.value = 0
+    const saved = localKey ? localStorage.getItem(localKey) : null
+    const started = saved || new Date().toISOString()
+    if (localKey && !saved) {
+      try { localStorage.setItem(localKey, started) } catch { /* ignore */ }
+    }
+    attemptStartedAt.value = started
+  }
+
+  countdownNowMs.value = Date.now()
+  countdownTimer = setInterval(() => {
+    countdownNowMs.value = Date.now()
+    if (
+      remainingSeconds.value !== null &&
+      remainingSeconds.value <= 0 &&
+      !autoSubmittedOnce &&
+      !hasSubmitted.value &&
+      !submitting.value
+    ) {
+      autoSubmittedOnce = true
+      clearInterval(countdownTimer)
+      countdownTimer = null
+      confirmSubmit({ auto: true })
+    }
+  }, 1000)
+}
 
 // ตรวจจับการสลับแท็บ/หน้าต่างแบบเงียบ (แจ้งเฉพาะฝั่งครู ไม่แสดงเตือนนักเรียน)
 const { syncExistingLog } = useQuizFocusGuard({
@@ -113,7 +192,7 @@ function isAnswered(q) {
   return v !== undefined && v !== null
 }
 
-const answeredCount = computed(() => quizQuestions.value.filter(isAnswered).length)
+const answeredCount = computed(() => displayQuestions.value.filter(isAnswered).length)
 const unansweredCount = computed(() => totalQuestions.value - answeredCount.value)
 const progressPercent = computed(() =>
   totalQuestions.value ? Math.round((answeredCount.value / totalQuestions.value) * 100) : 0
@@ -132,7 +211,7 @@ const questionsTop = ref(null)
 const totalPages = computed(() => Math.max(1, Math.ceil(totalQuestions.value / pageSize)))
 const startIndex = computed(() => (currentPage.value - 1) * pageSize)
 const pagedQuestions = computed(() =>
-  quizQuestions.value.slice(startIndex.value, startIndex.value + pageSize)
+  displayQuestions.value.slice(startIndex.value, startIndex.value + pageSize)
 )
 const isLastPage = computed(() => currentPage.value >= totalPages.value)
 
@@ -149,7 +228,7 @@ async function setPage(p) {
 async function goToQuestion(index) {
   currentPage.value = Math.floor(index / pageSize) + 1
   await nextTick()
-  const q = quizQuestions.value[index]
+  const q = displayQuestions.value[index]
   document.getElementById(`q-${q.id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
 }
 
@@ -219,13 +298,7 @@ async function loadQuizImages() {
 }
 
 function buildAnswers() {
-  return quizQuestions.value.map((q) => {
-    const v = answers.value[q.id]
-    return {
-      question_id: q.id,
-      answer: q.type === 'essay' ? (v ?? '').trim() : (v ?? null),
-    }
-  })
+  return buildQuizSubmissionAnswers(quizQuestions.value, answers.value)
 }
 
 function handleSubmit() {
@@ -244,7 +317,9 @@ function handleSubmit() {
   showConfirm.value = true
 }
 
-async function confirmSubmit() {
+async function confirmSubmit({ auto = false } = {}) {
+  clearInterval(countdownTimer)
+  countdownTimer = null
   submitting.value = true
   const { error } = await submitQuiz(quizId.value, buildAnswers())
   submitting.value = false
@@ -267,7 +342,7 @@ async function confirmSubmit() {
   // โหลด submission เต็มจาก DB เพื่อให้ผลรายข้อ (answers, is_correct, points_awarded) แสดงทันที
   await loadMyQuizSubmission(quizId.value, user.value.id)
   await loadQuizImages()
-  toast.success('ส่งข้อสอบเรียบร้อยแล้ว!')
+  toast.success(auto ? 'หมดเวลาทำข้อสอบ ระบบส่งคำตอบให้อัตโนมัติแล้ว' : 'ส่งข้อสอบเรียบร้อยแล้ว!')
   currentPage.value = 1
   window.scrollTo({ top: 0, behavior: 'smooth' })
 }
@@ -327,6 +402,7 @@ async function loadPageData() {
     if (!myQuizSubmission.value && !isLate(quizDetail.value.due_date)) {
       loadDraft()
       syncExistingLog()
+      await initQuizAttemptTimer()
     }
   }
 }
@@ -342,6 +418,7 @@ onMounted(() => {
 onBeforeUnmount(() => {
   window.removeEventListener('beforeunload', handleBeforeUnload)
   clearInterval(dueCheckTimer)
+  clearInterval(countdownTimer)
 })
 
 watch([classroomId, quizId], loadPageData)
@@ -441,6 +518,12 @@ watch([classroomId, quizId], loadPageData)
               {{ quizDetail.max_score }} คะแนน
             </span>
 
+            <span v-if="quizDetail.time_limit_minutes"
+              class="inline-flex items-center gap-1.5 border-2 border-dark rounded-full px-3 py-1 bg-white text-[11.5px] sm:text-[12.5px] font-semibold text-dark tabular-nums">
+              <Timer :size="14" :stroke-width="2.5" />
+              จำกัดเวลา {{ quizDetail.time_limit_minutes }} นาที
+            </span>
+
             <span v-if="totalQuestions > 0"
               class="inline-flex items-center gap-1.5 border-2 border-dark rounded-full px-3 py-1 bg-white text-[11.5px] sm:text-[12.5px] font-semibold text-dark tabular-nums">
               <ListOrdered :size="14" :stroke-width="2.5" />
@@ -528,9 +611,21 @@ watch([classroomId, quizId], loadPageData)
         <template v-if="!hasSubmitted && !isOverdueLocked && !quizQuestionsLoading && totalQuestions > 0">
           <div
             class="sticky top-[calc(var(--navbar-height)+12px)] z-10 bg-white border-3 border-dark rounded-2xl shadow-offset-sm px-4 py-3">
-            <div class="flex items-center justify-between text-[13px] mb-2">
+            <div class="flex items-center justify-between gap-2 flex-wrap text-[13px] mb-2">
               <span class="font-semibold text-dark">ตอบแล้ว</span>
-              <span class="font-mono font-bold text-dark tabular-nums">{{ answeredCount }}/{{ totalQuestions }} ข้อ ({{ progressPercent }}%)</span>
+              <div class="flex items-center gap-2 ml-auto">
+                <span v-if="remainingSeconds !== null"
+                  class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-2 border-dark font-mono text-[12px] font-bold tabular-nums transition"
+                  :class="remainingSeconds <= 60
+                    ? 'bg-danger text-white motion-safe:animate-pulse'
+                    : remainingSeconds <= 300
+                      ? 'bg-[#ffd699] text-dark'
+                      : 'bg-purple-light text-dark'">
+                  <Timer :size="13" :stroke-width="2.5" />
+                  เหลือ {{ formatCountdown(remainingSeconds) }}
+                </span>
+                <span class="font-mono font-bold text-dark tabular-nums">{{ answeredCount }}/{{ totalQuestions }} ข้อ ({{ progressPercent }}%)</span>
+              </div>
             </div>
             <div class="h-3 border-2 border-dark rounded-full bg-white overflow-hidden"
               role="progressbar" :aria-valuenow="answeredCount" aria-valuemin="0" :aria-valuemax="totalQuestions" aria-label="ความคืบหน้าการทำข้อสอบ">
@@ -542,7 +637,7 @@ watch([classroomId, quizId], loadPageData)
             class="bg-white border-3 border-dark rounded-2xl shadow-offset-sm px-4 py-3">
             <p class="text-[12px] font-bold text-gray font-mono uppercase mb-2">ไปยังข้อ</p>
             <div class="flex flex-wrap gap-2">
-              <button v-for="(q, i) in quizQuestions" :key="q.id" type="button" @click="goToQuestion(i)"
+              <button v-for="(q, i) in displayQuestions" :key="q.id" type="button" @click="goToQuestion(i)"
                 :title="isAnswered(q) ? `ข้อ ${i + 1} ตอบแล้ว` : `ข้อ ${i + 1} ยังไม่ตอบ`"
                 class="w-10 h-10 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition hover:-translate-y-0.5"
                 :class="[
@@ -619,37 +714,37 @@ watch([classroomId, quizId], loadPageData)
                   <!-- ปรนัย -->
                   <div v-if="q.type !== 'essay'"
                     :class="questionHasChoiceImages(q) ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'flex flex-col gap-2.5'">
-                    <label v-for="(c, ci) in q.choices" :key="ci" class="block h-full"
+                    <label v-for="(c, ci) in q.displayChoices" :key="c.originalIndex" class="block h-full"
                       :class="isOverdueLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
-                      <input type="radio" class="sr-only peer" :name="`q-${q.id}`" :value="ci" v-model="answers[q.id]"
+                      <input type="radio" class="sr-only peer" :name="`q-${q.id}`" :value="c.originalIndex" v-model="answers[q.id]"
                         :disabled="isOverdueLocked" />
                       <!-- การ์ดตัวเลือกเมื่อมีรูปภาพประกอบตัวเลือก -->
                       <div v-if="questionHasChoiceImages(q)"
                         class="flex flex-col gap-2.5 h-full border-3 border-dark rounded-xl p-3.5 text-[14px] text-dark transition
                                peer-focus-visible:ring-2 peer-focus-visible:ring-purple-dark peer-focus-visible:ring-offset-2"
-                        :class="answers[q.id] === ci
+                        :class="answers[q.id] === c.originalIndex
                           ? 'bg-purple-light shadow-offset-sm -translate-y-0.5'
                           : 'bg-white hover:bg-gray-light hover:-translate-y-0.5'">
                         <div class="flex items-center gap-2.5">
                           <span
                             class="w-8 h-8 shrink-0 rounded-full border-2 border-dark flex items-center justify-center font-mali font-bold text-[14px] transition"
-                            :class="answers[q.id] === ci ? 'bg-dark text-white' : 'bg-white text-dark'">
-                            <Check v-if="answers[q.id] === ci" :size="14" :stroke-width="3.5" />
+                            :class="answers[q.id] === c.originalIndex ? 'bg-dark text-white' : 'bg-white text-dark'">
+                            <Check v-if="answers[q.id] === c.originalIndex" :size="14" :stroke-width="3.5" />
                             <span v-else>{{ choiceLetter(ci) }}</span>
                           </span>
-                          <span v-if="choiceContent(c).text" class="flex-1 min-w-0 break-words font-medium">
-                            {{ choiceContent(c).text }}
+                          <span v-if="choiceContent(c.raw).text" class="flex-1 min-w-0 break-words font-medium">
+                            {{ choiceContent(c.raw).text }}
                           </span>
-                          <button v-if="choiceContent(c).imagePath && imageSrc(choiceContent(c).imagePath)"
-                            type="button" @click.prevent.stop="lightboxSrc = imageSrc(choiceContent(c).imagePath)"
+                          <button v-if="choiceContent(c.raw).imagePath && imageSrc(choiceContent(c.raw).imagePath)"
+                            type="button" @click.prevent.stop="lightboxSrc = imageSrc(choiceContent(c.raw).imagePath)"
                             title="ขยายรูปตัวเลือก" aria-label="ขยายรูปตัวเลือก"
                             class="ml-auto shrink-0 w-7 h-7 rounded-lg border-2 border-dark bg-white text-dark flex items-center justify-center hover:bg-orange/30 transition">
                             <ZoomIn :size="13" :stroke-width="2.5" />
                           </button>
                         </div>
-                        <div v-if="choiceContent(c).imagePath && imageSrc(choiceContent(c).imagePath)"
+                        <div v-if="choiceContent(c.raw).imagePath && imageSrc(choiceContent(c.raw).imagePath)"
                           class="flex-1 flex items-center justify-center rounded-lg border border-dark/15 bg-white p-1.5">
-                          <img :src="imageSrc(choiceContent(c).imagePath)" :alt="`รูปตัวเลือก ${choiceLetter(ci)}`"
+                          <img :src="imageSrc(choiceContent(c.raw).imagePath)" :alt="`รูปตัวเลือก ${choiceLetter(ci)}`"
                             class="max-h-44 max-w-full object-contain rounded" />
                         </div>
                       </div>
@@ -657,16 +752,16 @@ watch([classroomId, quizId], loadPageData)
                       <!-- การ์ดตัวเลือกข้อความล้วน -->
                       <div v-else class="flex items-center gap-3 border-3 border-dark rounded-xl px-4 py-2.5 text-[14px] text-dark transition
                                   peer-focus-visible:ring-2 peer-focus-visible:ring-purple-dark peer-focus-visible:ring-offset-2"
-                        :class="answers[q.id] === ci
+                        :class="answers[q.id] === c.originalIndex
                           ? 'bg-purple-light shadow-offset-sm -translate-y-0.5'
                           : 'bg-white hover:bg-gray-light hover:-translate-y-0.5'">
                         <span
                           class="w-8 h-8 shrink-0 rounded-full border-2 border-dark flex items-center justify-center font-mali font-bold text-[14px] transition"
-                          :class="answers[q.id] === ci ? 'bg-dark text-white' : 'bg-white text-dark'">
-                          <Check v-if="answers[q.id] === ci" :size="14" :stroke-width="3.5" />
+                          :class="answers[q.id] === c.originalIndex ? 'bg-dark text-white' : 'bg-white text-dark'">
+                          <Check v-if="answers[q.id] === c.originalIndex" :size="14" :stroke-width="3.5" />
                           <span v-else>{{ choiceLetter(ci) }}</span>
                         </span>
-                        <span class="min-w-0 break-words">{{ choiceContent(c).text }}</span>
+                        <span class="min-w-0 break-words">{{ choiceContent(c.raw).text }}</span>
                       </div>
                     </label>
                   </div>

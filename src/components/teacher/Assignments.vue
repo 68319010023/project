@@ -357,6 +357,10 @@ async function confirmDelete() {
                 {{ formatDate(item.due_date) }}
               </span>
               <span class="text-[11.5px] sm:text-[12px] text-gray font-mono tabular-nums">{{ item.max_score }} คะแนนเต็ม</span>
+              <span v-if="item.time_limit_minutes" class="inline-flex items-center gap-1 text-[11.5px] sm:text-[12px] text-purple-dark font-mono font-bold tabular-nums">
+                <Clock :size="12" :stroke-width="2.5" />
+                จำกัดเวลา {{ item.time_limit_minutes }} นาที
+              </span>
             </div>
           </div>
         </router-link>
@@ -424,6 +428,10 @@ async function confirmDelete() {
                 {{ formatDate(item.due_date) }}
               </span>
               <span class="text-[11.5px] sm:text-[12px] text-gray font-mono tabular-nums">{{ item.max_score }} คะแนนเต็ม</span>
+              <span v-if="item.time_limit_minutes" class="inline-flex items-center gap-1 text-[11.5px] sm:text-[12px] text-purple-dark font-mono font-bold tabular-nums">
+                <Clock :size="12" :stroke-width="2.5" />
+                จำกัดเวลา {{ item.time_limit_minutes }} นาที
+              </span>
             </div>
           </div>
         </router-link>

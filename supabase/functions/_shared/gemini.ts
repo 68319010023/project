@@ -38,14 +38,15 @@ type AttemptResult = {
   error?: string;
 };
 
-const DEFAULT_GEMINI_MODELS = "gemini-2.5-flash-lite,gemini-2.5-flash";
-const DEFAULT_GROQ_MODELS = "llama-3.3-70b-versatile,llama-3.1-8b-instant";
+const DEFAULT_GEMINI_MODELS = "gemini-2.5-flash-lite,gemini-3.5-flash-lite,gemini-2.5-flash";
+// Groq ปิดใช้งาน llama-3.3-70b-versatile และ llama-3.1-8b-instant บนแผนฟรีตั้งแต่ ส.ค. 2026
+const DEFAULT_GROQ_MODELS = "openai/gpt-oss-120b,openai/gpt-oss-20b,qwen/qwen3.8-27b";
 const DEFAULT_OPENROUTER_MODELS =
-  "google/gemini-2.5-flash,meta-llama/llama-3.3-70b-instruct:free,openrouter/free";
+  "google/gemini-2.5-flash-lite,openai/gpt-oss-120b:free,openrouter/free";
 const DEFAULT_TYPHOON_MODELS = "typhoon-v2.1-12b-instruct";
 const TASK_PROVIDER_ORDER: Record<AiTask, ProviderName[]> = {
   fast_json: ["groq", "gemini", "openrouter", "typhoon"],
-  tutor: ["gemini", "groq", "typhoon", "openrouter"],
+  tutor: ["groq", "gemini", "typhoon", "openrouter"],
   vision: ["gemini"],
 };
 
@@ -55,23 +56,30 @@ const OPENAI_ENDPOINTS: Record<Exclude<ProviderName, "gemini">, string> = {
   typhoon: "https://api.opentyphoon.ai/v1/chat/completions",
 };
 
+function cleanSecret(raw: string | undefined): string {
+  if (!raw) return "";
+  return raw.trim().replace(/^["']|["']$/g, "").trim();
+}
+
 function splitEnvList(raw: string | undefined, fallback: string): string[] {
   return (raw && raw.trim() ? raw : fallback)
     .split(",")
-    .map((m) => m.trim())
+    .map((m) => m.trim().replace(/^["']|["']$/g, ""))
     .filter(Boolean);
 }
 
 export function getModels(): string[] {
-  return splitEnvList(Deno.env.get("GEMINI_MODELS"), DEFAULT_GEMINI_MODELS);
+  const configured = splitEnvList(Deno.env.get("GEMINI_MODELS"), DEFAULT_GEMINI_MODELS);
+  const defaults = splitEnvList(undefined, DEFAULT_GEMINI_MODELS);
+  return [...new Set([...configured, ...defaults])];
 }
 
 export function hasAnyAiProvider(): boolean {
   return !!(
-    Deno.env.get("GEMINI_API_KEY") ||
-    Deno.env.get("GROQ_API_KEY") ||
-    Deno.env.get("OPENROUTER_API_KEY") ||
-    Deno.env.get("TYPHOON_API_KEY")
+    cleanSecret(Deno.env.get("GEMINI_API_KEY")) ||
+    cleanSecret(Deno.env.get("GROQ_API_KEY")) ||
+    cleanSecret(Deno.env.get("OPENROUTER_API_KEY")) ||
+    cleanSecret(Deno.env.get("TYPHOON_API_KEY"))
   );
 }
 
@@ -217,12 +225,17 @@ function toOpenAiMessages(o: AiCallOpts) {
   return msgs;
 }
 
+function stripThinkingTags(raw: string): string {
+  return raw.replace(/<think>[\s\S]*?<\/think>/gi, "").trim();
+}
+
 async function requestOpenAiRaw(
   provider: Exclude<ProviderName, "gemini">,
   apiKey: string,
   model: string,
   o: AiCallOpts,
   withJsonFormat: boolean,
+  withReasoningOpts: boolean,
 ) {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -233,17 +246,36 @@ async function requestOpenAiRaw(
     headers["X-Title"] = "Smart Classroom AI";
   }
 
+  const isGroqGptOss = provider === "groq" && /^openai\/gpt-oss/i.test(model);
+  const isGroqQwen = provider === "groq" && /^qwen\//i.test(model);
+  const tokenBudget = o.maxOutputTokens
+    ? isGroqGptOss || isGroqQwen
+      ? Math.max(o.maxOutputTokens * 2, 1800)
+      : o.maxOutputTokens
+    : undefined;
+
+  const payload: Record<string, unknown> = {
+    model,
+    messages: toOpenAiMessages(o),
+    temperature: o.temperature ?? 0.4,
+  };
+
+  if (tokenBudget) {
+    if (provider === "groq") payload.max_completion_tokens = tokenBudget;
+    else payload.max_tokens = tokenBudget;
+  }
+  if (withReasoningOpts && isGroqGptOss) {
+    payload.reasoning_effort = "low";
+  }
+  if (withJsonFormat && o.json) {
+    payload.response_format = { type: "json_object" };
+  }
+
   const res = await fetch(OPENAI_ENDPOINTS[provider], {
     method: "POST",
     signal: AbortSignal.timeout(o.timeoutMs ?? 14000),
     headers,
-    body: JSON.stringify({
-      model,
-      messages: toOpenAiMessages(o),
-      temperature: o.temperature ?? 0.4,
-      ...(o.maxOutputTokens ? { max_tokens: o.maxOutputTokens } : {}),
-      ...(withJsonFormat && o.json ? { response_format: { type: "json_object" } } : {}),
-    }),
+    body: JSON.stringify(payload),
   });
   const data = await safeJson(res);
   return { res, data };
@@ -256,21 +288,22 @@ async function tryOpenAiCompatible(
   o: AiCallOpts,
 ): Promise<AttemptResult> {
   try {
-    let { res, data } = await requestOpenAiRaw(provider, apiKey, model, o, true);
+    let { res, data } = await requestOpenAiRaw(provider, apiKey, model, o, true, true);
 
-    // บางโมเดลฟรีไม่รองรับ response_format: json_object → ลองซ้ำโดยพึ่ง systemInstruction แทน
-    if (res.status === 400 && o.json) {
-      console.error(`[AI] ${provider}/${model} rejected json_object:`, data?.error?.message);
-      ({ res, data } = await requestOpenAiRaw(provider, apiKey, model, o, false));
+    // บางโมเดลไม่รองรับ response_format: json_object หรือ reasoning_effort → ลองซ้ำแบบมาตรฐาน (ข้ามถ้าโมเดลถูกปิดใช้งานแล้ว)
+    const errCode = String(data?.error?.code ?? "");
+    if (res.status === 400 && errCode !== "model_decommissioned" && errCode !== "model_not_found") {
+      console.error(`[AI] ${provider}/${model} returned 400, retrying minimal payload:`, data?.error?.message);
+      ({ res, data } = await requestOpenAiRaw(provider, apiKey, model, o, false, false));
     }
 
     if (res.status === 503) {
       await sleep(600);
-      ({ res, data } = await requestOpenAiRaw(provider, apiKey, model, o, false));
+      ({ res, data } = await requestOpenAiRaw(provider, apiKey, model, o, false, false));
     }
 
     if (res.ok) {
-      const text = String(data?.choices?.[0]?.message?.content ?? "").trim();
+      const text = stripThinkingTags(String(data?.choices?.[0]?.message?.content ?? ""));
       if (!text) {
         return { ok: false, status: 502, error: `empty response from ${provider}` };
       }
@@ -321,26 +354,26 @@ function buildFallbackTargets(o: AiCallOpts): Target[] {
     if (multimodal && provider !== "gemini") continue;
 
     if (provider === "gemini") {
-      const key = o.apiKey || Deno.env.get("GEMINI_API_KEY");
+      const key = cleanSecret(o.apiKey) || cleanSecret(Deno.env.get("GEMINI_API_KEY"));
       if (!key) continue;
       const models = o.models?.length ? o.models : getModels();
       for (const m of models) {
         targets.push({ provider: "gemini", apiKey: key, model: m, label: m });
       }
     } else if (provider === "groq") {
-      const key = Deno.env.get("GROQ_API_KEY");
+      const key = cleanSecret(Deno.env.get("GROQ_API_KEY"));
       if (!key) continue;
       for (const m of splitEnvList(Deno.env.get("GROQ_MODELS"), DEFAULT_GROQ_MODELS)) {
         targets.push({ provider: "groq", apiKey: key, model: m, label: `groq/${m}` });
       }
     } else if (provider === "openrouter") {
-      const key = Deno.env.get("OPENROUTER_API_KEY");
+      const key = cleanSecret(Deno.env.get("OPENROUTER_API_KEY"));
       if (!key) continue;
       for (const m of splitEnvList(Deno.env.get("OPENROUTER_MODELS"), DEFAULT_OPENROUTER_MODELS)) {
         targets.push({ provider: "openrouter", apiKey: key, model: m, label: `openrouter/${m}` });
       }
     } else if (provider === "typhoon") {
-      const key = Deno.env.get("TYPHOON_API_KEY");
+      const key = cleanSecret(Deno.env.get("TYPHOON_API_KEY"));
       if (!key) continue;
       for (const m of splitEnvList(Deno.env.get("TYPHOON_MODELS"), DEFAULT_TYPHOON_MODELS)) {
         targets.push({ provider: "typhoon", apiKey: key, model: m, label: `typhoon/${m}` });

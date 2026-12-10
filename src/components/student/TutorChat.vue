@@ -4,9 +4,17 @@ import {
   Bot, Sparkles, Send, Trash2, BookOpen, Copy, Check,
   Maximize2, AlertTriangle, X, RefreshCw,
 } from 'lucide-vue-next'
-import { supabase } from '../../lib/supabase.js'
 import { useAuth } from '../../composables/useAuth.js'
 import { toast } from '../../composables/useToast.js'
+import {
+  clearInMemoryTutorSessions,
+  clearSessionHistory,
+  getTutorSession,
+  loadSessionHistory,
+  sendSessionMessage,
+  setSessionDraft,
+  setSessionSelectedAssignment,
+} from '../../composables/useTutorChat.js'
 import BaseModal from '../BaseModal.vue'
 
 const props = defineProps({
@@ -15,32 +23,46 @@ const props = defineProps({
   assignments: { type: Array, default: () => [] },
   initialAssignmentId: { type: String, default: null },
   standalone: { type: Boolean, default: false },
+  active: { type: Boolean, default: true },
 })
 
 const MAX_MESSAGE_LENGTH = 1500
 const { user } = useAuth()
 
-const messages = ref([])
-const loadingHistory = ref(true)
-const loadError = ref('')
-const inputText = ref('')
-const sending = ref(false)
-const sendError = ref('')
+const session = computed(() => getTutorSession(user.value?.id, props.classroomId))
+
+const messages = computed(() => session.value?.messages ?? [])
+const loadingHistory = computed(() => session.value ? session.value.loadingHistory : false)
+const loadError = computed(() => session.value?.loadError ?? '')
+const sending = computed(() => session.value?.sending ?? false)
+const sendError = computed(() => session.value?.sendError ?? '')
+const clearing = computed(() => session.value?.clearing ?? false)
+const clearError = computed(() => session.value?.clearError ?? '')
+
+const inputText = computed({
+  get: () => session.value?.draft ?? '',
+  set: (val) => setSessionDraft(session.value, val),
+})
+
+const selectedAssignmentId = computed({
+  get: () => session.value?.selectedAssignmentId ?? null,
+  set: (val) => setSessionSelectedAssignment(session.value, val),
+})
+
 const copiedId = ref(null)
-const selectedAssignmentId = ref(props.initialAssignmentId || null)
-
 const showClearModal = ref(false)
-const clearing = ref(false)
-const clearError = ref('')
-
 const scrollContainer = ref(null)
 const textareaRef = ref(null)
+const pendingScrollOnShow = ref(false)
 
 watch(
   () => props.initialAssignmentId,
   (val) => {
-    if (val) selectedAssignmentId.value = val
-  }
+    if (val && session.value) {
+      setSessionSelectedAssignment(session.value, val)
+    }
+  },
+  { immediate: true }
 )
 
 // เรียงงานใหม่สุดขึ้นก่อนเพื่อแสดงในแถบโฟกัส (ไม่ตัดงานใหม่ทิ้ง)
@@ -195,101 +217,32 @@ function parseBlocks(content) {
   return blocks
 }
 
-async function loadHistory() {
-  if (!user.value?.id) {
-    loadingHistory.value = false
-    return
-  }
-  loadingHistory.value = true
-  loadError.value = ''
-
-  try {
-    // ดึง 60 ข้อความล่าสุด (DESC) แล้ว reverse กลับมาเรียงเก่า -> ใหม่
-    const { data, error } = await supabase
-      .from('ai_chat_messages')
-      .select('id, role, content, created_at')
-      .eq('classroom_id', props.classroomId)
-      .eq('student_id', user.value.id)
-      .order('created_at', { ascending: false })
-      .limit(60)
-
-    if (error) {
-      console.error('loadChatHistory error:', error)
-      loadError.value = 'โหลดประวัติแชทไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
-      messages.value = []
-    } else {
-      messages.value = [...(data ?? [])].reverse()
-    }
-  } catch (err) {
-    console.error('loadChatHistory unexpected error:', err)
-    loadError.value = 'โหลดประวัติแชทไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
-  } finally {
-    loadingHistory.value = false
+async function loadHistory(force = false) {
+  const s = session.value
+  if (!s) return
+  await loadSessionHistory(s, { force })
+  if (props.active) {
     scrollToBottom(false)
+  } else {
+    pendingScrollOnShow.value = true
   }
 }
 
 async function sendMessage(presetText = null) {
-  const text = (typeof presetText === 'string' ? presetText : inputText.value).trim()
-  if (!text || sending.value) return
-  if (text.length > MAX_MESSAGE_LENGTH) {
-    sendError.value = `ข้อความยาวเกินไป (สูงสุด ${MAX_MESSAGE_LENGTH} ตัวอักษร)`
-    return
-  }
-
-  sendError.value = ''
-  sending.value = true
-  if (typeof presetText !== 'string') {
-    inputText.value = ''
-  }
-
-  const tempId = `temp-${crypto.randomUUID()}`
-  const optimistic = {
-    id: tempId,
-    role: 'user',
-    content: text,
-    created_at: new Date().toISOString(),
-  }
-  messages.value.push(optimistic)
+  const s = session.value
+  if (!s) return
   scrollToBottom(true)
-
-  try {
-    const { data, error } = await supabase.functions.invoke('tutor-chat', {
-      body: {
-        classroom_id: props.classroomId,
-        message: text,
-        assignment_id: selectedAssignmentId.value || null,
-      },
-    })
-
-    if (error) {
-      const serverBody = await error?.context?.json?.().catch(() => null)
-      throw new Error(serverBody?.error || 'ส่งคำถามไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+  const result = await sendSessionMessage(s, presetText)
+  if (result?.ok) {
+    if (props.active) {
+      scrollToBottom(true)
+    } else {
+      pendingScrollOnShow.value = true
     }
-
-    if (!data?.ok) {
-      throw new Error(data?.error || 'AI ตอบกลับไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
-    }
-
-    const idx = messages.value.findIndex((m) => m.id === tempId)
-    if (idx !== -1 && data.user_message) {
-      messages.value.splice(idx, 1, data.user_message)
-    }
-    if (data.assistant_message) {
-      messages.value.push(data.assistant_message)
-    }
-    scrollToBottom(true)
-  } catch (err) {
-    console.error('tutor-chat error:', err)
-    messages.value = messages.value.filter((m) => m.id !== tempId)
-    if (!inputText.value) inputText.value = text
-    sendError.value = err?.message || 'เชื่อมต่อ AI ติวเตอร์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
-  } finally {
-    sending.value = false
-    // Auto-focus เฉพาะอุปกรณ์ desktop (pointer: fine) เพื่อไม่ให้คีย์บอร์ดมือถือเด้งบังคำตอบ AI
-    if (typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) {
-      nextTick(() => textareaRef.value?.focus())
-    }
+  }
+  // Auto-focus เฉพาะอุปกรณ์ desktop (pointer: fine) และเฉพาะตอนแท็บแชทยังแสดงอยู่
+  if (props.active && typeof window !== 'undefined' && window.matchMedia('(pointer: fine)').matches) {
+    nextTick(() => textareaRef.value?.focus())
   }
 }
 
@@ -315,37 +268,65 @@ async function copyReply(msg) {
 }
 
 function openClearModal() {
-  clearError.value = ''
+  if (session.value) session.value.clearError = ''
   showClearModal.value = true
 }
 
 async function clearHistory() {
-  if (!user.value?.id || clearing.value) return
-  clearing.value = true
-  clearError.value = ''
-
-  try {
-    const { error } = await supabase
-      .from('ai_chat_messages')
-      .delete()
-      .eq('classroom_id', props.classroomId)
-      .eq('student_id', user.value.id)
-
-    if (error) {
-      console.error('clearHistory error:', error)
-      clearError.value = 'ล้างประวัติแชทไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
-    } else {
-      messages.value = []
-      showClearModal.value = false
-      toast.success('ล้างประวัติแชทเรียบร้อยแล้ว')
-    }
-  } finally {
-    clearing.value = false
+  const s = session.value
+  if (!s) return
+  const result = await clearSessionHistory(s)
+  if (result?.ok) {
+    showClearModal.value = false
+    toast.success('ล้างประวัติแชทเรียบร้อยแล้ว')
   }
 }
 
-onMounted(loadHistory)
-watch(() => props.classroomId, loadHistory)
+watch(
+  [() => user.value?.id, () => props.classroomId],
+  ([uid, cid]) => {
+    if (!uid) {
+      clearInMemoryTutorSessions()
+      return
+    }
+    if (!cid) return
+    const s = getTutorSession(uid, cid)
+    if (props.initialAssignmentId && s) {
+      setSessionSelectedAssignment(s, props.initialAssignmentId)
+    }
+    loadHistory(false)
+  },
+  { immediate: true }
+)
+
+watch(
+  () => messages.value.length,
+  (nextLen, prevLen) => {
+    if (nextLen > (prevLen || 0)) {
+      if (props.active) {
+        scrollToBottom(true)
+      } else {
+        pendingScrollOnShow.value = true
+      }
+    }
+  }
+)
+
+watch(
+  () => props.active,
+  (isActive) => {
+    if (isActive && pendingScrollOnShow.value) {
+      pendingScrollOnShow.value = false
+      scrollToBottom(false)
+    }
+  }
+)
+
+onMounted(() => {
+  if (messages.value.length > 0 && props.active) {
+    scrollToBottom(false)
+  }
+})
 </script>
 
 <template>
@@ -442,7 +423,7 @@ watch(() => props.classroomId, loadHistory)
           <p class="text-[13px] text-danger-text font-medium bg-red-50 border-2 border-danger rounded-xl px-4 py-2.5">
             {{ loadError }}
           </p>
-          <button type="button" @click="loadHistory"
+          <button type="button" @click="loadHistory(true)"
             class="px-4 py-2 rounded-xl border-2 border-dark bg-white text-[13px] font-bold shadow-offset-sm hover:-translate-y-0.5 transition">
             ลองใหม่อีกครั้ง
           </button>

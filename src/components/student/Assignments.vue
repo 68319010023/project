@@ -1,6 +1,6 @@
 <script setup>
 import { ref, computed } from 'vue'
-import { ClipboardList, FileQuestion, Calendar, Star, ChevronRight, Search, X } from 'lucide-vue-next'
+import { ClipboardList, FileQuestion, Calendar, Star, ChevronRight, Search, X, Clock } from 'lucide-vue-next'
 
 const props = defineProps({
   classroomId: { type: String, required: true },
@@ -17,34 +17,12 @@ const props = defineProps({
 
 const searchQuery = ref('')
 const filterKind = ref('all') // 'all' | 'assignment' | 'quiz'
-const filterStatus = ref('all') // 'all' | 'pending' | 'submitted' | 'graded' | 'overdue'
 
 const KIND_FILTERS = [
   { id: 'all', label: 'ทั้งหมด', icon: null },
   { id: 'assignment', label: 'การบ้าน', icon: ClipboardList },
   { id: 'quiz', label: 'Quiz', icon: FileQuestion },
 ]
-
-const STATUS_FILTERS = [
-  { id: 'all', label: 'ทุกสถานะ' },
-  { id: 'pending', label: 'ยังไม่ส่ง' },
-  { id: 'overdue', label: 'เลยกำหนด' },
-  { id: 'submitted', label: 'ส่งแล้ว' },
-  { id: 'graded', label: 'ตรวจแล้ว' },
-]
-
-function itemStatus(item) {
-  if (item.kind === 'assignment') {
-    const sub = props.mySubmissionFor(item.id)
-    if (sub?.score !== null && sub?.score !== undefined) return 'graded'
-    if (sub) return 'submitted'
-    return props.isLate(item.due_date) ? 'overdue' : 'pending'
-  }
-  const sub = props.myQuizSubmissionFor(item.id)
-  if (sub?.is_graded) return 'graded'
-  if (sub) return 'submitted'
-  return props.isLate(item.due_date) ? 'overdue' : 'pending'
-}
 
 const allItems = computed(() => {
   const items = [
@@ -58,20 +36,18 @@ const combinedItems = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
   return allItems.value.filter((item) => {
     if (filterKind.value !== 'all' && item.kind !== filterKind.value) return false
-    if (filterStatus.value !== 'all' && itemStatus(item) !== filterStatus.value) return false
     if (q && !item.title?.toLowerCase().includes(q)) return false
     return true
   })
 })
 
 const hasActiveFilter = computed(
-  () => !!searchQuery.value.trim() || filterKind.value !== 'all' || filterStatus.value !== 'all'
+  () => !!searchQuery.value.trim() || filterKind.value !== 'all'
 )
 
 function resetFilters() {
   searchQuery.value = ''
   filterKind.value = 'all'
-  filterStatus.value = 'all'
 }
 </script>
 
@@ -98,7 +74,7 @@ function resetFilters() {
       </div>
     </div>
 
-    <!-- แถบกรองประเภทและสถานะ -->
+    <!-- แถบกรองประเภท -->
     <div v-if="allItems.length > 0" class="flex flex-wrap items-center gap-2.5 mb-5">
       <div class="inline-flex items-center gap-0.5 p-1 bg-white border-2 border-dark rounded-xl shadow-offset-xs">
         <button v-for="f in KIND_FILTERS" :key="f.id" type="button" @click="filterKind = f.id"
@@ -106,16 +82,6 @@ function resetFilters() {
           :class="filterKind === f.id ? 'bg-dark text-white' : 'text-gray hover:bg-gray-light hover:text-dark'">
           <component :is="f.icon" v-if="f.icon" :size="13" :stroke-width="2.5" />
           {{ f.label }}
-        </button>
-      </div>
-
-      <div class="flex items-center gap-1.5 flex-wrap">
-        <button v-for="s in STATUS_FILTERS" :key="s.id" type="button" @click="filterStatus = s.id"
-          class="px-3 py-1.5 rounded-full border-2 border-dark text-[12px] font-bold transition"
-          :class="filterStatus === s.id
-            ? 'bg-orange text-dark shadow-offset-xs'
-            : 'bg-white text-dark hover:bg-purple-light/40'">
-          {{ s.label }}
         </button>
       </div>
     </div>
@@ -171,6 +137,11 @@ function resetFilters() {
                   <Star :size="13" :stroke-width="2.5" />
                   {{ item.max_score }} คะแนน
                 </span>
+                <span v-if="item.time_limit_minutes"
+                  class="inline-flex items-center gap-1 text-[11.5px] sm:text-[12px] text-purple-dark font-mono font-bold tabular-nums">
+                  <Clock :size="13" :stroke-width="2.5" />
+                  จำกัดเวลา {{ item.time_limit_minutes }} นาที
+                </span>
               </div>
             </div>
 
@@ -213,6 +184,11 @@ function resetFilters() {
                 <span class="inline-flex items-center gap-1.5 text-[11.5px] sm:text-[12px] text-gray font-mono tabular-nums">
                   <Star :size="13" :stroke-width="2.5" />
                   {{ item.max_score }} คะแนน
+                </span>
+                <span v-if="item.time_limit_minutes"
+                  class="inline-flex items-center gap-1 text-[11.5px] sm:text-[12px] text-purple-dark font-mono font-bold tabular-nums">
+                  <Clock :size="13" :stroke-width="2.5" />
+                  จำกัดเวลา {{ item.time_limit_minutes }} นาที
                 </span>
               </div>
             </div>

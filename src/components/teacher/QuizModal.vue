@@ -19,7 +19,7 @@ import ImageLightbox from '../ImageLightbox.vue'
 import {
   X, ChevronLeft, Plus, Trash2, CircleCheck, Lock,
   Upload, Sparkles, RefreshCw, AlertTriangle, FileText, ImagePlus, ZoomIn,
-  Send, FileEdit, Clock,
+  Send, FileEdit, Clock, Timer, Shuffle,
 } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -38,6 +38,19 @@ const publishMode = ref('now') // 'now' | 'draft' | 'schedule'
 const publishDate = ref('')
 const publishTime = ref('08:00')
 const initialPublishState = ref({ mode: 'now', date: '', time: '08:00' })
+
+// ตั้งค่าการสอบ: จำกัดเวลา + สุ่มลำดับข้อ/ตัวเลือก
+const timeLimitMinutes = ref(null)
+const shuffleQuestions = ref(false)
+const shuffleChoices = ref(false)
+const initialQuizOptions = ref({ timeLimitMinutes: null, shuffleQuestions: false, shuffleChoices: false })
+const TIME_LIMIT_PRESETS = [15, 30, 45, 60]
+
+function normalizedTimeLimit() {
+  const n = Number(timeLimitMinutes.value)
+  if (!Number.isFinite(n) || n <= 0) return null
+  return Math.min(300, Math.max(1, Math.round(n)))
+}
 
 const saving = ref(false)
 const savingLabel = ref('')
@@ -181,6 +194,9 @@ function makeSnapshot() {
     publishMode: publishMode.value,
     publishDate: publishDate.value,
     publishTime: publishTime.value,
+    timeLimitMinutes: normalizedTimeLimit(),
+    shuffleQuestions: shuffleQuestions.value,
+    shuffleChoices: shuffleChoices.value,
     questions: questions.value.map((q) => ({
       type: q.type,
       question: q.question,
@@ -508,7 +524,11 @@ onMounted(async () => {
   loading.value = true
 
   let [quizRes, questionsRes, subsRes] = await Promise.all([
-    supabase.from('quizzes').select('id, title, due_date, is_published, publish_at').eq('id', props.quizId).single(),
+    supabase
+      .from('quizzes')
+      .select('id, title, due_date, is_published, publish_at, time_limit_minutes, shuffle_questions, shuffle_choices')
+      .eq('id', props.quizId)
+      .single(),
     supabase
       .from('quiz_questions')
       .select('id, question, type, points, choices, correct_answer, created_at')
@@ -522,7 +542,10 @@ onMounted(async () => {
   ])
 
   if (quizRes.error?.code === '42703') {
-    quizRes = await supabase.from('quizzes').select('id, title, due_date').eq('id', props.quizId).single()
+    quizRes = await supabase.from('quizzes').select('id, title, due_date, is_published, publish_at').eq('id', props.quizId).single()
+    if (quizRes.error?.code === '42703') {
+      quizRes = await supabase.from('quizzes').select('id, title, due_date').eq('id', props.quizId).single()
+    }
   }
 
   if (quizRes.error || !quizRes.data || questionsRes.error) {
@@ -562,6 +585,15 @@ onMounted(async () => {
     mode: publishMode.value,
     date: publishDate.value,
     time: publishTime.value,
+  }
+
+  timeLimitMinutes.value = quiz.time_limit_minutes ?? null
+  shuffleQuestions.value = !!quiz.shuffle_questions
+  shuffleChoices.value = !!quiz.shuffle_choices
+  initialQuizOptions.value = {
+    timeLimitMinutes: normalizedTimeLimit(),
+    shuffleQuestions: shuffleQuestions.value,
+    shuffleChoices: shuffleChoices.value,
   }
 
   submittedCount.value = subsRes.count || 0
@@ -785,6 +817,11 @@ async function handleSubmit() {
       ? `${dueDateDate.value}T${dueDateTime.value || '23:59'}:00`
       : null
     const publishPayload = buildPublishPayload(publishMode.value, publishDate.value, publishTime.value)
+    const quizOptionsPayload = {
+      time_limit_minutes: normalizedTimeLimit(),
+      shuffle_questions: !!shuffleQuestions.value,
+      shuffle_choices: !!shuffleChoices.value,
+    }
 
     if (isEdit.value) {
       const params = {
@@ -823,6 +860,27 @@ async function handleSubmit() {
         }
       }
 
+      const optionsChanged =
+        !questionsLocked.value &&
+        (quizOptionsPayload.time_limit_minutes !== initialQuizOptions.value.timeLimitMinutes ||
+          quizOptionsPayload.shuffle_questions !== initialQuizOptions.value.shuffleQuestions ||
+          quizOptionsPayload.shuffle_choices !== initialQuizOptions.value.shuffleChoices)
+
+      if (optionsChanged) {
+        const { error: optErr } = await supabase.rpc('set_quiz_options', {
+          p_quiz_id: props.quizId,
+          p_time_limit_minutes: quizOptionsPayload.time_limit_minutes,
+          p_shuffle_questions: quizOptionsPayload.shuffle_questions,
+          p_shuffle_choices: quizOptionsPayload.shuffle_choices,
+        })
+        if (optErr) {
+          if (optErr.code === '42883' || optErr.code === 'PGRST202') {
+            throw new Error('กรุณารันไฟล์ SQL quiz_timer_and_announcements.sql ใน Supabase ก่อนใช้ระบบจับเวลา/สุ่มข้อ')
+          }
+          throw optErr
+        }
+      }
+
       // ลบรูปเดิมที่ถูกเอาออกหรือถูกเปลี่ยนในโหมดแก้ไข
       if (serializedRows && originalImagePaths.value.length > 0) {
         const keptSet = new Set(extractQuizImagePaths(serializedRows))
@@ -843,26 +901,52 @@ async function handleSubmit() {
         due_date,
         max_score: maxScore.value,
         ...publishPayload,
+        ...quizOptionsPayload,
       })
       .select('id')
       .single()
 
     if (quizError?.code === '42703') {
-      if (publishMode.value !== 'now') {
-        throw new Error('กรุณารันไฟล์ SQL work_publish_schedule.sql ใน Supabase ก่อนใช้ระบบฉบับร่าง/ตั้งเวลาปล่อย')
+      const wantsAdvancedOptions =
+        quizOptionsPayload.time_limit_minutes !== null ||
+        quizOptionsPayload.shuffle_questions ||
+        quizOptionsPayload.shuffle_choices
+
+      if (wantsAdvancedOptions) {
+        throw new Error('กรุณารันไฟล์ SQL quiz_timer_and_announcements.sql ใน Supabase ก่อนใช้ระบบจับเวลา/สุ่มข้อ')
       }
-      const legacy = await supabase
-        .from('quizzes')
-        .insert({
-          classroom_id: props.classroomId,
-          title: title.value.trim(),
-          due_date,
-          max_score: maxScore.value,
-        })
-        .select('id')
-        .single()
-      quiz = legacy.data
-      quizError = legacy.error
+      if (publishMode.value !== 'now') {
+        // ลอง insert เฉพาะ publishPayload โดยไม่ส่ง options
+        const withPublish = await supabase
+          .from('quizzes')
+          .insert({
+            classroom_id: props.classroomId,
+            title: title.value.trim(),
+            due_date,
+            max_score: maxScore.value,
+            ...publishPayload,
+          })
+          .select('id')
+          .single()
+        if (withPublish.error?.code === '42703') {
+          throw new Error('กรุณารันไฟล์ SQL work_publish_schedule.sql ใน Supabase ก่อนใช้ระบบฉบับร่าง/ตั้งเวลาปล่อย')
+        }
+        quiz = withPublish.data
+        quizError = withPublish.error
+      } else {
+        const legacy = await supabase
+          .from('quizzes')
+          .insert({
+            classroom_id: props.classroomId,
+            title: title.value.trim(),
+            due_date,
+            max_score: maxScore.value,
+          })
+          .select('id')
+          .single()
+        quiz = legacy.data
+        quizError = legacy.error
+      }
     }
 
     if (quizError) throw quizError
@@ -1020,6 +1104,47 @@ async function handleSubmit() {
             {{ maxScore }} คะแนน
             <span class="text-[11px] text-gray font-normal font-mitr block sm:inline">({{ questions.length }} ข้อ)</span>
           </div>
+        </div>
+      </div>
+
+      <!-- ตั้งค่าการสอบ: จับเวลา + สุ่มลำดับข้อ/ตัวเลือก -->
+      <div v-if="!questionsLocked" class="rounded-xl border-2 border-dark bg-white p-3.5 sm:p-4 flex flex-col gap-3">
+        <div class="flex items-center gap-2">
+          <Timer :size="15" :stroke-width="2.5" class="text-dark" />
+          <span class="text-[13px] font-bold text-dark">ตั้งค่าการสอบ (จับเวลาและสุ่มข้อ)</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span class="text-[12.5px] font-semibold text-gray mr-1">จำกัดเวลาทำ:</span>
+          <button type="button" @click="timeLimitMinutes = null" :disabled="saving"
+            class="px-2.5 py-1 rounded-lg border-2 border-dark text-[12px] font-bold transition"
+            :class="!normalizedTimeLimit() ? 'bg-dark text-white' : 'bg-white text-dark hover:bg-gray-light'">
+            ไม่จำกัด
+          </button>
+          <button v-for="min in TIME_LIMIT_PRESETS" :key="min" type="button" @click="timeLimitMinutes = min" :disabled="saving"
+            class="px-2.5 py-1 rounded-lg border-2 border-dark text-[12px] font-bold font-mono tabular-nums transition"
+            :class="normalizedTimeLimit() === min ? 'bg-dark text-white' : 'bg-white text-dark hover:bg-gray-light'">
+            {{ min }} นาที
+          </button>
+          <div class="inline-flex items-center gap-1.5 ml-auto sm:ml-1">
+            <input v-model.number="timeLimitMinutes" type="number" min="1" max="300" placeholder="กำหนดเอง"
+              aria-label="จำกัดเวลาทำข้อสอบ (นาที)" :disabled="saving"
+              class="w-24 border-2 border-dark rounded-lg px-2.5 py-1 text-[12.5px] font-mono font-bold tabular-nums bg-white focus:outline-none focus:bg-purple-light/20" />
+            <span class="text-[12px] text-gray">นาที</span>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-x-6 gap-y-2 pt-1 border-t border-dashed border-dark/15">
+          <label class="inline-flex items-center gap-2 cursor-pointer text-[13px] font-semibold text-dark select-none">
+            <input type="checkbox" v-model="shuffleQuestions" :disabled="saving" class="w-4 h-4 accent-dark" />
+            <Shuffle :size="13" :stroke-width="2.5" class="text-purple-dark" />
+            สุ่มลำดับข้อคำถาม
+          </label>
+          <label class="inline-flex items-center gap-2 cursor-pointer text-[13px] font-semibold text-dark select-none">
+            <input type="checkbox" v-model="shuffleChoices" :disabled="saving" class="w-4 h-4 accent-dark" />
+            <Shuffle :size="13" :stroke-width="2.5" class="text-purple-dark" />
+            สุ่มลำดับตัวเลือก (ปรนัย)
+          </label>
         </div>
       </div>
 

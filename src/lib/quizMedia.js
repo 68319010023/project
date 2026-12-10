@@ -149,6 +149,41 @@ export function resolveSubmittedChoiceContent(rawAnswer, choices = []) {
   return { empty: false, ...parsed, choiceIndex: null }
 }
 
+// แปลงคำตอบในหน้าทำข้อสอบให้อยู่ในรูปแบบที่ RPC submit_quiz ตรวจกับ quiz_questions.correct_answer
+// ฝั่ง DB (submit_quiz) เก็บและเทียบ (a->>'answer') = q.correct_answer ซึ่งเป็นสตริงตัวเลือกเต็ม (รวม [[img:...]] ถ้ามี)
+export function buildQuizSubmissionAnswers(questions = [], answersMap = {}) {
+  return (questions || []).map((q) => {
+    const v = answersMap?.[q.id]
+    if (q.type === 'essay') {
+      return {
+        question_id: q.id,
+        answer: typeof v === 'string' ? v.trim() : '',
+      }
+    }
+
+    const choices = Array.isArray(q.choices) ? q.choices : []
+    let answer = null
+
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < choices.length) {
+      const rawChoice = choices[v]
+      if (typeof rawChoice === 'string') {
+        answer = rawChoice
+      } else if (rawChoice && typeof rawChoice === 'object') {
+        answer = String(rawChoice.text ?? rawChoice.label ?? '')
+      } else if (rawChoice !== null && rawChoice !== undefined) {
+        answer = String(rawChoice)
+      }
+    } else if (typeof v === 'string' && v !== '') {
+      answer = v
+    }
+
+    return {
+      question_id: q.id,
+      answer,
+    }
+  })
+}
+
 export async function uploadQuizImage(supabase, classroomId, file) {
   const check = validateQuizImageFile(file)
   if (!check.ok) throw new Error(check.error)

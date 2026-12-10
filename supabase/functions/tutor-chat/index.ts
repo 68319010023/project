@@ -131,11 +131,12 @@ export default {
 
     const t0 = Date.now();
 
-    // ดึงเนื้อหาห้องเรียนจริง + ประวัติแชทล่าสุด (ไม่ดึง quiz_questions / correct_answer เด็ดขาด!)
+    // ดึงเนื้อหาห้องเรียนจริง + ประกาศ/สื่อการสอน + ประวัติแชทล่าสุด (ไม่ดึง quiz_questions / correct_answer เด็ดขาด!)
     const [
       { data: classroom },
       { data: assignments },
       { data: quizzes },
+      { data: announcements },
       { data: historyRows },
     ] = await Promise.all([
       ctx.supabase
@@ -155,6 +156,14 @@ export default {
         .eq("classroom_id", classroomId)
         .order("created_at", { ascending: false })
         .limit(15),
+      ctx.supabase
+        .from("classroom_announcements")
+        .select("title, content, attachments, created_at")
+        .eq("classroom_id", classroomId)
+        .order("is_pinned", { ascending: false })
+        .order("created_at", { ascending: false })
+        .limit(10)
+        .then((res) => (res.error ? { data: [] } : res)),
       ctx.supabaseAdmin
         .from("ai_chat_messages")
         .select("role, content, created_at")
@@ -229,6 +238,20 @@ export default {
       ? assignmentList.find((a) => a.id === focusAssignmentId)
       : null;
 
+    const formattedAnnouncements = (announcements ?? []).map((ann: any) => {
+      const attLabels = Array.isArray(ann.attachments)
+        ? ann.attachments
+            .map((a: any) => (a?.label ? `${a.type === "link" ? "ลิงก์" : "ไฟล์"}: ${a.label}` : ""))
+            .filter(Boolean)
+            .slice(0, 5)
+        : [];
+      return {
+        หัวข้อ: ann.title,
+        เนื้อหา: truncateText(ann.content, 600) || "(ไม่มีข้อความเพิ่มเติม)",
+        ...(attLabels.length ? { สื่อประกอบ: attLabels } : {}),
+      };
+    });
+
     const classroomContext = {
       ชื่อห้องเรียน: classroom.name,
       ระดับชั้น: classroom.grade_level ?? "ไม่ระบุ",
@@ -242,6 +265,7 @@ export default {
             },
           }
         : {}),
+      ...(formattedAnnouncements.length ? { ประกาศและสื่อการสอนในห้องเรียน: formattedAnnouncements } : {}),
       รายการบทเรียนและการบ้านในห้อง: formattedAssignments,
       หัวข้อแบบทดสอบในห้อง: (quizzes ?? []).map((q) => ({
         ชื่อแบบทดสอบ: q.title,
@@ -343,6 +367,7 @@ export default {
     return Response.json({
       ok: true,
       fallback: usedFallback,
+      saved: Boolean(savedUser && savedAssistant),
       user_message: savedUser ?? {
         id: crypto.randomUUID(),
         role: "user",

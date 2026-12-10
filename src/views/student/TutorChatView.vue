@@ -51,7 +51,7 @@ watch(classroomId, loadData)
           </div>
         </div>
 
-        <router-link :to="{ name: 'classroom-detail', params: { id: classroomId } }"
+        <router-link :to="{ name: 'classroom-detail', params: { id: classroomId }, query: { tab: 'tutor' } }"
           class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border-2 border-dark bg-white text-[12.5px] font-bold text-dark shrink-0
                  shadow-offset-sm hover:-translate-y-0.5 transition">
           <ArrowLeft :size="14" :stroke-width="3" />

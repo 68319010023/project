@@ -7,6 +7,7 @@ import AppNavbar from '../../components/AppNavbar.vue'
 import HeroSection from '../../components/HeroSection.vue'
 import TabNav from '../../components/TabNav.vue'
 import Overview from '../../components/student/Overview.vue'
+import ClassroomAnnouncements from '../../components/ClassroomAnnouncements.vue'
 import Members from '../../components/student/Members.vue'
 import Assignments from '../../components/student/Assignments.vue'
 import TutorChat from '../../components/student/TutorChat.vue'
@@ -33,9 +34,10 @@ const { user } = useAuth()
 
 const STUDENT_TABS = [
   { id: 'overview', label: 'ภาพรวม' },
-  { id: 'members', label: 'สมาชิก' },
+  { id: 'announcements', label: 'ประกาศ/สื่อ' },
   { id: 'assignments', label: 'การบ้าน' },
   { id: 'tutor', label: 'AI ติวเตอร์', icon: 'sparkles', accent: true },
+  { id: 'members', label: 'สมาชิก' },
 ]
 const VALID_TABS = STUDENT_TABS.map((t) => t.id)
 
@@ -44,6 +46,7 @@ function resolveTab(tabQuery) {
 }
 
 const activeTab = ref(resolveTab(route.query.tab))
+const hasOpenedTutor = ref(activeTab.value === 'tutor')
 
 watch(
   () => route.query.tab,
@@ -54,6 +57,7 @@ watch(
 )
 
 watch(activeTab, (tab) => {
+  if (tab === 'tutor') hasOpenedTutor.value = true
   const current = resolveTab(route.query.tab)
   if (current === tab && (tab !== 'overview' || !route.query.tab)) return
   const nextQuery = { ...route.query }
@@ -144,6 +148,13 @@ onMounted(async () => {
           @go-tab="activeTab = $event"
         />
 
+        <ClassroomAnnouncements
+          v-else-if="activeTab === 'announcements'"
+          :classroom-id="classroomId"
+          :can-manage="false"
+          :format-date="formatDate"
+        />
+
         <Members
           v-else-if="activeTab === 'members'"
           :classroom="classroom"
@@ -166,11 +177,14 @@ onMounted(async () => {
           :my-quiz-submission-for="myQuizSubmissionFor"
         />
 
+        <!-- คง instance ของ TutorChat ไว้ด้วย v-show เพื่อไม่ให้หลุดสถานะหรือกระพริบตอนสลับแท็บ -->
         <TutorChat
-          v-else-if="activeTab === 'tutor'"
+          v-if="hasOpenedTutor"
+          v-show="activeTab === 'tutor'"
           :classroom-id="classroomId"
           :classroom="classroom"
           :assignments="assignments"
+          :active="activeTab === 'tutor'"
         />
       </div>
     </template>

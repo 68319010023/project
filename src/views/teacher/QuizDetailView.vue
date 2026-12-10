@@ -192,14 +192,34 @@ const missingStudents = computed(() =>
 )
 
 const search = ref('')
-const statusFilter = ref('all') // 'all' | 'pending' | 'graded' | 'missing'
+const statusFilter = ref('all') // 'all' | 'pending' | 'graded' | 'missing' | 'flagged'
 
 const STATUS_FILTERS = computed(() => [
   { key: 'all', label: `ส่งแล้ว (${submissions.value.length})` },
   { key: 'pending', label: `รอตรวจ (${pendingCount.value})` },
   { key: 'graded', label: `ตรวจแล้ว (${gradedCount.value})` },
   { key: 'missing', label: `ยังไม่ส่ง (${missingStudents.value.length})` },
+  { key: 'flagged', label: `พบสลับหน้าจอ (${flaggedFocusCount.value})`, danger: flaggedFocusCount.value > 0 },
 ])
+
+const flaggedEntries = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  const subByStudent = new Map(submissions.value.map((s) => [s.student_id, s]))
+  const memberByStudent = new Map(members.value.map((m) => [m.student_id, m]))
+  const list = []
+
+  for (const [studentId, log] of Object.entries(focusLogByStudent.value)) {
+    if (!log || (log.leave_count || 0) <= 0) continue
+    const sub = subByStudent.get(studentId) ?? null
+    const mem = memberByStudent.get(studentId) ?? null
+    const prof = sub?.profiles ?? mem?.profiles ?? null
+    const fullName = `${prof?.name ?? ''} ${prof?.lastname ?? ''}`.toLowerCase()
+    if (q && !fullName.includes(q)) continue
+    list.push({ studentId, profiles: prof, submission: sub, log })
+  }
+
+  return list.sort((a, b) => (b.log.leave_count || 0) - (a.log.leave_count || 0))
+})
 
 const filteredSubmissions = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -417,6 +437,11 @@ watch([classroomId, quizId], loadPageData)
               <Star :size="14" :stroke-width="2.5" />
               {{ quizDetail.max_score }} คะแนนเต็ม
             </span>
+            <span v-if="quizDetail.time_limit_minutes"
+              class="inline-flex items-center gap-1.5 border-2 border-dark rounded-full px-3 py-1 bg-white text-[11.5px] sm:text-[12.5px] font-semibold text-dark tabular-nums">
+              <Clock :size="14" :stroke-width="2.5" />
+              จำกัดเวลา {{ quizDetail.time_limit_minutes }} นาที
+            </span>
             <span v-if="!questionsLoading"
               class="inline-flex items-center gap-1.5 border-2 border-dark rounded-full px-3 py-1 bg-white text-[11.5px] sm:text-[12.5px] font-semibold text-dark tabular-nums">
               {{ questions.length }} ข้อ
@@ -501,9 +526,21 @@ watch([classroomId, quizId], loadPageData)
         <div class="flex flex-col gap-3 mb-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
             <h2 class="font-mali font-bold text-[17px]">
-              {{ statusFilter === 'missing' ? 'นักเรียนที่ยังไม่ส่ง' : 'นักเรียนที่ส่งแล้ว' }}
+              {{
+                statusFilter === 'missing'
+                  ? 'นักเรียนที่ยังไม่ส่ง'
+                  : statusFilter === 'flagged'
+                    ? 'นักเรียนที่พบการสลับหน้าจอ'
+                    : 'นักเรียนที่ส่งแล้ว'
+              }}
               <span class="text-[13px] text-gray font-mitr font-normal tabular-nums">
-                ({{ statusFilter === 'missing' ? filteredMissingStudents.length : filteredSubmissions.length }} คน)
+                ({{
+                  statusFilter === 'missing'
+                    ? filteredMissingStudents.length
+                    : statusFilter === 'flagged'
+                      ? flaggedEntries.length
+                      : filteredSubmissions.length
+                }} คน)
               </span>
             </h2>
 
@@ -522,24 +559,86 @@ watch([classroomId, quizId], loadPageData)
 
           <div class="flex flex-wrap gap-1.5">
             <button v-for="f in STATUS_FILTERS" :key="f.key" type="button" @click="statusFilter = f.key"
-              class="px-3.5 py-1.5 rounded-xl border-2 border-dark text-[12.5px] font-bold tabular-nums transition"
-              :class="statusFilter === f.key ? 'bg-dark text-white shadow-offset-xs' : 'bg-white text-dark hover:bg-gray-light'">
+              class="px-3.5 py-1.5 rounded-xl border-2 border-dark text-[12.5px] font-bold tabular-nums transition inline-flex items-center gap-1.5"
+              :class="statusFilter === f.key
+                ? (f.danger ? 'bg-danger text-white shadow-offset-xs' : 'bg-dark text-white shadow-offset-xs')
+                : (f.danger ? 'bg-red-50 text-danger-text hover:bg-red-100' : 'bg-white text-dark hover:bg-gray-light')">
+              <AlertTriangle v-if="f.key === 'flagged' && f.danger" :size="13" :stroke-width="2.5" />
               {{ f.label }}
             </button>
           </div>
 
-          <div v-if="flaggedFocusCount > 0"
-            class="rounded-xl border-2 border-danger bg-red-50 px-3.5 py-2.5 flex items-center gap-2.5 text-[12.5px] text-dark">
-            <AlertTriangle :size="16" :stroke-width="2.5" class="text-danger-text shrink-0" />
-            <span>
-              พบนักเรียนสลับออกจากหน้าข้อสอบระหว่างทำแบบทดสอบ <b class="text-danger-text">{{ flaggedFocusCount }} คน</b>
-              (คลิกที่ชื่อนักเรียนเพื่อดูเวลาและรายละเอียด)
-            </span>
+          <div v-if="flaggedFocusCount > 0 && statusFilter !== 'flagged'"
+            class="rounded-xl border-2 border-danger bg-red-50 px-3.5 py-2.5 flex items-center justify-between gap-2.5 flex-wrap text-[12.5px] text-dark">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <AlertTriangle :size="16" :stroke-width="2.5" class="text-danger-text shrink-0" />
+              <span>
+                พบนักเรียนสลับออกจากหน้าข้อสอบระหว่างทำแบบทดสอบ <b class="text-danger-text">{{ flaggedFocusCount }} คน</b>
+              </span>
+            </div>
+            <button type="button" @click="statusFilter = 'flagged'"
+              class="px-3 py-1 rounded-lg border-2 border-dark bg-white text-danger-text text-[12px] font-bold hover:bg-danger hover:text-white transition shrink-0">
+              ดูเฉพาะกลุ่มนี้
+            </button>
           </div>
         </div>
 
+        <!-- ===== แท็บ: พบสลับหน้าจอ ===== -->
+        <template v-if="statusFilter === 'flagged'">
+          <p v-if="flaggedFocusCount === 0"
+            class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px]">
+            ยังไม่พบนักเรียนที่สลับออกจากหน้าข้อสอบ
+          </p>
+          <p v-else-if="flaggedEntries.length === 0"
+            class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px]">
+            ไม่พบนักเรียนที่ตรงกับ "{{ search }}"
+          </p>
+          <div v-else class="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div v-for="entry in flaggedEntries" :key="entry.studentId"
+              class="bg-white border-3 border-danger rounded-2xl shadow-offset-sm p-4 flex flex-col gap-3">
+              <div class="flex items-center gap-3">
+                <div class="w-10 h-10 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-red-50 flex items-center justify-center font-mali font-bold text-[12px]">
+                  <img v-if="entry.profiles?.img" :src="entry.profiles.img" class="w-full h-full object-cover" alt="" />
+                  <span v-else>{{ getNameInitials(entry.profiles?.name, entry.profiles?.lastname) }}</span>
+                </div>
+                <div class="min-w-0 flex-1">
+                  <p class="font-semibold text-[14px] text-dark truncate">
+                    {{ formatFullName(entry.profiles?.name, entry.profiles?.lastname) }}
+                  </p>
+                  <p class="text-[11.5px] font-bold text-danger-text flex items-center gap-1 flex-wrap">
+                    <AlertTriangle :size="12" :stroke-width="2.5" />
+                    สลับหน้าจอ {{ entry.log.leave_count }} ครั้ง
+                    <span v-if="entry.log.total_away_sec > 0">
+                      · รวม {{ formatAwayDuration(entry.log.total_away_sec) }}
+                    </span>
+                  </p>
+                </div>
+                <button v-if="entry.submission" type="button" @click="openModal(entry.submission)"
+                  class="shrink-0 px-3 py-1.5 rounded-lg border-2 border-dark bg-purple-light text-dark text-[12px] font-bold hover:bg-orange transition">
+                  ดูคำตอบ
+                </button>
+                <span v-else
+                  class="shrink-0 px-2.5 py-1 rounded-lg border-2 border-dark bg-[#fff0d6] text-dark text-[11px] font-bold">
+                  กำลังทำ/ยังไม่ส่ง
+                </span>
+              </div>
+
+              <ul v-if="(entry.log.events || []).length > 0"
+                class="flex flex-col gap-1 bg-red-50/70 border border-danger/30 rounded-xl px-3 py-2 text-[11.5px] text-dark/85 max-h-28 overflow-y-auto">
+                <li v-for="(ev, ei) in entry.log.events" :key="ei" class="flex items-center gap-1.5 flex-wrap">
+                  <span class="font-mono font-bold tabular-nums">{{ formatFocusTime(ev.at) }}</span>
+                  <span>· {{ formatFocusReason(ev.reason) }}</span>
+                  <span v-if="ev.duration_sec" class="text-danger-text font-semibold">
+                    (หายไป {{ formatAwayDuration(ev.duration_sec) }})
+                  </span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </template>
+
         <!-- ===== แท็บ: ยังไม่ส่ง ===== -->
-        <template v-if="statusFilter === 'missing'">
+        <template v-else-if="statusFilter === 'missing'">
           <div v-if="membersLoading || submissionsLoading" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 animate-pulse">
             <div v-for="n in 3" :key="n" class="h-[68px] border-3 border-dark rounded-2xl bg-white" />
           </div>
