@@ -78,15 +78,30 @@ const saveError = ref('')
 const saveSuccess = ref('')
 const pendingEmail = ref('')
 
+const NAME_PREFIXES = ['นาย', 'นางสาว', 'นาง']
+
+function splitPrefix(fullFirstName) {
+    const raw = String(fullFirstName ?? '').trim()
+    const match = raw.match(/^(นางสาว|นาย|นาง)\s*(.*)$/)
+    if (match) return { prefix: match[1], firstName: match[2].trim() }
+    return { prefix: '', firstName: raw }
+}
+
+const editPrefix = ref('')
 const currentName = computed(() => profile.value?.name ?? '')
 const currentLastname = computed(() => profile.value?.lastname ?? '')
 const currentEmail = computed(() => profile.value?.email ?? '')
+
+const composedEditName = computed(() => {
+    const clean = editName.value.trim().replace(/^(?:นางสาว|นาย|นาง)\s*/, '')
+    return clean ? `${editPrefix.value}${clean}` : ''
+})
 
 const isEditing = ref(false)
 
 const nameChanged = computed(
     () =>
-        editName.value.trim() !== currentName.value ||
+        composedEditName.value !== currentName.value ||
         editLastname.value.trim() !== currentLastname.value
 )
 const emailChanged = computed(() => editEmail.value.trim() !== currentEmail.value)
@@ -96,7 +111,8 @@ const emailValid = computed(() => /^\S+@\S+\.\S+$/.test(editEmail.value.trim()))
 
 const nameError = computed(() => {
     if (!isEditing.value) return ''
-    return !editName.value.trim() ? 'กรุณากรอกชื่อ' : ''
+    const clean = editName.value.trim().replace(/^(?:นางสาว|นาย|นาง)\s*/, '')
+    return !clean ? 'กรุณากรอกชื่อ' : ''
 })
 const lastnameError = computed(() => {
     if (!isEditing.value) return ''
@@ -120,7 +136,9 @@ const canSave = computed(
 )
 
 function resetForm() {
-    editName.value = currentName.value
+    const { prefix, firstName } = splitPrefix(currentName.value)
+    editPrefix.value = prefix
+    editName.value = firstName
     editLastname.value = currentLastname.value
     editEmail.value = currentEmail.value
 }
@@ -174,7 +192,7 @@ async function saveProfile() {
     try {
         if (didNameChange) {
             const res = await updateProfile({
-                name: editName.value.trim(),
+                name: composedEditName.value,
                 lastname: editLastname.value.trim(),
             })
             if (res?.error) throw res.error
@@ -548,6 +566,19 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
 
                         <!-- ===== โหมดแก้ไข ===== -->
                         <form v-else class="flex flex-col gap-4" novalidate @submit.prevent="saveProfile" @keydown.esc="onEditEsc">
+
+                            <fieldset>
+                                <legend class="text-[12.5px] font-semibold text-dark">คำนำหน้าชื่อ</legend>
+                                <div class="grid grid-cols-3 gap-2 mt-1.5 max-w-[360px]">
+                                    <label v-for="p in NAME_PREFIXES" :key="p"
+                                        class="flex items-center justify-center gap-1.5 border-2 border-dark rounded-xl py-2 min-h-[42px] cursor-pointer font-semibold text-[13px] transition focus-within:ring-2 focus-within:ring-purple-dark"
+                                        :class="editPrefix === p ? 'bg-purple-light shadow-offset-xs' : 'bg-white hover:bg-gray-light'">
+                                        <input type="radio" name="settings-prefix" :value="p" v-model="editPrefix" class="sr-only" />
+                                        <span>{{ p }}</span>
+                                        <Check v-if="editPrefix === p" :size="13" :stroke-width="3" aria-hidden="true" />
+                                    </label>
+                                </div>
+                            </fieldset>
 
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                                 <div class="flex flex-col gap-1.5">

@@ -16,13 +16,16 @@ import {
     Check,
 } from 'lucide-vue-next'
 import AvatarPicker from '../components/AvatarPicker.vue'
+import AuthDecor from '../components/AuthDecor.vue'
 
 const router = useRouter()
 const { fetchProfile } = useAuth()
 
 // 1 = ฟอร์มข้อมูล, 2 = เลือกอวตาร, 3 = ส่งอีเมลยืนยันแล้ว (เมื่อเปิด Email Confirmation)
 const step = ref(1)
+const NAME_PREFIXES = ['นาย', 'นางสาว', 'นาง']
 const form = ref({
+    prefix: '',
     name: '',
     lastname: '',
     email: '',
@@ -35,7 +38,7 @@ const customAvatarFile = ref(null)
 const customAvatarPreview = ref(null)
 const errorMsg = ref('')
 const confirmedEmail = ref('')
-const fieldErrors = ref({ name: '', lastname: '', email: '', password: '' })
+const fieldErrors = ref({ prefix: '', name: '', lastname: '', email: '', password: '' })
 const loading = ref(false)
 const profileImageBucket = 'profile-images'
 const maxAvatarSize = 5 * 1024 * 1024
@@ -47,9 +50,13 @@ function clearFieldError(field) {
 
 function goToAvatarStep() {
     errorMsg.value = ''
-    fieldErrors.value = { name: '', lastname: '', email: '', password: '' }
+    fieldErrors.value = { prefix: '', name: '', lastname: '', email: '', password: '' }
 
-    if (!form.value.name.trim()) {
+    if (!NAME_PREFIXES.includes(form.value.prefix)) {
+        fieldErrors.value.prefix = 'กรุณาเลือกคำนำหน้าชื่อ'
+    }
+    const cleanFirstName = form.value.name.trim().replace(/^(?:นางสาว|นาย|นาง)\s*/, '')
+    if (!cleanFirstName) {
         fieldErrors.value.name = 'กรุณากรอกชื่อ'
     }
     if (!form.value.lastname.trim()) {
@@ -70,6 +77,7 @@ function goToAvatarStep() {
     }
 
     if (
+        fieldErrors.value.prefix ||
         fieldErrors.value.name ||
         fieldErrors.value.lastname ||
         fieldErrors.value.email ||
@@ -191,7 +199,8 @@ async function handleRegister() {
     errorMsg.value = ''
     loading.value = true
 
-    const trimmedName = form.value.name.trim()
+    const cleanFirstName = form.value.name.trim().replace(/^(?:นางสาว|นาย|นาง)\s*/, '')
+    const trimmedName = `${form.value.prefix}${cleanFirstName}`
     const trimmedLastname = form.value.lastname.trim()
     const trimmedEmail = form.value.email.trim()
     const requestedRole = form.value.role === 'teacher' ? 'teacher' : 'student'
@@ -284,6 +293,7 @@ async function handleRegister() {
         <!-- ========== เนื้อหา ========== -->
         <main
             class="auth-page flex-1 min-h-[calc(100vh-var(--navbar-height))] flex items-start sm:items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
+            <AuthDecor />
             <div
                 class="relative z-10 bg-white border-3 border-dark rounded-2xl shadow-offset max-w-[440px] w-full p-5 sm:p-8">
 
@@ -327,6 +337,25 @@ async function handleRegister() {
 
                     <!-- STEP 1: ฟอร์ม -->
                     <form v-if="step === 1" @submit.prevent="goToAvatarStep" novalidate class="flex flex-col gap-4">
+                        <fieldset>
+                            <legend class="text-[13px] font-semibold text-dark">คำนำหน้าชื่อ</legend>
+                            <div class="grid grid-cols-3 gap-2 mt-1.5">
+                                <label v-for="p in NAME_PREFIXES" :key="p"
+                                    class="flex items-center justify-center gap-1.5 border-2 rounded-xl py-2 min-h-[44px] cursor-pointer font-semibold text-[13.5px] transition focus-within:ring-2 focus-within:ring-purple-dark"
+                                    :class="[
+                                        form.prefix === p ? 'bg-purple-light shadow-offset-xs border-dark' : 'bg-white hover:bg-gray-light',
+                                        fieldErrors.prefix && form.prefix !== p ? 'border-danger' : 'border-dark',
+                                    ]">
+                                    <input type="radio" name="prefix" :value="p" v-model="form.prefix"
+                                        @change="clearFieldError('prefix')" class="sr-only" />
+                                    <span>{{ p }}</span>
+                                    <Check v-if="form.prefix === p" :size="13" :stroke-width="3" aria-hidden="true" />
+                                </label>
+                            </div>
+                            <p v-if="fieldErrors.prefix" id="reg-prefix-err" role="alert"
+                                class="mt-1 text-[12px] text-danger-text font-medium">{{ fieldErrors.prefix }}</p>
+                        </fieldset>
+
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                             <div>
                                 <label for="reg-name" class="block text-[13px] font-semibold text-dark">ชื่อ</label>

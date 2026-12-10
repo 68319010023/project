@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, Eye, EyeOff } from 'lucide-vue-next'
+import AuthDecor from '../components/AuthDecor.vue'
 import { supabase } from '../lib/supabase'
 import { isSafeInternalPath } from '../lib/security'
 import { useAuth } from '../composables/useAuth'
@@ -118,6 +119,7 @@ async function handleLogin() {
         <!-- ========== เนื้อหา ========== -->
         <main
             class="auth-page flex-1 min-h-[calc(100vh-var(--navbar-height))] flex items-start sm:items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
+            <AuthDecor />
             <div
                 class="relative z-10 bg-white border-3 border-dark rounded-2xl shadow-offset max-w-[380px] w-full p-5 sm:p-8">
                 <h1 class="font-mali font-bold text-2xl text-center mb-6 text-dark">เข้าสู่ระบบ</h1>

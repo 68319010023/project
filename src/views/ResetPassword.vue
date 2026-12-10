@@ -4,6 +4,7 @@ import { KeyRound, Check, Eye, EyeOff, ArrowLeft, Loader2 } from 'lucide-vue-nex
 import { supabase } from '../lib/supabase'
 import { MIN_PASSWORD_LENGTH } from '../lib/security'
 import { useAuth } from '../composables/useAuth'
+import AuthDecor from '../components/AuthDecor.vue'
 
 const { user } = useAuth()
 
@@ -151,6 +152,7 @@ async function save() {
         <!-- ========== เนื้อหา ========== -->
         <main
             class="auth-page flex-1 min-h-[calc(100vh-var(--navbar-height))] flex items-start sm:items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
+            <AuthDecor />
             <div
                 class="relative z-10 bg-white border-3 border-dark rounded-2xl shadow-offset max-w-[460px] w-full p-5 sm:p-8">
 

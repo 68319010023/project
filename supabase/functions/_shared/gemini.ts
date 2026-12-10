@@ -2,9 +2,13 @@
 // Multi-Provider AI Gateway พร้อม Auto-Fallback อัตโนมัติ
 // รองรับ: Google Gemini, Groq, OpenRouter, Typhoon (สลับอัตโนมัติเมื่อตัวก่อนหน้าล่ม/ติดโควตา)
 
+export type ChatPart =
+  | { text: string }
+  | { inlineData: { mimeType: string; data: string } };
+
 export type ChatContent = {
   role: "user" | "model";
-  parts: { text: string }[];
+  parts: ChatPart[];
 };
 
 export type AiCallOpts = {
@@ -15,6 +19,7 @@ export type AiCallOpts = {
   json?: boolean;
   temperature?: number;
   thinkingLevel?: string;
+  timeoutMs?: number;
   onTry?: (label: string) => void;
 };
 
@@ -104,7 +109,7 @@ async function requestGeminiRaw(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
     {
       method: "POST",
-      signal: AbortSignal.timeout(22000),
+      signal: AbortSignal.timeout(o.timeoutMs ?? 22000),
       headers: { "Content-Type": "application/json", "x-goog-api-key": apiKey },
       body: JSON.stringify({
         contents: o.contents,
@@ -163,6 +168,12 @@ async function tryGemini(apiKey: string, model: string, o: AiCallOpts): Promise<
   }
 }
 
+function hasInlineData(contents: ChatContent[]): boolean {
+  return contents.some((c) =>
+    (c.parts ?? []).some((p) => "inlineData" in p && !!p.inlineData?.data)
+  );
+}
+
 // ---------- 2. OpenAI-Compatible (Groq / OpenRouter / Typhoon) ----------
 function toOpenAiMessages(o: AiCallOpts) {
   const msgs: { role: "system" | "user" | "assistant"; content: string }[] = [];
@@ -170,7 +181,11 @@ function toOpenAiMessages(o: AiCallOpts) {
     msgs.push({ role: "system", content: o.systemInstruction });
   }
   for (const c of o.contents) {
-    const text = (c.parts ?? []).map((p) => p.text ?? "").join("\n").trim();
+    const text = (c.parts ?? [])
+      .map((p) => ("text" in p ? p.text : ""))
+      .filter(Boolean)
+      .join("\n")
+      .trim();
     if (!text) continue;
     msgs.push({
       role: c.role === "model" ? "assistant" : "user",
@@ -198,7 +213,7 @@ async function requestOpenAiRaw(
 
   const res = await fetch(OPENAI_ENDPOINTS[provider], {
     method: "POST",
-    signal: AbortSignal.timeout(22000),
+    signal: AbortSignal.timeout(o.timeoutMs ?? 22000),
     headers,
     body: JSON.stringify({
       model,
@@ -265,10 +280,14 @@ type Target = {
 function buildFallbackTargets(o: AiCallOpts): Target[] {
   const order = splitEnvList(Deno.env.get("AI_PROVIDER_ORDER"), DEFAULT_PROVIDER_ORDER)
     .map((p) => p.toLowerCase()) as ProviderName[];
+  const multimodal = hasInlineData(o.contents);
 
   const targets: Target[] = [];
 
   for (const provider of order) {
+    // ไฟล์แนบแบบ inlineData (เช่น PDF) รองรับผ่าน Google Gemini โดยตรง
+    if (multimodal && provider !== "gemini") continue;
+
     if (provider === "gemini") {
       const key = o.apiKey || Deno.env.get("GEMINI_API_KEY");
       if (!key) continue;

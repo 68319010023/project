@@ -13,8 +13,6 @@ import {
     Hourglass,
     Menu,
     X,
-    Pause,
-    Play,
     Sparkles,
 } from 'lucide-vue-next'
 
@@ -27,9 +25,6 @@ const statsLoaded = ref(false)
 const statsError = ref(false)
 
 const activeRole = ref('teacher')
-const marqueePaused = ref(false)
-const marqueeHovered = ref(false)
-const isMarqueePaused = computed(() => marqueePaused.value || marqueeHovered.value)
 
 const featureCards = [
     {
@@ -517,37 +512,20 @@ onUnmounted(() => {
                 </div>
             </section>
 
-            <!-- ========== 4. ฟีเจอร์: แถบการ์ดเลื่อนพร้อมปุ่มหยุด/เล่น (WCAG 2.2.2) ========== -->
+            <!-- ========== 4. ฟีเจอร์: แถบการ์ดเลื่อนต่อเนื่อง ========== -->
             <div class="bg-purple-light/40 border-y-3 border-dark">
                 <section id="features" v-reveal class="scroll-mt-[calc(var(--navbar-height)+16px)] py-14 sm:py-20">
-                    <div
-                        class="max-w-[1100px] mx-auto px-4 sm:px-6 flex flex-col sm:flex-row sm:items-end justify-between gap-4 text-left">
-                        <div>
-                            <h2 class="text-[clamp(24px,3vw,32px)] leading-snug text-dark">
-                                ทุกอย่างที่ห้องเรียนต้องใช้ อยู่ในที่เดียว
-                            </h2>
-                            <p class="text-gray text-[14px] sm:text-[15px] mt-2">
-                                ครูจัดการห้องได้ครบ ส่วนนักเรียนมี AI คอยช่วยตลอด
-                            </p>
-                        </div>
-
-                        <button type="button" @click="marqueePaused = !marqueePaused"
-                            :aria-pressed="marqueePaused"
-                            class="self-start sm:self-auto shrink-0 inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl border-2 border-dark bg-white text-dark text-[13px] font-bold shadow-offset-xs hover:bg-gray-light transition">
-                            <Play v-if="marqueePaused" :size="15" :stroke-width="2.5" aria-hidden="true" />
-                            <Pause v-else :size="15" :stroke-width="2.5" aria-hidden="true" />
-                            <span>{{ marqueePaused ? 'เล่นแถบฟีเจอร์ต่อ' : 'หยุดแถบฟีเจอร์' }}</span>
-                        </button>
+                    <div class="max-w-[1100px] mx-auto px-4 sm:px-6 text-center">
+                        <h2 class="text-[clamp(24px,3vw,32px)] leading-snug text-dark">
+                            ทุกอย่างที่ห้องเรียนต้องใช้ อยู่ในที่เดียว
+                        </h2>
+                        <p class="text-gray text-[14px] sm:text-[15px] mt-2">
+                            ครูจัดการห้องได้ครบ ส่วนนักเรียนมี AI คอยช่วยตลอด
+                        </p>
                     </div>
 
-                    <div class="marquee mt-4 overflow-hidden py-10"
-                        aria-label="ฟีเจอร์ของระบบ"
-                        @mouseenter="marqueeHovered = true"
-                        @mouseleave="marqueeHovered = false"
-                        @focusin="marqueeHovered = true"
-                        @focusout="marqueeHovered = false">
-                        <div class="marquee-track flex w-max"
-                            :style="{ animationPlayState: isMarqueePaused ? 'paused' : 'running' }">
+                    <div class="marquee mt-4 overflow-hidden py-10" aria-label="ฟีเจอร์ของระบบ">
+                        <div class="marquee-track flex w-max">
                             <div v-for="n in 2" :key="n"
                                 class="flex items-center gap-12 sm:gap-16 pr-12 sm:pr-16"
                                 :aria-hidden="n === 2 ? 'true' : null">
@@ -556,7 +534,6 @@ onUnmounted(() => {
                                         :style="{
                                             animationDelay: (-i * 1.1) + 's',
                                             animationDuration: (5 + (i % 3)) + 's',
-                                            animationPlayState: isMarqueePaused ? 'paused' : 'running',
                                         }">
                                         <div class="flex items-center gap-4">
                                             <span

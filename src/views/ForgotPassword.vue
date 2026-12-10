@@ -2,6 +2,7 @@
 import { ref, computed, onBeforeUnmount } from 'vue'
 import { Mail, Check, ArrowLeft } from 'lucide-vue-next'
 import { supabase } from '../lib/supabase'
+import AuthDecor from '../components/AuthDecor.vue'
 
 const email = ref('')
 const loading = ref(false)
@@ -119,6 +120,7 @@ function useAnotherEmail() {
         <!-- ========== เนื้อหา ========== -->
         <main
             class="auth-page flex-1 min-h-[calc(100vh-var(--navbar-height))] flex items-start sm:items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
+            <AuthDecor />
             <div
                 class="relative z-10 bg-white border-3 border-dark rounded-2xl shadow-offset max-w-[460px] w-full p-5 sm:p-8">
 

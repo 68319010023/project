@@ -107,32 +107,33 @@
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  background: #edf3f4;
+  /* สมุดกราฟโทนครีมอุ่น — ลายตาราง 28px บางสบายตา */
+  background-color: #faf6ee;
+  background-image:
+    linear-gradient(to right, rgba(26, 26, 26, 0.06) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(26, 26, 26, 0.06) 1px, transparent 1px),
+    radial-gradient(circle at 12% 14%, rgba(232, 213, 242, 0.55), transparent 38%),
+    radial-gradient(circle at 88% 84%, rgba(255, 224, 178, 0.45), transparent 40%);
+  background-size: 28px 28px, 28px 28px, 100% 100%, 100% 100%;
+  background-position: -1px -1px, -1px -1px, 0 0, 0 0;
 }
 
-.auth-page::before {
-  position: absolute;
-  z-index: -1;
-  top: 0;
-  right: 0;
-  left: 0;
-  height: 31%;
-  content: '';
-  background: var(--purple-light);
-  border-bottom: 3px solid var(--dark);
+.auth-sticker-slow {
+  animation: auth-sticker-float 6.5s ease-in-out infinite;
 }
 
-.auth-page::after {
-  position: absolute;
-  z-index: -1;
-  right: -110px;
-  bottom: -105px;
-  width: 250px;
-  height: 250px;
-  content: '';
-  background: var(--orange);
-  border: 3px solid var(--dark);
-  transform: rotate(18deg);
+.auth-sticker-alt {
+  animation: auth-sticker-float-alt 7.5s ease-in-out infinite;
+}
+
+@keyframes auth-sticker-float {
+  0%, 100% { transform: translateY(0) rotate(-6deg); }
+  50% { transform: translateY(-8px) rotate(-4deg); }
+}
+
+@keyframes auth-sticker-float-alt {
+  0%, 100% { transform: translateY(0) rotate(6deg); }
+  50% { transform: translateY(-9px) rotate(8deg); }
 }
 
 .auth-home-link {
@@ -176,10 +177,6 @@
 }
 
 @media (max-width: 640px) {
-  .auth-page::before {
-    height: 24%;
-  }
-
   .auth-home-link {
     top: 16px;
     left: 16px;
@@ -564,7 +561,9 @@
   .float-wrap,
   .mascot-float,
   .mascot-shadow,
-  .mascot-bounce {
+  .mascot-bounce,
+  .auth-sticker-slow,
+  .auth-sticker-alt {
     animation: none !important;
   }
 

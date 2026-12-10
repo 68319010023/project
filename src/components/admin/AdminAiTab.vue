@@ -76,6 +76,7 @@ const FEATURE_LABEL = {
   student_weakness: 'วิเคราะห์จุดอ่อน',
   weakness: 'วิเคราะห์จุดอ่อน',
   tutor_chat: 'แชทติวเตอร์',
+  quiz_import: 'นำเข้าข้อสอบจากไฟล์',
 }
 const featureLabel = (f) => FEATURE_LABEL[f] ?? f ?? 'ไม่ระบุ'
 
