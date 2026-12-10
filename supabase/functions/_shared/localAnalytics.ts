@@ -478,6 +478,12 @@ export function buildFallbackClassroomSummary(
 }
 
 // ---------- ค้นหาคำตอบจากเนื้อหาห้องเรียน (Tutor Chat Fallback) ----------
+export type TutorFallbackAnnouncement = {
+  title: string;
+  content: string | null;
+  attachments: string[];
+};
+
 export type TutorFallbackContext = {
   classroomName: string;
   focusedAssignment: {
@@ -486,13 +492,15 @@ export type TutorFallbackContext = {
     due_date: string | null;
     attachments: string[];
   } | null;
+  focusedAnnouncement?: TutorFallbackAnnouncement | null;
   assignments: {
     title: string;
     description: string | null;
     due_date: string | null;
     attachments: string[];
   }[];
-  quizzes: { title: string; due_date: string | null }[];
+  announcements?: TutorFallbackAnnouncement[];
+  quizzes?: { title: string; due_date: string | null }[];
 };
 
 function tokenizeQuery(text: string): string[] {
@@ -511,6 +519,27 @@ function fmtThaiDue(due: string | null): string {
 }
 
 export function buildFallbackTutorReply(userMessage: string, ctx: TutorFallbackContext): string {
+  const lines: string[] = [
+    "ตอนนี้บริการ AI ภายนอกตอบสนองช้าชั่วคราว ฉันจึงค้นหาข้อมูลที่เกี่ยวข้องจากเนื้อหาในห้องเรียนให้ก่อนครับ:",
+  ];
+
+  // หากกำลังโฟกัสสื่อการสอน/ประกาศชิ้นเดียว ให้แสดงข้อมูลสื่อนั้นตรงๆ
+  if (ctx.focusedAnnouncement) {
+    const ann = ctx.focusedAnnouncement;
+    lines.push("");
+    lines.push(`**สื่อการสอนที่เลือก:** ${ann.title}`);
+    if (ann.content?.trim()) {
+      const body = ann.content.trim();
+      lines.push(`**เนื้อหาจากครู:** ${body.length > 400 ? body.slice(0, 400) + "..." : body}`);
+    }
+    if (ann.attachments.length > 0) {
+      lines.push(`**สื่อ/ไฟล์ประกอบ:** ${ann.attachments.slice(0, 4).join(", ")}`);
+    }
+    lines.push("");
+    lines.push("ลองอ่านรายละเอียดและสื่อประกอบด้านบน หรือส่งคำถามใหม่อีกครั้งในอีกสักครู่เพื่อให้ AI ติวเตอร์ช่วยอธิบายเพิ่มเติมนะครับ");
+    return lines.join("\n");
+  }
+
   const tokens = tokenizeQuery(userMessage);
   const scoredAssignments = ctx.assignments
     .map((a) => {
@@ -524,17 +553,46 @@ export function buildFallbackTutorReply(userMessage: string, ctx: TutorFallbackC
     })
     .sort((a, b) => b.score - a.score);
 
-  const topMatch = scoredAssignments[0]?.score > 0
-    ? scoredAssignments[0].item
-    : ctx.focusedAssignment ?? ctx.assignments[0] ?? null;
+  const scoredAnnouncements = (ctx.announcements ?? [])
+    .map((ann) => {
+      const hay = `${ann.title} ${ann.content ?? ""} ${ann.attachments.join(" ")}`.toLowerCase();
+      let score = 0;
+      for (const t of tokens) {
+        if (hay.includes(t)) score += ann.title.toLowerCase().includes(t) ? 3 : 1;
+      }
+      return { item: ann, score };
+    })
+    .sort((a, b) => b.score - a.score);
 
-  const lines: string[] = [
-    "ตอนนี้บริการ AI ภายนอกตอบสนองช้าชั่วคราว ฉันจึงค้นหาข้อมูลที่เกี่ยวข้องจากเนื้อหาในห้องเรียนให้ก่อนครับ:",
-  ];
+  const bestAssignScore = scoredAssignments[0]?.score ?? 0;
+  const bestAnnScore = scoredAnnouncements[0]?.score ?? 0;
 
-  if (topMatch) {
+  if (ctx.focusedAssignment) {
+    const a = ctx.focusedAssignment;
     lines.push("");
-    lines.push(`**หัวข้อที่เกี่ยวข้อง:** ${topMatch.title} (กำหนดส่ง: ${fmtThaiDue(topMatch.due_date)})`);
+    lines.push(`**การบ้านที่เลือก:** ${a.title} (กำหนดส่ง: ${fmtThaiDue(a.due_date)})`);
+    if (a.description?.trim()) {
+      const desc = a.description.trim();
+      lines.push(`**รายละเอียดจากครู:** ${desc.length > 350 ? desc.slice(0, 350) + "..." : desc}`);
+    }
+    if (a.attachments.length > 0) {
+      lines.push(`**เอกสารประกอบ:** ${a.attachments.slice(0, 4).join(", ")}`);
+    }
+  } else if (bestAnnScore > bestAssignScore && bestAnnScore > 0) {
+    const ann = scoredAnnouncements[0].item;
+    lines.push("");
+    lines.push(`**สื่อการสอนที่เกี่ยวข้อง:** ${ann.title}`);
+    if (ann.content?.trim()) {
+      const body = ann.content.trim();
+      lines.push(`**เนื้อหาจากครู:** ${body.length > 350 ? body.slice(0, 350) + "..." : body}`);
+    }
+    if (ann.attachments.length > 0) {
+      lines.push(`**สื่อ/ไฟล์ประกอบ:** ${ann.attachments.slice(0, 4).join(", ")}`);
+    }
+  } else if (scoredAssignments[0]?.item) {
+    const topMatch = scoredAssignments[0].item;
+    lines.push("");
+    lines.push(`**การบ้านที่เกี่ยวข้อง:** ${topMatch.title} (กำหนดส่ง: ${fmtThaiDue(topMatch.due_date)})`);
     if (topMatch.description?.trim()) {
       const desc = topMatch.description.trim();
       lines.push(`**รายละเอียดจากครู:** ${desc.length > 350 ? desc.slice(0, 350) + "..." : desc}`);
@@ -542,9 +600,14 @@ export function buildFallbackTutorReply(userMessage: string, ctx: TutorFallbackC
     if (topMatch.attachments.length > 0) {
       lines.push(`**เอกสารประกอบ:** ${topMatch.attachments.slice(0, 4).join(", ")}`);
     }
-  } else if (ctx.quizzes.length > 0) {
+  } else if (scoredAnnouncements[0]?.item) {
+    const ann = scoredAnnouncements[0].item;
     lines.push("");
-    lines.push(`**แบบทดสอบในห้อง "${ctx.classroomName}":** ${ctx.quizzes.slice(0, 4).map((q) => q.title).join(", ")}`);
+    lines.push(`**สื่อการสอนในห้อง "${ctx.classroomName}":** ${ann.title}`);
+    if (ann.content?.trim()) {
+      const body = ann.content.trim();
+      lines.push(`**เนื้อหาจากครู:** ${body.length > 350 ? body.slice(0, 350) + "..." : body}`);
+    }
   }
 
   lines.push("");

@@ -12,12 +12,20 @@ const classroomId = computed(() => String(route.params.id || ''))
 const initialAssignmentId = computed(() =>
   typeof route.query.assignment === 'string' ? route.query.assignment : null
 )
+const initialAnnouncementId = computed(() =>
+  typeof route.query.announcement === 'string' ? route.query.announcement : null
+)
 
 const roomColor = computed(() => getClassroomColorById(classroomId.value))
-const { classroom, loading, assignments, loadClassroom, loadAssignments } = useClassroomDetail(classroomId)
+const {
+  classroom, loading,
+  assignments, assignmentsLoading,
+  announcements, announcementsLoading,
+  loadClassroom, loadAssignments, loadAnnouncements,
+} = useClassroomDetail(classroomId)
 
 async function loadData() {
-  await Promise.all([loadClassroom(), loadAssignments()])
+  await Promise.all([loadClassroom(), loadAssignments(), loadAnnouncements()])
 }
 
 onMounted(loadData)
@@ -38,7 +46,7 @@ watch(classroomId, loadData)
       <div class="absolute inset-0 pointer-events-none opacity-[0.12]"
         style="background-image: radial-gradient(#1a1a1a 1.5px, transparent 1.5px); background-size: 18px 18px;" />
 
-      <div class="max-w-[1000px] mx-auto relative flex items-center justify-between gap-3">
+      <div class="max-w-[960px] mx-auto relative flex items-center justify-between gap-3">
         <div class="flex items-center gap-3 min-w-0">
           <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-white flex items-center justify-center shadow-offset-sm -rotate-3">
             <Bot :size="20" :stroke-width="2.5" class="text-dark" />
@@ -61,7 +69,7 @@ watch(classroomId, loadData)
     </div>
 
     <!-- Skeleton loading -->
-    <div v-if="loading" class="max-w-[1000px] mx-auto px-3 sm:px-6 py-4 animate-pulse">
+    <div v-if="loading" class="max-w-[960px] mx-auto px-3 sm:px-6 py-4 animate-pulse">
       <div class="h-[calc(100dvh-var(--navbar-height)-120px)] min-h-[420px] bg-white border-3 border-dark rounded-2xl flex flex-col overflow-hidden">
         <div class="h-16 bg-purple-light/40 border-b-3 border-dark" />
         <div class="flex-1 p-6 space-y-4">
@@ -88,7 +96,11 @@ watch(classroomId, loadData)
       :classroom-id="classroomId"
       :classroom="classroom"
       :assignments="assignments"
+      :assignments-loading="assignmentsLoading"
+      :announcements="announcements"
+      :announcements-loading="announcementsLoading"
       :initial-assignment-id="initialAssignmentId"
+      :initial-announcement-id="initialAnnouncementId"
       :standalone="true" />
   </div>
 </template>

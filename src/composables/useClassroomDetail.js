@@ -15,6 +15,9 @@ export function useClassroomDetail(classroomId) {
   const assignments = ref([])
   const assignmentsLoading = ref(true)
 
+  const announcements = ref([])
+  const announcementsLoading = ref(true)
+
   const submissions = ref([])
   const submissionsLoading = ref(true)
 
@@ -48,6 +51,7 @@ export function useClassroomDetail(classroomId) {
     classroom.value = null
     members.value = []
     assignments.value = []
+    announcements.value = []
     submissions.value = []
     quizzes.value = []
     quizSubmissions.value = []
@@ -209,6 +213,36 @@ export function useClassroomDetail(classroomId) {
       assignments.value = []
     } finally {
       if (version === loadVersion) assignmentsLoading.value = false
+    }
+  }
+
+  async function loadAnnouncements() {
+    const id = getClassroomId()
+    const version = loadVersion
+    announcementsLoading.value = true
+    try {
+      const { data, error } = await supabase
+        .from('classroom_announcements')
+        .select('id, title, content, is_pinned, attachments, created_at')
+        .eq('classroom_id', id)
+        .order('is_pinned', { ascending: false })
+        .order('created_at', { ascending: false })
+
+      if (version !== loadVersion) return
+      if (error) {
+        if (error.code !== '42P01' && error.code !== 'PGRST205') {
+          console.error('loadAnnouncements error:', error)
+        }
+        announcements.value = []
+      } else {
+        announcements.value = data || []
+      }
+    } catch (err) {
+      if (version !== loadVersion) return
+      console.error('loadAnnouncements unexpected error:', err)
+      announcements.value = []
+    } finally {
+      if (version === loadVersion) announcementsLoading.value = false
     }
   }
 
@@ -478,7 +512,7 @@ export function useClassroomDetail(classroomId) {
     resetClassroomState()
     const version = loadVersion
     try {
-      await Promise.all([loadClassroom(), loadMembers(), loadAssignments(), loadQuizzes()])
+      await Promise.all([loadClassroom(), loadMembers(), loadAssignments(), loadQuizzes(), loadAnnouncements()])
       if (version !== loadVersion) return
       await Promise.all([loadSubmissions(), loadQuizSubmissions()])
     } catch (err) {
@@ -689,9 +723,10 @@ export function useClassroomDetail(classroomId) {
     classroom, loading,
     members, membersLoading,
     assignments, assignmentsLoading,
+    announcements, announcementsLoading,
     submissions, submissionsLoading,
     memberCount, assignmentCount, submittedCount, mySubmittedCount, dueSoonCount, upcomingAssignments,
-    loadAll, loadClassroom, loadMembers, loadAssignments, loadSubmissions,
+    loadAll, loadClassroom, loadMembers, loadAssignments, loadAnnouncements, loadSubmissions,
     getSubmissionUrl, formatDate, isLate,
 
     assignmentDetail, assignmentDetailLoading, loadAssignmentDetail,

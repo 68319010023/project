@@ -20,6 +20,7 @@ const {
   classroom, loading,
   members, membersLoading,
   assignments, assignmentsLoading,
+  announcements, announcementsLoading,
   submissions, submissionsLoading,
   quizzes, quizzesLoading,
   quizSubmissions, quizSubmissionsLoading,
@@ -184,6 +185,11 @@ onMounted(async () => {
           :classroom-id="classroomId"
           :classroom="classroom"
           :assignments="assignments"
+          :assignments-loading="assignmentsLoading"
+          :announcements="announcements"
+          :announcements-loading="announcementsLoading"
+          :initial-assignment-id="typeof route.query.assignment === 'string' ? route.query.assignment : null"
+          :initial-announcement-id="typeof route.query.announcement === 'string' ? route.query.announcement : null"
           :active="activeTab === 'tutor'"
         />
       </div>

@@ -9,6 +9,7 @@ import {
   applySentMessages,
   makeTutorStorageKey,
   mergeChatMessages,
+  normalizeTutorFocus,
   readCachedTutorState,
   writeCachedTutorState,
 } from '../lib/tutorChatCache.js'
@@ -44,6 +45,7 @@ function persistSession(session) {
   writeCachedTutorState(getStorage(), session.userId, session.classroomId, {
     messages: session.messages,
     draft: session.draft,
+    selectedFocus: session.selectedFocus,
     selectedAssignmentId: session.selectedAssignmentId,
     clearedAt: session.clearedAt,
   })
@@ -103,6 +105,7 @@ export function getTutorSession(userId, classroomId) {
     classroomId,
     messages: cached.messages,
     draft: cached.draft,
+    selectedFocus: cached.selectedFocus,
     selectedAssignmentId: cached.selectedAssignmentId,
     clearedAt: cached.clearedAt,
     hydrated: false,
@@ -127,10 +130,16 @@ export function setSessionDraft(session, value) {
   persistSession(session)
 }
 
-export function setSessionSelectedAssignment(session, assignmentId) {
+export function setSessionFocus(session, focus) {
   if (!session) return
-  session.selectedAssignmentId = assignmentId || null
+  const normalized = normalizeTutorFocus(focus)
+  session.selectedFocus = normalized
+  session.selectedAssignmentId = normalized?.kind === 'assignment' ? normalized.id : null
   persistSession(session)
+}
+
+export function setSessionSelectedAssignment(session, assignmentId) {
+  setSessionFocus(session, assignmentId ? { kind: 'assignment', id: assignmentId } : null)
 }
 
 export async function loadSessionHistory(session, { force = false } = {}) {
@@ -226,11 +235,13 @@ export async function sendSessionMessage(session, presetText = null) {
   session.messages = [...session.messages, optimistic]
 
   try {
+    const focus = normalizeTutorFocus(session.selectedFocus)
     const { data, error } = await supabase.functions.invoke('tutor-chat', {
       body: {
         classroom_id: session.classroomId,
         message: text,
-        assignment_id: session.selectedAssignmentId || null,
+        assignment_id: focus?.kind === 'assignment' ? focus.id : null,
+        announcement_id: focus?.kind === 'announcement' ? focus.id : null,
       },
     })
 

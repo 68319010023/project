@@ -141,14 +141,23 @@ export function applySentMessages(currentMessages = [], tempId, userMessage, ass
   return sorted.length > maxMessages ? sorted.slice(-maxMessages) : sorted
 }
 
+export function normalizeTutorFocus(raw) {
+  if (!raw || typeof raw !== 'object') return null
+  const kind = raw.kind === 'assignment' || raw.kind === 'announcement' ? raw.kind : null
+  const id = typeof raw.id === 'string' && raw.id.trim() ? raw.id.trim() : null
+  if (!kind || !id) return null
+  return { kind, id }
+}
+
 export function readCachedTutorState(storage, userId, classroomId) {
+  const empty = { messages: [], draft: '', selectedFocus: null, selectedAssignmentId: null, clearedAt: null }
   const key = makeTutorStorageKey(userId, classroomId)
   if (!key || !storage) {
-    return { messages: [], draft: '', selectedAssignmentId: null, clearedAt: null }
+    return empty
   }
   try {
     const raw = storage.getItem(key)
-    if (!raw) return { messages: [], draft: '', selectedAssignmentId: null, clearedAt: null }
+    if (!raw) return empty
     const parsed = JSON.parse(raw)
     const clearedAt = typeof parsed?.clearedAt === 'string' ? parsed.clearedAt : null
     const clearedMs = clearedAt ? toMs(clearedAt) : 0
@@ -157,16 +166,21 @@ export function readCachedTutorState(storage, userId, classroomId) {
       .filter((m) => m && !m.pending && (!clearedMs || toMs(m.created_at) > clearedMs))
       .slice(-MAX_TUTOR_MESSAGES)
 
+    const legacyAssignmentId = typeof parsed?.selectedAssignmentId === 'string' && parsed.selectedAssignmentId.trim()
+      ? parsed.selectedAssignmentId.trim()
+      : null
+    const selectedFocus = normalizeTutorFocus(parsed?.selectedFocus)
+      || (legacyAssignmentId ? { kind: 'assignment', id: legacyAssignmentId } : null)
+
     return {
       messages: sortChronologically(messages),
       draft: typeof parsed?.draft === 'string' ? parsed.draft : '',
-      selectedAssignmentId: typeof parsed?.selectedAssignmentId === 'string' && parsed.selectedAssignmentId
-        ? parsed.selectedAssignmentId
-        : null,
+      selectedFocus,
+      selectedAssignmentId: selectedFocus?.kind === 'assignment' ? selectedFocus.id : null,
       clearedAt,
     }
   } catch {
-    return { messages: [], draft: '', selectedAssignmentId: null, clearedAt: null }
+    return empty
   }
 }
 
@@ -185,10 +199,16 @@ export function writeCachedTutorState(storage, userId, classroomId, state) {
         persisted: Boolean(m.persisted),
       }))
 
+    const normalizedFocus = normalizeTutorFocus(state?.selectedFocus)
+      || (typeof state?.selectedAssignmentId === 'string' && state.selectedAssignmentId.trim()
+        ? { kind: 'assignment', id: state.selectedAssignmentId.trim() }
+        : null)
+
     const payload = {
       messages,
       draft: typeof state?.draft === 'string' ? state.draft : '',
-      selectedAssignmentId: state?.selectedAssignmentId || null,
+      selectedFocus: normalizedFocus,
+      selectedAssignmentId: normalizedFocus?.kind === 'assignment' ? normalizedFocus.id : null,
       clearedAt: state?.clearedAt || null,
       updatedAt: new Date().toISOString(),
     }

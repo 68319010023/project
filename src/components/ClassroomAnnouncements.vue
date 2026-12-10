@@ -253,6 +253,7 @@ async function saveAnnouncement() {
 
   saving.value = true
   const newlyUploaded = []
+  let persisted = false
 
   try {
     const newFiles = formItems.value.filter((i) => i.kind === 'file')
@@ -286,6 +287,7 @@ async function saveAnnouncement() {
         })
         .eq('id', editingId.value)
       if (error) throw error
+      persisted = true
 
       const kept = new Set(finalAttachments.map((a) => a.url))
       const removed = originalStoragePaths.value.filter((p) => !kept.has(p))
@@ -305,16 +307,21 @@ async function saveAnnouncement() {
         .select('id')
         .single()
       if (error) throw error
+      persisted = true
 
-      // แจ้งเตือนนักเรียนในห้อง (ไม่บล็อกถ้าล้มเหลว)
-      supabase.rpc('notify_classroom_announcement', { p_announcement_id: created.id }).catch(() => {})
+      // แจ้งเตือนนักเรียนในห้อง (PostgrestBuilder ไม่มี .catch() จึงใช้ .then(ok, err) แบบไม่บล็อก)
+      supabase
+        .rpc('notify_classroom_announcement', { p_announcement_id: created.id })
+        .then(() => {}, () => {})
       toast.success('โพสต์ประกาศเรียบร้อยแล้ว')
     }
 
     showComposer.value = false
     await loadAnnouncements()
   } catch (err) {
-    await removeStoragePaths(newlyUploaded)
+    if (!persisted) {
+      await removeStoragePaths(newlyUploaded)
+    }
     console.error('saveAnnouncement error:', err)
     formError.value = err?.message || 'บันทึกประกาศไม่สำเร็จ ลองใหม่อีกครั้ง'
   } finally {
@@ -559,17 +566,17 @@ watch(() => props.classroomId, loadAnnouncements)
           </ul>
 
           <div class="flex gap-2">
-            <label class="flex-1 flex items-center justify-center gap-1.5 border-2 border-dashed border-dark rounded-lg py-2.5 text-[13px] font-semibold cursor-pointer hover:bg-gray-light transition"
+            <label class="flex-1 flex items-center justify-center gap-1.5 border-2 border-dashed border-dark rounded-lg px-2.5 py-2.5 text-[13px] font-semibold cursor-pointer hover:bg-gray-light transition"
               :class="formItems.length >= MAX_UPLOAD_ITEMS ? 'opacity-40 pointer-events-none' : ''">
-              <Upload :size="14" :stroke-width="2.5" />
-              แนบไฟล์ (PDF/สไลด์/รูป)
+              <Upload :size="14" :stroke-width="2.5" class="shrink-0" />
+              <span>แนบไฟล์ (PDF/สไลด์/รูป)</span>
               <input type="file" multiple class="sr-only" @change="handleFilesChange" />
             </label>
             <button type="button" @click="showLinkInput = !showLinkInput" :disabled="formItems.length >= MAX_UPLOAD_ITEMS"
-              class="flex-1 flex items-center justify-center gap-1.5 border-2 border-dashed border-dark rounded-lg py-2.5 text-[13px] font-semibold hover:bg-gray-light transition disabled:opacity-40"
+              class="flex-1 flex items-center justify-center gap-1.5 border-2 border-dashed border-dark rounded-lg px-2.5 py-2.5 text-[13px] font-semibold hover:bg-gray-light transition disabled:opacity-40"
               :class="showLinkInput ? 'bg-purple-light' : ''">
-              <Link2 :size="14" :stroke-width="2.5" />
-              แนบลิงก์
+              <Link2 :size="14" :stroke-width="2.5" class="shrink-0" />
+              <span>แนบลิงก์</span>
             </button>
           </div>
 
