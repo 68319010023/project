@@ -136,7 +136,7 @@ onMounted(async () => {
 
       <TabNav v-model:active-tab="activeTab" :tabs="STUDENT_TABS" />
 
-      <div>
+      <main>
         <Overview
           v-if="activeTab === 'overview'"
           :classroom-id="classroomId"
@@ -192,7 +192,7 @@ onMounted(async () => {
           :initial-announcement-id="typeof route.query.announcement === 'string' ? route.query.announcement : null"
           :active="activeTab === 'tutor'"
         />
-      </div>
+      </main>
     </template>
   </div>
 </template>

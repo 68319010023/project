@@ -7,7 +7,7 @@ import { useAuth } from '../composables/useAuth'
 import AuthDecor from '../components/AuthDecor.vue'
 import PasswordStrength from '../components/PasswordStrength.vue'
 
-const { user } = useAuth()
+const { user, passwordRecovery, initialAuthError, clearPasswordRecovery } = useAuth()
 
 // สถานะหน้า:
 // checking = กำลังตรวจลิงก์
@@ -56,32 +56,34 @@ function hasRecoveryParams() {
 onMounted(async () => {
     const combined = `${window.location.hash}${window.location.search}`
 
-    // ลิงก์ที่หมดอายุ/ใช้แล้ว Supabase จะแนบ error มาใน URL
-    if (/error(_code|_description)?=/i.test(combined)) {
+    // ลิงก์ที่หมดอายุ/ใช้แล้ว Supabase จะแนบ error มาใน URL (รวมถึงกรณีที่ supabase-js ล้าง URL ไปก่อนหน้านี้แล้ว)
+    if (initialAuthError.value || /error(_code|_description)?=/i.test(combined)) {
+        clearPasswordRecovery()
         state.value = 'invalid'
         return
     }
 
-    const fromRecoveryUrl = hasRecoveryParams()
+    const fromRecoveryUrl = passwordRecovery.value || hasRecoveryParams()
 
     // เหตุการณ์ PASSWORD_RECOVERY ยิงตอน supabase-js อ่านลิงก์เสร็จ
     const { data } = supabase.auth.onAuthStateChange((event) => {
         if (event === 'PASSWORD_RECOVERY') {
             clearTimeout(timeoutId)
+            passwordRecovery.value = true
             state.value = 'ready'
         }
     })
     subscription = data.subscription
 
-    // ตรวจสอบ session ปัจจุบัน: ยอมให้เข้าสู่โหมดตั้งรหัสใหม่เฉพาะเมื่อมี recovery params ใน URL
-    // เพื่อกันผู้ใช้ที่ล็อกอินปกติแล้วพิมพ์ /reset-password เองโดยไม่มีลิงก์กู้คืน
+    // ตรวจสอบ session ปัจจุบัน: ยอมให้เข้าสู่โหมดตั้งรหัสใหม่เมื่อมาจาก recovery flow จริง
+    // (ตรวจทั้งธง passwordRecovery ที่จับไว้ก่อน initAuth ล้าง URL และ params ใน URL ปัจจุบัน)
     const { data: sessionData } = await supabase.auth.getSession()
     if (sessionData?.session) {
-        if (fromRecoveryUrl && state.value === 'checking') {
+        if ((fromRecoveryUrl || passwordRecovery.value) && state.value === 'checking') {
             state.value = 'ready'
             return
         }
-        if (!fromRecoveryUrl && state.value === 'checking') {
+        if (!fromRecoveryUrl && !passwordRecovery.value && state.value === 'checking') {
             state.value = 'signed-in'
             return
         }
@@ -91,7 +93,7 @@ onMounted(async () => {
     const waitMs = fromRecoveryUrl ? 6000 : 2500
     timeoutId = setTimeout(() => {
         if (state.value === 'checking') {
-            state.value = user.value ? 'signed-in' : 'invalid'
+            state.value = user.value && !passwordRecovery.value ? 'signed-in' : 'invalid'
         }
     }, waitMs)
 })
@@ -112,6 +114,7 @@ async function save() {
         if (error) throw error
 
         // ออกจากเซสชันกู้คืนรหัสผ่าน แล้วให้เข้าสู่ระบบด้วยรหัสใหม่
+        clearPasswordRecovery()
         await supabase.auth.signOut()
         state.value = 'done'
     } catch (err) {
@@ -258,7 +261,7 @@ async function save() {
                         </p>
 
                         <button type="submit" :disabled="!canSave"
-                            class="mt-1 px-6 py-3 min-h-[44px] rounded-xl border-2 border-dark bg-orange text-dark font-bold shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0">
+                            class="mt-1 px-6 py-3 min-h-[44px] rounded-xl border-2 border-dark bg-orange text-dark font-bold shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition disabled:opacity-55 disabled:shadow-none disabled:hover:translate-y-0">
                             {{ saving ? 'กำลังบันทึก...' : 'บันทึกรหัสผ่านใหม่' }}
                         </button>
                     </form>

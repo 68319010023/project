@@ -739,7 +739,7 @@ onUnmounted(() => {
         </main>
 
         <!-- ========== FOOTER ========== -->
-        <footer class="bg-nav border-t-4 border-purple text-gray-200 px-4 sm:px-6 pt-10 pb-6">
+        <footer class="bg-nav border-t-4 border-purple text-gray-200 px-4 sm:px-6 pt-10 pb-20 sm:pb-6">
             <div class="max-w-[1100px] mx-auto grid grid-cols-1 sm:grid-cols-2 md:grid-cols-[1.4fr_1fr_1fr] gap-8 text-left">
 
                 <div>

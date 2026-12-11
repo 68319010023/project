@@ -186,6 +186,7 @@ async function handleDeleteConfirm() {
 
       <TabNav v-model:active-tab="activeTab" :tabs="TEACHER_TABS" />
 
+      <main>
       <Overview v-if="activeTab === 'overview'" :classroom-id="classroomId" :member-count="memberCount"
         :assignments="assignments" :submissions="submissions" :quizzes="quizzes" :quiz-submissions="quizSubmissions"
         :loading="loading || membersLoading || assignmentsLoading || submissionsLoading || quizzesLoading || quizSubmissionsLoading"
@@ -218,6 +219,7 @@ async function handleDeleteConfirm() {
         :submission-count="submittedCount"
         :latest-activity-at="latestActivityAt"
       />
+      </main>
     </template>
 
     <EditClassroomModal v-if="showEditModal && classroomForModal" :classroom="classroomForModal"

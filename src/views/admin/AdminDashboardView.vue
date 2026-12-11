@@ -66,7 +66,7 @@ onMounted(() => {
         <div class="relative">
           <nav
             aria-label="เมนูผู้ดูแลระบบ"
-            class="bg-white border-3 border-dark rounded-2xl shadow-offset p-2 flex flex-row lg:flex-col gap-1 overflow-x-auto lg:overflow-visible"
+            class="no-scrollbar bg-white border-3 border-dark rounded-2xl shadow-offset p-2 flex flex-row lg:flex-col gap-1 overflow-x-auto lg:overflow-visible"
           >
             <button
               v-for="t in tabs"

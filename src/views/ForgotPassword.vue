@@ -153,7 +153,7 @@ function useAnotherEmail() {
                         </p>
 
                         <button type="submit" :disabled="loading || !email.trim() || isCoolingDownForCurrent"
-                            class="px-6 py-3 min-h-[44px] rounded-xl border-2 border-dark bg-orange text-dark font-bold shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0">
+                            class="px-6 py-3 min-h-[44px] rounded-xl border-2 border-dark bg-orange text-dark font-bold shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition disabled:opacity-55 disabled:shadow-none disabled:hover:translate-y-0">
                             {{
                                 loading
                                     ? 'กำลังส่ง...'
@@ -183,7 +183,7 @@ function useAnotherEmail() {
                     </p>
 
                     <button type="button" @click="sendLink" :disabled="loading || cooldown > 0"
-                        class="px-6 py-3 min-h-[44px] rounded-xl border-2 border-dark bg-white text-dark font-bold shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-40 disabled:shadow-none disabled:hover:translate-y-0 tabular-nums">
+                        class="px-6 py-3 min-h-[44px] rounded-xl border-2 border-dark bg-white text-dark font-bold shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-55 disabled:shadow-none disabled:hover:translate-y-0 tabular-nums">
                         {{ loading ? 'กำลังส่ง...' : cooldown > 0 ? `ส่งอีกครั้งได้ใน ${cooldown} วินาที` : 'ส่งลิงก์อีกครั้ง' }}
                     </button>
 

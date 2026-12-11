@@ -2,11 +2,33 @@
 import { ref } from 'vue'
 import { supabase } from '../lib/supabase'
 
+const RECOVERY_HASH_OR_QUERY_RE = /(?:^|[#&?])(?:type=recovery|access_token=|code=|token_hash=)/i
+const RECOVERY_TYPE_RE = /(?:^|[#&?])type=recovery(?:&|$)/i
+const AUTH_ERROR_RE = /(?:^|[#&?])error(?:_code|_description)?=/i
+
+// เก็บสัญญาณลิงก์กู้คืนรหัสผ่านตั้งแต่ตอนโหลดโมดูล ก่อน supabase-js จะล้าง hash/query ออกจาก URL
+const initialLocationStr =
+    typeof window !== 'undefined' ? `${window.location.hash}${window.location.search}` : ''
+const initialPath =
+    typeof window !== 'undefined' ? window.location.pathname : ''
+
+const initialAuthError = ref(initialPath === '/reset-password' && AUTH_ERROR_RE.test(initialLocationStr))
+const passwordRecovery = ref(
+    !initialAuthError.value &&
+    (RECOVERY_TYPE_RE.test(initialLocationStr) ||
+        (initialPath === '/reset-password' && RECOVERY_HASH_OR_QUERY_RE.test(initialLocationStr)))
+)
+
 const user = ref(null)      // auth.users session
 const profile = ref(null)   // profiles row (name, lastname, role, img, ...)
 const loading = ref(true)
 let initialized = false
 let profileRequestId = 0
+
+function clearPasswordRecovery() {
+    passwordRecovery.value = false
+    initialAuthError.value = false
+}
 
 async function fetchProfile(userId) {
     const requestId = ++profileRequestId
@@ -35,6 +57,32 @@ async function initAuth() {
     if (initialized) return
     initialized = true
 
+    // ผูก listener ก่อน getSession() เพื่อให้จับอีเวนต์ PASSWORD_RECOVERY ทันเสมอ
+    // ห้าม async/await เรียก Supabase ตรงๆ ใน callback นี้ (เสี่ยง deadlock)
+    supabase.auth.onAuthStateChange((event, session) => {
+        if (event === 'PASSWORD_RECOVERY') {
+            passwordRecovery.value = true
+        } else if (event === 'SIGNED_OUT') {
+            passwordRecovery.value = false
+        }
+
+        user.value = session?.user ?? null
+
+        if (!session?.user) {
+            profile.value = null
+            return
+        }
+
+        // ระหว่าง initAuth กำลังโหลด session/profile รอบแรก หรือ token แค่ต่ออายุ ไม่ต้องดึงซ้ำ
+        if (loading.value || event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return
+
+        // กลับมาที่แท็บแล้ว SIGNED_IN ยิงซ้ำ ทั้งที่เป็นคนเดิมและโหลดแล้ว
+        if (event === 'SIGNED_IN' && profile.value?.id === session.user.id) return
+
+        const userId = session.user.id
+        setTimeout(() => fetchProfile(userId), 0)
+    })
+
     try {
         const { data: { session }, error: sessionError } = await supabase.auth.getSession()
 
@@ -53,25 +101,6 @@ async function initAuth() {
     } finally {
         loading.value = false
     }
-
-    // ห้าม async/await เรียก Supabase ตรงๆ ใน callback นี้ (เสี่ยง deadlock)
-    supabase.auth.onAuthStateChange((event, session) => {
-        user.value = session?.user ?? null
-
-        if (!session?.user) {
-            profile.value = null
-            return
-        }
-
-        // ดึงโปรไฟล์แล้วใน initAuth / token แค่ต่ออายุ ไม่ต้องดึงซ้ำ
-        if (event === 'INITIAL_SESSION' || event === 'TOKEN_REFRESHED') return
-
-        // กลับมาที่แท็บแล้ว SIGNED_IN ยิงซ้ำ ทั้งที่เป็นคนเดิมและโหลดแล้ว
-        if (event === 'SIGNED_IN' && profile.value?.id === session.user.id) return
-
-        const userId = session.user.id
-        setTimeout(() => fetchProfile(userId), 0)
-    })
 }
 
 async function signOut() {
@@ -83,6 +112,7 @@ async function signOut() {
     } catch (err) {
         console.error('signOut unexpected error:', err)
     } finally {
+        passwordRecovery.value = false
         user.value = null
         profile.value = null
         loading.value = false
@@ -129,5 +159,16 @@ async function updateProfile(updates) {
 }
 
 export function useAuth() {
-    return { user, profile, loading, initAuth, fetchProfile, signOut, updateProfile }
+    return {
+        user,
+        profile,
+        loading,
+        passwordRecovery,
+        initialAuthError,
+        clearPasswordRecovery,
+        initAuth,
+        fetchProfile,
+        signOut,
+        updateProfile,
+    }
 }

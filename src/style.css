@@ -210,7 +210,9 @@ html[data-theme="midnight"] .bg-gray-100 {
 }
 
 html[data-theme="midnight"] .bg-gray-200,
-html[data-theme="midnight"] .bg-gray-300 {
+html[data-theme="midnight"] .bg-gray-300,
+html[data-theme="midnight"] .bg-stone-200,
+html[data-theme="midnight"] .bg-stone-300 {
   background-color: #334155;
 }
 
@@ -292,6 +294,12 @@ html[data-theme="midnight"] textarea::placeholder {
     color: var(--dark);
   }
 
+  /* ซ่อนปุ่มแสดงรหัสผ่านซ้ำของ Microsoft Edge */
+  input[type="password"]::-ms-reveal,
+  input[type="password"]::-ms-clear {
+    display: none;
+  }
+
   /* Consistent Neubrutalist keyboard focus indicator */
   *:focus-visible {
     outline: 3px solid var(--purple-dark);
@@ -306,6 +314,14 @@ html[data-theme="midnight"] textarea::placeholder {
 }
 
 @layer utilities {
+  .no-scrollbar {
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+  }
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+
   .text-outline {
     color: #fff;
     -webkit-text-fill-color: #fff;
@@ -398,6 +414,17 @@ html[data-theme="midnight"] .tutor-canvas {
 
 .tutor-scroll::-webkit-scrollbar-thumb:hover {
   background-color: rgb(var(--border-rgb) / 0.45);
+}
+
+/* ซ่อนลูกศร native ของ select ที่ใช้ไอคอนลูกศรกำหนดเอง */
+select.appearance-none {
+  -webkit-appearance: none !important;
+  -moz-appearance: none !important;
+  appearance: none !important;
+  background-image: none !important;
+}
+select.appearance-none::-ms-expand {
+  display: none;
 }
 
 .auth-page {

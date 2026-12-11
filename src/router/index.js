@@ -215,9 +215,14 @@ async function fetchProfileWithRetry(fetchProfile, userId) {
 const TEACHER_REQUEST_OPEN = ['pending', 'rejected']
 
 router.beforeEach(async (to, from) => {
-    const { user, profile, loading, fetchProfile } = useAuth()
+    const { user, profile, loading, passwordRecovery, fetchProfile } = useAuth()
 
     await waitUntilAuthReady(loading)
+
+    // หากผู้ใช้เพิ่งคลิกลิงก์รีเซ็ตรหัสผ่านแล้ว Supabase ส่งมาที่หน้าแรก (/) ให้พาไปหน้าตั้งรหัสผ่านใหม่ทันที
+    if (passwordRecovery.value && to.name === 'landing') {
+        return { name: 'reset-password' }
+    }
 
     const isLoggedIn = !!user.value
 

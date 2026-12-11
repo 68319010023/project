@@ -34,6 +34,7 @@ import AppNavbar from '../components/AppNavbar.vue'
 import LogoutModal from '../components/LogoutModal.vue'
 import AvatarModal from '../components/AvatarModal.vue'
 import BaseModal from '../components/BaseModal.vue'
+import PasswordStrength from '../components/PasswordStrength.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -469,7 +470,7 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
             <!-- ============ Sidebar หมวดตั้งค่า ============ -->
             <aside class="w-full lg:w-[240px] shrink-0">
                 <nav aria-label="หมวดการตั้งค่า"
-                    class="bg-white border-3 border-dark rounded-2xl shadow-offset p-2
+                    class="no-scrollbar bg-white border-3 border-dark rounded-2xl shadow-offset p-2
                            flex flex-row lg:flex-col gap-1 overflow-x-auto lg:overflow-visible">
 
                     <button v-for="t in tabs" :key="t.key" type="button" @click="selectTab(t.key)"
@@ -833,6 +834,7 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                                 <input id="pw-new" v-model="pwNew"
                                     :type="showNewPw ? 'text' : 'password'"
                                     autocomplete="new-password"
+                                    spellcheck="false"
                                     :aria-invalid="!!pwNewError"
                                     :aria-describedby="pwNewError ? 'pw-new-err' : undefined"
                                     :class="[inputBaseClass, 'pr-11', pwNewError ? 'border-danger' : 'border-dark']" />
@@ -846,6 +848,7 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                             </div>
                             <p v-if="pwNewError" id="pw-new-err" role="alert"
                                 class="text-[12px] text-danger-text font-medium">{{ pwNewError }}</p>
+                            <PasswordStrength :value="pwNew" />
                         </div>
 
                         <div class="flex flex-col gap-1.5">
@@ -854,6 +857,7 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                                 <input id="pw-confirm" v-model="pwConfirm"
                                     :type="showConfirmPw ? 'text' : 'password'"
                                     autocomplete="new-password"
+                                    spellcheck="false"
                                     :aria-invalid="!!pwConfirmError"
                                     :aria-describedby="pwConfirmError ? 'pw-confirm-err' : undefined"
                                     :class="[inputBaseClass, 'pr-11', pwConfirmError ? 'border-danger' : 'border-dark']" />
@@ -867,6 +871,11 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                             </div>
                             <p v-if="pwConfirmError" id="pw-confirm-err" role="alert"
                                 class="text-[12px] text-danger-text font-medium">{{ pwConfirmError }}</p>
+                            <p v-else-if="pwConfirm && pwNew && pwNew === pwConfirm"
+                                class="inline-flex items-center gap-1 text-[12px] text-green-dark font-medium">
+                                <Check :size="13" :stroke-width="3" aria-hidden="true" />
+                                รหัสผ่านตรงกัน
+                            </p>
                         </div>
 
                         <div role="alert" v-if="pwError"

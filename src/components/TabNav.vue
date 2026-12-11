@@ -53,7 +53,7 @@ function onKeydown(event, index) {
       <div
         role="tablist"
         aria-orientation="horizontal"
-        class="px-3 sm:px-6 flex gap-1.5 overflow-x-auto overflow-y-hidden scroll-smooth"
+        class="no-scrollbar px-3 sm:px-6 flex gap-1.5 overflow-x-auto overflow-y-hidden scroll-smooth"
       >
         <button
           v-for="(tab, index) in tabs"
