@@ -16,9 +16,33 @@ import {
     ChevronDown,
     Palette,
     RotateCcw,
+    SlidersHorizontal,
+    Sun,
+    Moon,
+    X,
+    Save,
+    Type,
+    Sparkles,
+    Volume2,
+    VolumeX,
+    Laptop,
+    Clock,
+    MailCheck,
 } from 'lucide-vue-next'
 import { supabase } from '../lib/supabase'
 import { MIN_PASSWORD_LENGTH } from '../lib/security'
+import {
+    CUSTOM_THEME_ID,
+    DEFAULT_CUSTOM_THEME,
+    CUSTOM_THEME_STARTERS,
+    isValidHexColor,
+} from '../lib/themes'
+import {
+    FONT_SCALE_OPTIONS,
+    getNotificationCategoriesForRole,
+    isNotificationCategoryEnabled,
+    playNotificationChime,
+} from '../lib/userPreferences'
 import {
     NAME_PREFIXES,
     splitNamePrefix,
@@ -38,19 +62,242 @@ import PasswordStrength from '../components/PasswordStrength.vue'
 
 const route = useRoute()
 const router = useRouter()
-const { profile, updateProfile } = useAuth()
-const { themes, themeId, currentTheme, isDefaultTheme, setTheme, resetTheme } = useTheme()
+const { user, profile, updateProfile, signOut } = useAuth()
+const {
+    themes,
+    themeId,
+    customTheme,
+    customThemeMeta,
+    hasSavedCustom,
+    displayPrefs,
+    notifPrefs,
+    syncingTheme,
+    currentTheme,
+    isDefaultTheme,
+    saveThemeSelection,
+    previewCustomTheme,
+    cancelCustomPreview,
+    saveCustomTheme,
+    saveDisplayPrefs,
+    saveNotifPrefs,
+    resetThemeAndSync,
+} = useTheme()
 
-function handleSelectTheme(id) {
-    if (id === themeId.value) return
-    const meta = setTheme(id)
-    toast.success(`เปลี่ยนเป็นธีม "${meta.shortName}" แล้ว`)
+const showCustomEditor = ref(false)
+const customDraft = ref({ ...DEFAULT_CUSTOM_THEME })
+const hexInputs = ref({
+    nav: DEFAULT_CUSTOM_THEME.nav,
+    bg: DEFAULT_CUSTOM_THEME.bg,
+    primary: DEFAULT_CUSTOM_THEME.primary,
+    accent: DEFAULT_CUSTOM_THEME.accent,
+})
+
+const CUSTOM_COLOR_FIELDS = [
+    { key: 'nav', label: 'แถบนำทาง (Navbar)', hint: 'สีแถบเมนูด้านบนและแถบแท็บ' },
+    { key: 'bg', label: 'สีพื้นหลัง', hint: 'พื้นหลังหน้าเว็บและโทนการ์ด' },
+    { key: 'primary', label: 'สีหลัก (Primary)', hint: 'แบนเนอร์ แท็บที่เลือก และไฮไลต์' },
+    { key: 'accent', label: 'สีปุ่มหลัก (Accent)', hint: 'ปุ่มกดสำคัญและจุดเด่น' },
+]
+
+function syncHexInputsFromDraft(draft) {
+    hexInputs.value = {
+        nav: draft.nav,
+        bg: draft.bg,
+        primary: draft.primary,
+        accent: draft.accent,
+    }
 }
 
-function handleResetTheme() {
+function openCustomEditor() {
+    customDraft.value = { ...customTheme.value }
+    syncHexInputsFromDraft(customDraft.value)
+    showCustomEditor.value = true
+    previewCustomTheme(customDraft.value)
+}
+
+function closeCustomEditor() {
+    showCustomEditor.value = false
+    cancelCustomPreview()
+}
+
+function updateDraftColor(key, hex) {
+    customDraft.value = { ...customDraft.value, [key]: hex }
+    hexInputs.value = { ...hexInputs.value, [key]: hex }
+    previewCustomTheme(customDraft.value)
+}
+
+function onHexInput(key, rawValue) {
+    const cleaned = String(rawValue || '').trim()
+    hexInputs.value = { ...hexInputs.value, [key]: cleaned }
+    const withHash = cleaned.startsWith('#') ? cleaned : `#${cleaned}`
+    if (isValidHexColor(withHash)) {
+        customDraft.value = { ...customDraft.value, [key]: withHash.toLowerCase() }
+        previewCustomTheme(customDraft.value)
+    }
+}
+
+function setCustomMode(mode) {
+    if (customDraft.value.mode === mode) return
+    const next = {
+        ...customDraft.value,
+        mode,
+        ...(mode === 'dark'
+            ? { nav: '#0b1120', bg: '#111827' }
+            : { nav: '#2d1b4e', bg: '#f4eefc' }),
+    }
+    customDraft.value = next
+    syncHexInputsFromDraft(next)
+    previewCustomTheme(next)
+}
+
+function applyCustomStarter(starter) {
+    const next = {
+        mode: starter.mode,
+        nav: starter.nav,
+        bg: starter.bg,
+        primary: starter.primary,
+        accent: starter.accent,
+    }
+    customDraft.value = next
+    syncHexInputsFromDraft(next)
+    previewCustomTheme(next)
+}
+
+function resetCustomDraft() {
+    customDraft.value = { ...DEFAULT_CUSTOM_THEME }
+    syncHexInputsFromDraft(customDraft.value)
+    previewCustomTheme(customDraft.value)
+}
+
+async function handleSaveCustomTheme() {
+    if (syncingTheme.value) return
+    const res = await saveCustomTheme(customDraft.value, user.value?.id)
+    showCustomEditor.value = false
+    if (res.synced) {
+        toast.success('บันทึก "ธีมของฉัน" ลงบัญชีเรียบร้อยแล้ว (ซิงก์ทุกอุปกรณ์)')
+    } else if (res.missingColumn) {
+        toast.success('บันทึก "ธีมของฉัน" บนเครื่องนี้แล้ว (รัน SQL user_theme_config.sql เพื่อซิงก์ข้ามเครื่อง)')
+    } else {
+        toast.success('บันทึก "ธีมของฉัน" เรียบร้อยแล้ว')
+    }
+}
+
+async function handleClickCustomCard() {
+    if (!hasSavedCustom.value) {
+        openCustomEditor()
+        return
+    }
+    if (showCustomEditor.value) {
+        closeCustomEditor()
+    }
+    if (themeId.value === CUSTOM_THEME_ID) return
+    const res = await saveThemeSelection(CUSTOM_THEME_ID, user.value?.id)
+    toast.success(`เปลี่ยนเป็นธีม "${res.meta.shortName}" แล้ว`)
+}
+
+async function handleSelectTheme(id) {
+    if (showCustomEditor.value) {
+        closeCustomEditor()
+    }
+    if (id === themeId.value) return
+    const res = await saveThemeSelection(id, user.value?.id)
+    toast.success(`เปลี่ยนเป็นธีม "${res.meta.shortName}" แล้ว`)
+}
+
+async function handleResetTheme() {
+    if (showCustomEditor.value) {
+        closeCustomEditor()
+    }
     if (isDefaultTheme.value) return
-    const meta = resetTheme()
-    toast.success(`คืนค่าเป็นธีมเริ่มต้น (${meta.shortName}) แล้ว`)
+    const res = await resetThemeAndSync(user.value?.id)
+    toast.success(`คืนค่าเป็นธีมเริ่มต้น (${res.meta.shortName}) แล้ว`)
+}
+
+// ============ การแสดงผลเพื่อการอ่าน (ขนาดตัวอักษร + ลดแอนิเมชัน) ============
+async function handleSelectFontScale(scaleId) {
+    if (displayPrefs.value.fontScale === scaleId) return
+    await saveDisplayPrefs({ fontScale: scaleId }, user.value?.id)
+    const found = FONT_SCALE_OPTIONS.find((o) => o.id === scaleId)
+    toast.success(`ปรับขนาดตัวอักษรเป็น "${found?.label || scaleId}" แล้ว`)
+}
+
+async function handleToggleReduceMotion() {
+    const next = !displayPrefs.value.reduceMotion
+    await saveDisplayPrefs({ reduceMotion: next }, user.value?.id)
+    toast.success(next ? 'เปิดโหมดลดแอนิเมชันแล้ว' : 'ปิดโหมดลดแอนิเมชันแล้ว')
+}
+
+// ============ ความปลอดภัยเพิ่มเติม (สถานะบัญชี + ออกจากระบบทุกอุปกรณ์) ============
+const showGlobalLogoutModal = ref(false)
+const loggingOutAll = ref(false)
+
+function formatThaiDateTime(iso) {
+    if (!iso) return '-'
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return '-'
+    return d.toLocaleDateString('th-TH', {
+        day: 'numeric',
+        month: 'short',
+        year: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+    })
+}
+
+const lastSignInText = computed(() => formatThaiDateTime(user.value?.last_sign_in_at))
+const accountCreatedText = computed(() => {
+    const iso = user.value?.created_at
+    if (!iso) return '-'
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return '-'
+    return d.toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: 'numeric' })
+})
+const emailVerified = computed(() => Boolean(user.value?.email_confirmed_at))
+
+async function confirmGlobalSignOut() {
+    if (loggingOutAll.value) return
+    loggingOutAll.value = true
+    try {
+        await signOut('global')
+        showGlobalLogoutModal.value = false
+        toast.success('ออกจากระบบทุกอุปกรณ์เรียบร้อยแล้ว')
+        router.replace('/login')
+    } finally {
+        loggingOutAll.value = false
+    }
+}
+
+// ============ การแจ้งเตือน: เสียง + แยกประเภทตามบทบาท ============
+const roleNotifCategories = computed(() => getNotificationCategoriesForRole(profile.value?.role || 'student'))
+
+function isCategoryOn(key) {
+    return isNotificationCategoryEnabled(key, notifPrefs.value)
+}
+
+async function handleToggleNotifSound() {
+    const next = !notifPrefs.value.sound
+    await saveNotifPrefs({ sound: next }, user.value?.id)
+    if (next) playNotificationChime()
+    toast.success(next ? 'เปิดเสียงแจ้งเตือนแล้ว' : 'ปิดเสียงแจ้งเตือนแล้ว')
+}
+
+function handleTestSound() {
+    const ok = playNotificationChime()
+    if (!ok) {
+        toast.error('เบราว์เซอร์นี้ไม่รองรับการเล่นเสียงแจ้งเตือน')
+    }
+}
+
+async function handleToggleNotifCategory(key) {
+    const current = Array.isArray(notifPrefs.value.mutedCategories) ? notifPrefs.value.mutedCategories : []
+    const isMuted = current.includes(key)
+    const nextMuted = isMuted ? current.filter((k) => k !== key) : [...current, key]
+    await saveNotifPrefs({ mutedCategories: nextMuted }, user.value?.id)
+    const cat = roleNotifCategories.value.find((c) => c.key === key)
+    if (cat) {
+        toast.success(isMuted ? `เปิดแจ้งเตือน "${cat.label}" แล้ว` : `ปิดแจ้งเตือน "${cat.label}" แล้ว`)
+    }
 }
 
 const isAdmin = computed(() => profile.value?.role === 'admin')
@@ -79,9 +326,9 @@ const breadcrumb = computed(() =>
 // ============ หมวดใน sidebar (เก็บหมวดที่เปิดอยู่ใน URL: /settings?tab=...) ============
 const tabs = [
     { key: 'account', label: 'บัญชี', icon: User, desc: 'แก้ไขรูปโปรไฟล์ ชื่อ และอีเมลของบัญชี' },
-    { key: 'theme', label: 'ธีมสี', icon: Palette, desc: 'เลือกโทนสีของเว็บไซต์ให้สบายตาและเข้ากับสไตล์การใช้งานของคุณ' },
-    { key: 'security', label: 'ความปลอดภัย', icon: ShieldCheck, desc: 'เปลี่ยนรหัสผ่านของบัญชี' },
-    { key: 'notifications', label: 'การแจ้งเตือน', icon: Bell, desc: 'เลือกว่าจะรับการแจ้งเตือนหรือไม่' },
+    { key: 'theme', label: 'ธีมและการแสดงผล', icon: Palette, desc: 'เลือกโทนสี ปรับขนาดตัวอักษร และการเคลื่อนไหวให้เหมาะกับสายตาของคุณ' },
+    { key: 'security', label: 'ความปลอดภัย', icon: ShieldCheck, desc: 'ดูสถานะการเข้าสู่ระบบ เปลี่ยนรหัสผ่าน และจัดการเซสชันอุปกรณ์' },
+    { key: 'notifications', label: 'การแจ้งเตือน', icon: Bell, desc: 'ตั้งค่าเสียงและเลือกประเภทการแจ้งเตือนที่ต้องการรับ' },
     { key: 'help', label: 'ความช่วยเหลือ', icon: MessageCircle, desc: 'พบปัญหาการใช้งาน แจ้งทีมงานได้' },
 ]
 
@@ -452,6 +699,15 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
     window.removeEventListener('beforeunload', onBeforeUnload)
+    if (showCustomEditor.value) {
+        cancelCustomPreview()
+    }
+})
+
+watch(activeTab, (tab) => {
+    if (tab !== 'theme' && showCustomEditor.value) {
+        closeCustomEditor()
+    }
 })
 
 // ============ ออกจากระบบ (ตัว modal จัดการเองใน LogoutModal.vue) ============
@@ -684,10 +940,10 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                         <div role="radiogroup" aria-label="เลือกธีมสีของเว็บไซต์"
                             class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                             <button v-for="t in themes" :key="t.id" type="button"
-                                role="radio" :aria-checked="themeId === t.id"
+                                role="radio" :aria-checked="themeId === t.id && !showCustomEditor"
                                 @click="handleSelectTheme(t.id)"
                                 class="group text-left rounded-2xl border-3 bg-white p-3.5 flex flex-col gap-3 transition"
-                                :class="themeId === t.id
+                                :class="themeId === t.id && !showCustomEditor
                                     ? 'border-dark shadow-offset -translate-y-0.5 ring-2 ring-purple-dark ring-offset-2'
                                     : 'border-dark/35 hover:border-dark hover:shadow-offset-sm hover:-translate-y-0.5'">
 
@@ -766,7 +1022,7 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                                             </span>
                                         </div>
 
-                                        <span v-if="themeId === t.id"
+                                        <span v-if="themeId === t.id && !showCustomEditor"
                                             class="w-6 h-6 shrink-0 rounded-full border-2 border-dark bg-orange text-dark flex items-center justify-center"
                                             aria-label="ธีมที่เลือกอยู่">
                                             <Check :size="13" :stroke-width="3.5" aria-hidden="true" />
@@ -786,22 +1042,337 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                                             <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.primary }" title="สีหลัก"></span>
                                             <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.accent }" title="สีเน้นหลัก"></span>
                                         </div>
-                                        <span v-if="themeId === t.id" class="text-[11px] font-bold text-purple-dark">
+                                        <span v-if="themeId === t.id && !showCustomEditor" class="text-[11px] font-bold text-purple-dark">
                                             กำลังใช้งาน
                                         </span>
                                     </div>
                                 </div>
                             </button>
+
+                            <!-- การ์ดที่ 6: ธีมกำหนดสีเอง (1 ธีมส่วนตัว เก็บในบัญชี Supabase) -->
+                            <div
+                                role="radio" :aria-checked="themeId === CUSTOM_THEME_ID || showCustomEditor"
+                                tabindex="0"
+                                @click="handleClickCustomCard"
+                                @keydown.enter.prevent="handleClickCustomCard"
+                                @keydown.space.prevent="handleClickCustomCard"
+                                class="group cursor-pointer text-left rounded-2xl border-3 bg-white p-3.5 flex flex-col gap-3 transition"
+                                :class="(themeId === CUSTOM_THEME_ID || showCustomEditor)
+                                    ? 'border-dark shadow-offset -translate-y-0.5 ring-2 ring-purple-dark ring-offset-2'
+                                    : 'border-dark/35 hover:border-dark hover:shadow-offset-sm hover:-translate-y-0.5'">
+
+                                <!-- พรีวิวหน้าตาจิ๋วของธีมกำหนดเอง (อัปเดตสดขณะแต่งสี) -->
+                                <div class="w-full rounded-xl border-2 overflow-hidden flex flex-col"
+                                    :style="{ borderColor: customThemeMeta.preview.border, backgroundColor: customThemeMeta.preview.bg }"
+                                    aria-hidden="true">
+                                    <div class="h-5 px-2.5 flex items-center justify-between"
+                                        :style="{ backgroundColor: customThemeMeta.preview.nav }">
+                                        <span class="flex items-center gap-1">
+                                            <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: customThemeMeta.preview.accent }"></span>
+                                            <span class="w-8 h-1.5 rounded-full bg-white/85"></span>
+                                        </span>
+                                        <span class="flex items-center gap-1">
+                                            <span class="w-4 h-1.5 rounded-full bg-white/40"></span>
+                                            <span class="w-2.5 h-2.5 rounded-full border border-white/60" :style="{ backgroundColor: customThemeMeta.preview.primaryLight }"></span>
+                                        </span>
+                                    </div>
+
+                                    <div class="h-6 px-2.5 flex items-center justify-between border-b"
+                                        :style="{
+                                            background: `linear-gradient(135deg, ${customThemeMeta.preview.primaryLight} 0%, ${customThemeMeta.preview.primary} 100%)`,
+                                            borderColor: customThemeMeta.preview.border,
+                                        }">
+                                        <span class="w-16 h-2 rounded-full" :style="{ backgroundColor: customThemeMeta.preview.ink, opacity: 0.78 }"></span>
+                                        <span class="w-8 h-3 rounded-full border"
+                                            :style="{ backgroundColor: customThemeMeta.preview.surface, borderColor: customThemeMeta.preview.border }"></span>
+                                    </div>
+
+                                    <div class="p-2.5 grid grid-cols-3 gap-2">
+                                        <div class="col-span-2 rounded-lg border p-2 flex flex-col gap-1.5"
+                                            :style="{
+                                                backgroundColor: customThemeMeta.preview.surface,
+                                                borderColor: customThemeMeta.preview.border,
+                                                boxShadow: `2px 2px 0 ${customThemeMeta.preview.border}`,
+                                            }">
+                                            <span class="w-3/4 h-1.5 rounded-full" :style="{ backgroundColor: customThemeMeta.preview.ink, opacity: 0.78 }"></span>
+                                            <span class="w-1/2 h-1.5 rounded-full" :style="{ backgroundColor: customThemeMeta.preview.primaryDark, opacity: 0.65 }"></span>
+                                            <span class="mt-0.5 inline-flex items-center gap-1">
+                                                <span class="w-10 h-3 rounded-md border"
+                                                    :style="{ backgroundColor: customThemeMeta.preview.accent, borderColor: customThemeMeta.preview.border }"></span>
+                                                <span class="w-7 h-3 rounded-md border"
+                                                    :style="{ backgroundColor: customThemeMeta.preview.primaryLight, borderColor: customThemeMeta.preview.border }"></span>
+                                            </span>
+                                        </div>
+                                        <div class="rounded-lg border p-2 flex flex-col justify-between"
+                                            :style="{
+                                                backgroundColor: customThemeMeta.preview.primaryLight,
+                                                borderColor: customThemeMeta.preview.border,
+                                                boxShadow: `2px 2px 0 ${customThemeMeta.preview.border}`,
+                                            }">
+                                            <span class="w-full h-1.5 rounded-full" :style="{ backgroundColor: customThemeMeta.preview.ink, opacity: 0.65 }"></span>
+                                            <span class="w-4 h-4 rounded-full border self-end"
+                                                :style="{ backgroundColor: customThemeMeta.preview.accent, borderColor: customThemeMeta.preview.border }"></span>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div class="flex flex-col gap-1.5 flex-1">
+                                    <div class="flex items-start justify-between gap-2">
+                                        <div class="flex items-center gap-1.5 flex-wrap min-w-0">
+                                            <span class="font-mali font-bold text-[14.5px] text-dark leading-snug">
+                                                ธีมของฉัน (กำหนดสีเอง)
+                                            </span>
+                                            <span class="px-2 py-0.5 rounded-full border border-dark/30 bg-purple-light text-[10.5px] font-bold text-dark">
+                                                {{ customThemeMeta.isDark ? 'กำหนดเอง · มืด' : 'กำหนดเอง' }}
+                                            </span>
+                                        </div>
+
+                                        <span v-if="themeId === CUSTOM_THEME_ID && !showCustomEditor"
+                                            class="w-6 h-6 shrink-0 rounded-full border-2 border-dark bg-orange text-dark flex items-center justify-center"
+                                            aria-label="ธีมที่เลือกอยู่">
+                                            <Check :size="13" :stroke-width="3.5" aria-hidden="true" />
+                                        </span>
+                                        <span v-else
+                                            class="w-6 h-6 shrink-0 rounded-full border-2 border-dark/30 bg-white group-hover:border-dark transition"
+                                            aria-hidden="true"></span>
+                                    </div>
+
+                                    <p class="text-[12px] text-gray leading-relaxed">
+                                        เลือกโหมดสว่าง/มืดและแต่งสีหลักได้เอง 4 จุด เซฟเก็บไว้ในบัญชีใช้ได้ทุกเครื่อง
+                                    </p>
+
+                                    <div class="flex items-center justify-between gap-2 mt-auto pt-1.5 flex-wrap">
+                                        <div class="flex items-center gap-1.5" aria-hidden="true">
+                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: customThemeMeta.preview.nav }" title="แถบนำทาง"></span>
+                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: customThemeMeta.preview.bg }" title="พื้นหลัง"></span>
+                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: customThemeMeta.preview.primary }" title="สีหลัก"></span>
+                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: customThemeMeta.preview.accent }" title="สีปุ่มหลัก"></span>
+                                        </div>
+
+                                        <button type="button"
+                                            @click.stop="showCustomEditor ? closeCustomEditor() : openCustomEditor()"
+                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 border-dark bg-white text-[11.5px] font-bold text-dark
+                                                   shadow-offset-xs hover:bg-purple-light/40 transition">
+                                            <SlidersHorizontal :size="12" :stroke-width="2.5" aria-hidden="true" />
+                                            {{ showCustomEditor ? 'ปิดตัวปรับแต่ง' : (hasSavedCustom ? 'ปรับแต่งสี' : 'สร้างธีมของฉัน') }}
+                                        </button>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ========== แผงปรับแต่งธีมของฉัน (พรีวิวสดทันที) ========== -->
+                        <div v-if="showCustomEditor"
+                            class="rounded-2xl border-3 border-dark bg-gray-light p-4 sm:p-5 flex flex-col gap-4">
+                            <div class="flex items-start justify-between gap-3">
+                                <div class="min-w-0">
+                                    <h3 class="font-mali font-bold text-[15.5px] text-dark flex items-center gap-2 flex-wrap">
+                                        ปรับแต่งธีมของฉัน
+                                        <span class="px-2 py-0.5 rounded-full border border-dark/30 bg-accent-soft text-[11px] font-bold text-dark">
+                                            พรีวิวสด
+                                        </span>
+                                    </h3>
+                                    <p class="text-[12px] text-gray mt-0.5">
+                                        ระบบจะปรับสีตัวอักษรและเฉดอ่อนให้อ่านชัดอัตโนมัติ กด "บันทึกธีมของฉัน" เพื่อเซฟลงบัญชี
+                                    </p>
+                                </div>
+                                <button type="button" @click="closeCustomEditor" aria-label="ปิดและยกเลิกพรีวิว"
+                                    class="w-8 h-8 shrink-0 rounded-xl border-2 border-dark bg-white text-dark flex items-center justify-center hover:bg-purple-light/40 transition">
+                                    <X :size="14" :stroke-width="3" />
+                                </button>
+                            </div>
+
+                            <!-- เลือกโหมดสว่าง / โหมดมืด -->
+                            <div class="flex flex-col gap-1.5">
+                                <span class="text-[12.5px] font-bold text-dark">โหมดความสว่าง</span>
+                                <div class="grid grid-cols-2 gap-2.5 max-w-sm">
+                                    <button type="button" @click="setCustomMode('light')"
+                                        class="min-h-[42px] px-3.5 py-2 rounded-xl border-2 font-bold text-[13px] inline-flex items-center justify-center gap-2 transition"
+                                        :class="customDraft.mode === 'light'
+                                            ? 'border-dark bg-orange text-dark shadow-offset-xs'
+                                            : 'border-dark/30 bg-white text-dark hover:border-dark'">
+                                        <Sun :size="15" :stroke-width="2.5" aria-hidden="true" />
+                                        โหมดสว่าง
+                                    </button>
+                                    <button type="button" @click="setCustomMode('dark')"
+                                        class="min-h-[42px] px-3.5 py-2 rounded-xl border-2 font-bold text-[13px] inline-flex items-center justify-center gap-2 transition"
+                                        :class="customDraft.mode === 'dark'
+                                            ? 'border-dark bg-orange text-dark shadow-offset-xs'
+                                            : 'border-dark/30 bg-white text-dark hover:border-dark'">
+                                        <Moon :size="15" :stroke-width="2.5" aria-hidden="true" />
+                                        โหมดมืด
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- ตัวเลือก 4 สีหลัก -->
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                <div v-for="field in CUSTOM_COLOR_FIELDS" :key="field.key"
+                                    class="rounded-xl border-2 border-dark/30 bg-white p-3 flex items-center gap-3">
+                                    <label :for="`custom-color-${field.key}`"
+                                        class="relative w-11 h-11 shrink-0 rounded-xl border-2 border-dark overflow-hidden cursor-pointer shadow-offset-xs"
+                                        :style="{ backgroundColor: customDraft[field.key] }">
+                                        <input :id="`custom-color-${field.key}`" type="color"
+                                            :value="customDraft[field.key]"
+                                            @input="updateDraftColor(field.key, $event.target.value)"
+                                            :aria-label="`เลือก${field.label}`"
+                                            class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" />
+                                    </label>
+                                    <div class="min-w-0 flex-1 flex flex-col gap-1">
+                                        <span class="text-[12.5px] font-bold text-dark leading-tight">{{ field.label }}</span>
+                                        <span class="text-[11px] text-gray truncate">{{ field.hint }}</span>
+                                        <input type="text"
+                                            :value="hexInputs[field.key]"
+                                            @input="onHexInput(field.key, $event.target.value)"
+                                            maxlength="7"
+                                            spellcheck="false"
+                                            :aria-label="`โค้ดสี HEX ของ${field.label}`"
+                                            class="w-24 px-2 py-0.5 rounded-md border border-dark/30 bg-gray-light font-mono text-[11.5px] font-semibold uppercase text-dark outline-none focus:border-dark" />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <!-- โทนสีตั้งต้นด่วน -->
+                            <div class="flex flex-col gap-1.5">
+                                <span class="text-[12px] font-bold text-gray">ลองเริ่มจากโทนสีแนะนำแล้วปรับต่อได้:</span>
+                                <div class="flex flex-wrap gap-2">
+                                    <button v-for="s in CUSTOM_THEME_STARTERS" :key="s.label" type="button"
+                                        @click="applyCustomStarter(s)"
+                                        class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl border-2 border-dark/30 bg-white text-[12px] font-semibold text-dark hover:border-dark hover:bg-purple-light/40 transition">
+                                        <span class="flex items-center -space-x-1" aria-hidden="true">
+                                            <span class="w-3.5 h-3.5 rounded-full border border-dark" :style="{ backgroundColor: s.nav }"></span>
+                                            <span class="w-3.5 h-3.5 rounded-full border border-dark" :style="{ backgroundColor: s.primary }"></span>
+                                            <span class="w-3.5 h-3.5 rounded-full border border-dark" :style="{ backgroundColor: s.accent }"></span>
+                                        </span>
+                                        {{ s.label }}
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- ปุ่มบันทึก / ยกเลิก -->
+                            <div class="flex items-center justify-between gap-2.5 pt-2 border-t-2 border-dark/15 flex-wrap">
+                                <button type="button" @click="resetCustomDraft" :disabled="syncingTheme"
+                                    class="text-[12px] font-semibold text-gray hover:text-dark hover:underline transition">
+                                    คืนค่าสีตั้งต้น
+                                </button>
+
+                                <div class="flex items-center gap-2 ml-auto">
+                                    <button type="button" @click="closeCustomEditor" :disabled="syncingTheme"
+                                        class="px-4 py-2 min-h-[40px] rounded-xl border-2 border-dark bg-white text-dark text-[13px] font-semibold hover:bg-gray-light transition disabled:opacity-50">
+                                        ยกเลิก
+                                    </button>
+                                    <button type="button" @click="handleSaveCustomTheme" :disabled="syncingTheme"
+                                        class="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl border-2 border-dark bg-orange text-dark text-[13px] font-bold
+                                               shadow-offset-xs hover:-translate-y-0.5 transition disabled:opacity-50">
+                                        <Save :size="14" :stroke-width="2.5" aria-hidden="true" />
+                                        {{ syncingTheme ? 'กำลังบันทึก...' : 'บันทึกธีมของฉัน' }}
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ========== การแสดงผลและการอ่าน (Accessibility) ========== -->
+                        <div class="pt-5 mt-1 border-t-2 border-dark/15 flex flex-col gap-4">
+                            <div>
+                                <h3 class="font-mali font-bold text-[15.5px] text-dark flex items-center gap-2">
+                                    <Type :size="16" :stroke-width="2.5" aria-hidden="true" />
+                                    การแสดงผลและการอ่าน
+                                </h3>
+                                <p class="text-[12px] text-gray mt-0.5">
+                                    ปรับขนาดตัวอักษรและการเคลื่อนไหวของหน้าเว็บให้สบายตาในทุกอุปกรณ์
+                                </p>
+                            </div>
+
+                            <!-- ขนาดตัวอักษรทั้งเว็บ -->
+                            <div class="flex flex-col gap-2">
+                                <span class="text-[12.5px] font-bold text-dark">ขนาดตัวอักษรทั้งเว็บ</span>
+                                <div role="radiogroup" aria-label="เลือกขนาดตัวอักษรทั้งเว็บ"
+                                    class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                                    <button v-for="opt in FONT_SCALE_OPTIONS" :key="opt.id" type="button"
+                                        role="radio" :aria-checked="displayPrefs.fontScale === opt.id"
+                                        @click="handleSelectFontScale(opt.id)"
+                                        class="text-left rounded-xl border-2 p-3 flex flex-col gap-1 transition"
+                                        :class="displayPrefs.fontScale === opt.id
+                                            ? 'border-dark bg-accent-soft shadow-offset-xs'
+                                            : 'border-dark/30 bg-white hover:border-dark hover:bg-gray-light'">
+                                        <div class="flex items-center justify-between gap-2">
+                                            <span class="font-bold text-dark" :style="{ fontSize: opt.sampleSize }">
+                                                กขค · {{ opt.label }}
+                                            </span>
+                                            <span class="font-mono text-[11px] font-bold text-gray tabular-nums">
+                                                {{ opt.pct }}
+                                            </span>
+                                        </div>
+                                        <p class="text-[11.5px] text-gray leading-snug">{{ opt.desc }}</p>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- โหมดลดแอนิเมชัน -->
+                            <div class="bg-white border-2 border-dark/30 rounded-xl p-4 flex items-center justify-between gap-4">
+                                <div class="min-w-0">
+                                    <p id="reduce-motion-label" class="font-semibold text-[14px] text-dark flex items-center gap-1.5">
+                                        <Sparkles :size="15" :stroke-width="2.5" aria-hidden="true" />
+                                        โหมดลดแอนิเมชัน (Reduce Motion)
+                                    </p>
+                                    <p id="reduce-motion-desc" class="text-[12px] text-gray mt-0.5 leading-relaxed">
+                                        ปิดเอฟเฟกต์ขยับและเด้งทั่วทั้งเว็บ ช่วยให้ใช้งานลื่นขึ้นและลดอาการตาลาย
+                                    </p>
+                                </div>
+                                <button type="button" role="switch"
+                                    :aria-checked="displayPrefs.reduceMotion"
+                                    aria-labelledby="reduce-motion-label"
+                                    aria-describedby="reduce-motion-desc"
+                                    @click="handleToggleReduceMotion"
+                                    class="relative shrink-0 inline-flex h-8 w-14 items-center rounded-full border-2 border-dark transition-colors"
+                                    :class="displayPrefs.reduceMotion ? 'bg-orange' : 'bg-gray-200'">
+                                    <span aria-hidden="true"
+                                        class="inline-block h-6 w-6 rounded-full bg-white border-2 border-dark transition-transform"
+                                        :class="displayPrefs.reduceMotion ? 'translate-x-6' : 'translate-x-0.5'"></span>
+                                </button>
+                            </div>
                         </div>
 
                         <p class="text-[12px] text-gray">
-                            ระบบจะจดจำธีมสีที่คุณเลือกไว้บนอุปกรณ์นี้ และปรับใช้กับทุกหน้าโดยอัตโนมัติ
+                            ระบบจะบันทึกธีมสีและการตั้งค่าการแสดงผลไว้ในบัญชีของคุณโดยอัตโนมัติ เปิดจากเครื่องอื่นก็จะได้ค่าเดิมทันที
                         </p>
                     </div>
 
                     <!-- ---------- ความปลอดภัย ---------- -->
-                    <form v-else-if="activeTab === 'security'" @submit.prevent="changePassword" novalidate
-                        class="max-w-[520px] flex flex-col gap-4">
+                    <div v-else-if="activeTab === 'security'" class="max-w-[540px] flex flex-col gap-6">
+                        <!-- การ์ดสถานะบัญชีและการเข้าสู่ระบบ -->
+                        <div class="bg-gray-light border-2 border-dark rounded-2xl p-4 flex flex-col gap-3">
+                            <div class="flex items-center justify-between gap-2 flex-wrap">
+                                <h3 class="font-mali font-bold text-[14.5px] text-dark">สถานะความปลอดภัยของบัญชี</h3>
+                                <span v-if="emailVerified"
+                                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-2 border-dark bg-green-100 text-green-dark text-[11px] font-bold">
+                                    <MailCheck :size="12" :stroke-width="2.5" aria-hidden="true" />
+                                    ยืนยันอีเมลแล้ว
+                                </span>
+                                <span v-else
+                                    class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-2 border-dark bg-orange/30 text-dark text-[11px] font-bold">
+                                    รอยืนยันอีเมล
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                                <div class="rounded-xl border-2 border-dark/20 bg-white px-3.5 py-2.5">
+                                    <p class="text-[11px] font-semibold text-gray flex items-center gap-1">
+                                        <Clock :size="11.5" :stroke-width="2.5" aria-hidden="true" />
+                                        เข้าสู่ระบบล่าสุด
+                                    </p>
+                                    <p class="text-[13px] font-bold text-dark mt-0.5 tabular-nums">{{ lastSignInText }}</p>
+                                </div>
+                                <div class="rounded-xl border-2 border-dark/20 bg-white px-3.5 py-2.5">
+                                    <p class="text-[11px] font-semibold text-gray">สมัครใช้งานเมื่อ</p>
+                                    <p class="text-[13px] font-bold text-dark mt-0.5 tabular-nums">{{ accountCreatedText }}</p>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- ฟอร์มเปลี่ยนรหัสผ่าน -->
+                        <form @submit.prevent="changePassword" novalidate class="flex flex-col gap-4">
+                            <h3 class="font-mali font-bold text-[15px] text-dark">เปลี่ยนรหัสผ่าน</h3>
                         <div class="flex flex-col gap-1.5">
                             <div class="flex items-center justify-between gap-2">
                                 <label for="pw-current" class="text-[12.5px] font-semibold text-dark">รหัสผ่านปัจจุบัน</label>
@@ -888,21 +1459,44 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                             {{ pwSuccess }}
                         </div>
 
-                        <button type="submit" :disabled="!canChangePw"
-                            class="self-start px-5 py-2.5 min-h-[44px] rounded-xl border-2 border-dark bg-orange text-dark text-[13px] font-bold
-                                   shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none
-                                   disabled:opacity-40 disabled:shadow-none disabled:pointer-events-none transition">
-                            {{ pwSaving ? 'กำลังเปลี่ยน...' : 'เปลี่ยนรหัสผ่าน' }}
-                        </button>
-                    </form>
+                            <button type="submit" :disabled="!canChangePw"
+                                class="self-start px-5 py-2.5 min-h-[44px] rounded-xl border-2 border-dark bg-orange text-dark text-[13px] font-bold
+                                       shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none
+                                       disabled:opacity-55 disabled:shadow-none disabled:pointer-events-none transition">
+                                {{ pwSaving ? 'กำลังเปลี่ยน...' : 'เปลี่ยนรหัสผ่าน' }}
+                            </button>
+                        </form>
+
+                        <!-- จัดการเซสชันทุกอุปกรณ์ -->
+                        <div class="pt-5 border-t-2 border-dark/15 flex flex-col gap-3">
+                            <div class="rounded-2xl border-2 border-danger/60 bg-red-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                                <div class="min-w-0">
+                                    <p class="font-mali font-bold text-[14.5px] text-dark flex items-center gap-2">
+                                        <Laptop :size="16" :stroke-width="2.5" aria-hidden="true" />
+                                        ออกจากระบบทุกอุปกรณ์
+                                    </p>
+                                    <p class="text-[12px] text-dark/80 mt-0.5 leading-relaxed">
+                                        ใช้กรณีลืมออกจากระบบบนคอมพิวเตอร์ห้องแล็บหรือเครื่องสาธารณะ ระบบจะเตะออกทุกอุปกรณ์ทันที
+                                    </p>
+                                </div>
+                                <button type="button" @click="showGlobalLogoutModal = true"
+                                    class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-[42px] rounded-xl border-2 border-dark bg-white text-danger-text text-[12.5px] font-bold
+                                           shadow-offset-xs hover:bg-danger hover:text-white transition">
+                                    <LogOut :size="14" :stroke-width="2.5" aria-hidden="true" />
+                                    ออกจากทุกเครื่อง
+                                </button>
+                            </div>
+                        </div>
+                    </div>
 
                     <!-- ---------- การแจ้งเตือน ---------- -->
-                    <div v-else-if="activeTab === 'notifications'" class="max-w-[520px] flex flex-col gap-4">
+                    <div v-else-if="activeTab === 'notifications'" class="max-w-[540px] flex flex-col gap-4">
+                        <!-- สวิตช์หลัก -->
                         <div class="bg-white border-2 border-dark rounded-xl p-4 flex items-center justify-between gap-4">
                             <div>
                                 <p id="notif-toggle-label" class="font-semibold text-[14px] text-dark">รับการแจ้งเตือน</p>
                                 <p id="notif-toggle-desc" class="text-[12px] text-gray mt-0.5">
-                                    เปิดหรือปิดแจ้งเตือนสำหรับกิจกรรมต่าง ๆ ในห้องเรียน
+                                    เปิดหรือปิดการแจ้งเตือนทั้งหมดในระบบ
                                 </p>
                             </div>
                             <button type="button" role="switch"
@@ -918,9 +1512,79 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                                     :class="notificationsOn ? 'translate-x-6' : 'translate-x-0.5'"></span>
                             </button>
                         </div>
+
                         <div v-if="notifError" role="alert"
                             class="text-[12.5px] text-danger-text bg-red-50 border-2 border-danger rounded-xl px-3.5 py-2.5">
                             {{ notifError }}
+                        </div>
+
+                        <!-- เสียงแจ้งเตือน -->
+                        <div class="bg-white border-2 border-dark/30 rounded-xl p-4 flex items-center justify-between gap-4 transition"
+                            :class="!notificationsOn ? 'opacity-50 pointer-events-none' : ''">
+                            <div class="min-w-0">
+                                <p id="notif-sound-label" class="font-semibold text-[14px] text-dark flex items-center gap-1.5">
+                                    <Volume2 v-if="notifPrefs.sound" :size="15" :stroke-width="2.5" aria-hidden="true" />
+                                    <VolumeX v-else :size="15" :stroke-width="2.5" aria-hidden="true" />
+                                    เสียงแจ้งเตือน
+                                </p>
+                                <p id="notif-sound-desc" class="text-[12px] text-gray mt-0.5">
+                                    เล่นเสียงกระดิ่งเบาๆ เมื่อมีการแจ้งเตือนใหม่เข้ามาแบบเรียลไทม์
+                                </p>
+                                <button type="button" @click="handleTestSound"
+                                    class="mt-2 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border border-dark/30 bg-gray-light text-[11.5px] font-bold text-dark hover:border-dark hover:bg-purple-light/40 transition">
+                                    <Volume2 :size="12" :stroke-width="2.5" aria-hidden="true" />
+                                    ทดสอบเสียง
+                                </button>
+                            </div>
+                            <button type="button" role="switch"
+                                :aria-checked="notifPrefs.sound"
+                                aria-labelledby="notif-sound-label"
+                                aria-describedby="notif-sound-desc"
+                                @click="handleToggleNotifSound"
+                                :disabled="!notificationsOn"
+                                class="relative shrink-0 inline-flex h-8 w-14 items-center rounded-full border-2 border-dark transition-colors"
+                                :class="notifPrefs.sound ? 'bg-orange' : 'bg-gray-200'">
+                                <span aria-hidden="true"
+                                    class="inline-block h-6 w-6 rounded-full bg-white border-2 border-dark transition-transform"
+                                    :class="notifPrefs.sound ? 'translate-x-6' : 'translate-x-0.5'"></span>
+                            </button>
+                        </div>
+
+                        <!-- แยกประเภทการแจ้งเตือนตามบทบาท -->
+                        <div class="flex flex-col gap-2.5 pt-2 transition"
+                            :class="!notificationsOn ? 'opacity-50 pointer-events-none' : ''">
+                            <div>
+                                <h3 class="font-mali font-bold text-[14.5px] text-dark">เลือกประเภทการแจ้งเตือน</h3>
+                                <p class="text-[12px] text-gray mt-0.5">
+                                    ปิดเฉพาะหมวดที่ไม่ต้องการให้ขึ้นเตือนบนกระดิ่งได้
+                                </p>
+                            </div>
+
+                            <div class="bg-white border-2 border-dark/30 rounded-xl divide-y-2 divide-dark/10 overflow-hidden">
+                                <div v-for="cat in roleNotifCategories" :key="cat.key"
+                                    class="p-3.5 sm:p-4 flex items-center justify-between gap-4">
+                                    <div class="min-w-0">
+                                        <p :id="`notif-cat-${cat.key}-label`" class="font-semibold text-[13.5px] text-dark">
+                                            {{ cat.label }}
+                                        </p>
+                                        <p :id="`notif-cat-${cat.key}-desc`" class="text-[12px] text-gray mt-0.5 leading-snug">
+                                            {{ cat.desc }}
+                                        </p>
+                                    </div>
+                                    <button type="button" role="switch"
+                                        :aria-checked="isCategoryOn(cat.key)"
+                                        :aria-labelledby="`notif-cat-${cat.key}-label`"
+                                        :aria-describedby="`notif-cat-${cat.key}-desc`"
+                                        @click="handleToggleNotifCategory(cat.key)"
+                                        :disabled="!notificationsOn"
+                                        class="relative shrink-0 inline-flex h-7 w-12 items-center rounded-full border-2 border-dark transition-colors"
+                                        :class="isCategoryOn(cat.key) ? 'bg-orange' : 'bg-gray-200'">
+                                        <span aria-hidden="true"
+                                            class="inline-block h-5 w-5 rounded-full bg-white border-2 border-dark transition-transform"
+                                            :class="isCategoryOn(cat.key) ? 'translate-x-5' : 'translate-x-0.5'"></span>
+                                    </button>
+                                </div>
+                            </div>
                         </div>
                     </div>
 
@@ -951,6 +1615,31 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
 
         <AvatarModal v-model="showAvatarModal" />
         <LogoutModal v-model="showLogoutModal" />
+
+        <!-- Modal ยืนยันออกจากระบบทุกอุปกรณ์ -->
+        <BaseModal v-model="showGlobalLogoutModal" title="ออกจากระบบทุกอุปกรณ์?" :busy="loggingOutAll"
+            header-bg="bg-red-50" max-width="max-w-[400px]">
+            <template #icon>
+                <div class="w-9 h-9 rounded-xl border-2 border-dark bg-danger/15 flex items-center justify-center">
+                    <Laptop :size="18" :stroke-width="2.5" class="text-danger-text" aria-hidden="true" />
+                </div>
+            </template>
+            <p class="text-[13.5px] text-dark leading-relaxed">
+                ทุกเครื่องที่ล็อกอินด้วยบัญชีนี้ (รวมถึงเครื่องนี้ด้วย) จะถูกออกจากระบบทันที และต้องเข้าสู่ระบบใหม่อีกครั้ง
+            </p>
+            <template #footer>
+                <div class="flex gap-3">
+                    <button type="button" @click="showGlobalLogoutModal = false" :disabled="loggingOutAll"
+                        class="flex-1 px-4 py-2.5 min-h-[44px] rounded-xl border-2 border-dark bg-white text-dark text-[13px] font-bold hover:bg-gray-light transition disabled:opacity-50">
+                        ยกเลิก
+                    </button>
+                    <button type="button" @click="confirmGlobalSignOut" :disabled="loggingOutAll"
+                        class="flex-1 px-4 py-2.5 min-h-[44px] rounded-xl border-2 border-dark bg-danger text-white text-[13px] font-bold shadow-offset-xs hover:opacity-95 transition disabled:opacity-50">
+                        {{ loggingOutAll ? 'กำลังออก...' : 'ออกจากทุกเครื่อง' }}
+                    </button>
+                </div>
+            </template>
+        </BaseModal>
 
         <!-- Modal ยืนยันเมื่อมีการแก้ไขค้างไว้ -->
         <BaseModal :model-value="showDiscardModal" @update:model-value="(v) => !v && cancelDiscard()"

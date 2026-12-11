@@ -12,11 +12,40 @@
     <script>
       (function () {
         try {
+          var root = document.documentElement;
           var t = localStorage.getItem('app_theme_v1');
           if (t === 'academic') t = 'ocean';
           if (t === 'slate') t = 'midnight';
-          if (t && ['ocean', 'matcha', 'warm', 'midnight'].indexOf(t) !== -1) {
-            document.documentElement.dataset.theme = t;
+          if (t === 'custom') {
+            var raw = localStorage.getItem('app_custom_theme_vars_v1');
+            if (raw) {
+              var parsed = JSON.parse(raw);
+              if (parsed && parsed.vars && typeof parsed.vars === 'object') {
+                root.dataset.theme = 'custom';
+                if (parsed.isDark) {
+                  root.dataset.colorMode = 'dark';
+                  root.style.colorScheme = 'dark';
+                }
+                for (var k in parsed.vars) {
+                  if (Object.prototype.hasOwnProperty.call(parsed.vars, k) && k.indexOf('--') === 0) {
+                    root.style.setProperty(k, parsed.vars[k]);
+                  }
+                }
+              }
+            }
+          } else if (t && ['ocean', 'matcha', 'warm', 'midnight'].indexOf(t) !== -1) {
+            root.dataset.theme = t;
+            if (t === 'midnight') root.dataset.colorMode = 'dark';
+          }
+          var dpRaw = localStorage.getItem('app_display_prefs_v1');
+          if (dpRaw) {
+            var dp = JSON.parse(dpRaw);
+            if (dp && (dp.fontScale === 'sm' || dp.fontScale === 'lg')) {
+              root.dataset.fontScale = dp.fontScale;
+            }
+            if (dp && dp.reduceMotion) {
+              root.dataset.reduceMotion = 'true';
+            }
           }
         } catch (e) {}
       })();

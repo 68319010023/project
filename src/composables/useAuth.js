@@ -1,6 +1,7 @@
 // src/composables/useAuth.js
 import { ref } from 'vue'
 import { supabase } from '../lib/supabase'
+import { syncThemeFromProfile } from './useTheme'
 
 const RECOVERY_HASH_OR_QUERY_RE = /(?:^|[#&?])(?:type=recovery|access_token=|code=|token_hash=)/i
 const RECOVERY_TYPE_RE = /(?:^|[#&?])type=recovery(?:&|$)/i
@@ -50,6 +51,9 @@ async function fetchProfile(userId) {
     }
 
     profile.value = data
+    if (data?.theme_config) {
+        syncThemeFromProfile(data.theme_config)
+    }
     return data
 }
 
@@ -103,14 +107,17 @@ async function initAuth() {
     }
 }
 
-async function signOut() {
+async function signOut(scope = 'local') {
     try {
-        const { error } = await supabase.auth.signOut()
+        const { error } = await supabase.auth.signOut(scope === 'global' ? { scope: 'global' } : undefined)
         if (error) {
             console.error('signOut error:', error)
+            return { error }
         }
+        return { error: null }
     } catch (err) {
         console.error('signOut unexpected error:', err)
+        return { error: err }
     } finally {
         passwordRecovery.value = false
         user.value = null
@@ -119,7 +126,7 @@ async function signOut() {
     }
 }
 
-const ALLOWED_PROFILE_UPDATE_FIELDS = new Set(['name', 'lastname', 'img', 'notifications_enabled'])
+const ALLOWED_PROFILE_UPDATE_FIELDS = new Set(['name', 'lastname', 'img', 'notifications_enabled', 'theme_config'])
 
 async function updateProfile(updates) {
     if (!user.value) return { error: 'not logged in' }

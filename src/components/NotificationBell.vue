@@ -4,11 +4,14 @@ import { useRouter } from 'vue-router'
 import { Bell, ClipboardCheck, FileCheck, BookOpen, Trash2, CheckCheck, RefreshCw, AlertTriangle, Megaphone } from 'lucide-vue-next'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../composables/useAuth'
+import { useTheme } from '../composables/useTheme'
 import { useToast } from '../composables/useToast'
 import { isSafeInternalPath } from '../lib/security'
+import { isNotificationAllowed, playNotificationChime } from '../lib/userPreferences'
 import BaseModal from './BaseModal.vue'
 
 const { profile } = useAuth()
+const { notifPrefs } = useTheme()
 const { toast } = useToast()
 const router = useRouter()
 
@@ -23,7 +26,17 @@ const hasMore = ref(true)
 const loadingMore = ref(false)
 const markingAll = ref(false)
 
-const unreadCount = computed(() => notifications.value.filter((n) => !n.is_read).length)
+const notificationsEnabled = computed(() => profile.value?.notifications_enabled !== false)
+
+const visibleNotifications = computed(() => {
+  const role = profile.value?.role || 'student'
+  const prefs = notifPrefs.value
+  return notifications.value.filter((n) =>
+    isNotificationAllowed(n, role, prefs, notificationsEnabled.value)
+  )
+})
+
+const unreadCount = computed(() => visibleNotifications.value.filter((n) => !n.is_read).length)
 let channel = null
 
 function subscribeToNotifications() {
@@ -53,6 +66,14 @@ function subscribeToNotifications() {
         if (notifications.value.some((n) => n.id === incoming.id)) return
         // Prepend without truncating previously paginated items
         notifications.value = [incoming, ...notifications.value]
+
+        const role = profile.value?.role || 'student'
+        if (
+          notifPrefs.value?.sound &&
+          isNotificationAllowed(incoming, role, notifPrefs.value, notificationsEnabled.value)
+        ) {
+          playNotificationChime()
+        }
       }
     )
     .subscribe()
@@ -420,13 +441,21 @@ watch(
             </button>
           </div>
 
-          <div v-else-if="notifications.length === 0" class="p-6 text-center text-gray text-[13px]">
-            ยังไม่มีการแจ้งเตือน
+          <div v-else-if="!notificationsEnabled" class="p-6 text-center text-gray text-[13px] flex flex-col items-center gap-2">
+            <p>คุณปิดการแจ้งเตือนไว้ในหน้าตั้งค่า</p>
+            <router-link to="/settings?tab=notifications" @click="isOpen = false"
+              class="text-[12px] font-bold text-purple-dark hover:underline">
+              เปิดการแจ้งเตือนในตั้งค่า →
+            </router-link>
+          </div>
+
+          <div v-else-if="visibleNotifications.length === 0" class="p-6 text-center text-gray text-[13px]">
+            {{ notifications.length > 0 ? 'ไม่มีการแจ้งเตือนในหมวดที่เปิดไว้' : 'ยังไม่มีการแจ้งเตือน' }}
           </div>
 
           <ul v-else class="divide-y-2 divide-dashed divide-gray-200">
             <li
-              v-for="n in notifications"
+              v-for="n in visibleNotifications"
               :key="n.id"
               class="flex items-stretch group transition"
               :class="n.is_read ? 'bg-gray-50 hover:bg-purple-light/40' : 'bg-purple-light/30 hover:bg-purple-light/60'"

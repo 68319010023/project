@@ -184,7 +184,7 @@ html[data-theme="midnight"] {
 :where(html[data-theme]) .shadow-offset-xs { box-shadow: 2px 2px 0 var(--shadow-color); }
 :where(html[data-theme]) .shadow-offset-lg { box-shadow: 8px 8px 0 var(--shadow-color); }
 
-/* ปรับรายละเอียดสีเฉพาะในโหมดกลางคืนให้อ่านชัดและนุ่มตาทุกจุด */
+/* ปรับรายละเอียดสีเฉพาะในโหมดกลางคืน (ทั้ง Midnight Dark และธีมกำหนดสีเองโหมดมืด) ให้อ่านชัดและนุ่มตาทุกจุด */
 html[data-theme="midnight"] .bg-orange,
 html[data-theme="midnight"] .bg-orange.text-dark,
 html[data-theme="midnight"] .bg-orange .text-dark,
@@ -192,23 +192,42 @@ html[data-theme="midnight"] .bg-orange svg {
   color: #0f172a;
 }
 
+html[data-theme="custom"] .bg-orange,
+html[data-theme="custom"] .bg-orange.text-dark,
+html[data-theme="custom"] .bg-orange .text-dark,
+html[data-theme="custom"] .bg-orange svg {
+  color: var(--accent-ink, #0f172a);
+}
+
+html[data-color-mode="dark"] header .bg-white\/10,
+html[data-color-mode="dark"] header .hover\:bg-white\/10:hover,
+html[data-color-mode="dark"] nav.theme-tabnav .hover\:bg-white\/10:hover,
 html[data-theme="midnight"] header .bg-white\/10,
 html[data-theme="midnight"] header .hover\:bg-white\/10:hover,
 html[data-theme="midnight"] nav.theme-tabnav .hover\:bg-white\/10:hover {
   background-color: rgb(255 255 255 / 0.1);
 }
 
+html[data-color-mode="dark"] header .focus\:bg-white\/15:focus,
 html[data-theme="midnight"] header .focus\:bg-white\/15:focus {
   background-color: rgb(255 255 255 / 0.16);
 }
 
+html[data-color-mode="dark"] .bg-\[\#faf9fc\],
+html[data-color-mode="dark"] .bg-\[\#faf6ee\],
+html[data-color-mode="dark"] .bg-gray-50,
+html[data-color-mode="dark"] .bg-gray-100,
 html[data-theme="midnight"] .bg-\[\#faf9fc\],
 html[data-theme="midnight"] .bg-\[\#faf6ee\],
 html[data-theme="midnight"] .bg-gray-50,
 html[data-theme="midnight"] .bg-gray-100 {
-  background-color: #152033;
+  background-color: rgb(var(--surface-rgb) / 0.72);
 }
 
+html[data-color-mode="dark"] .bg-gray-200,
+html[data-color-mode="dark"] .bg-gray-300,
+html[data-color-mode="dark"] .bg-stone-200,
+html[data-color-mode="dark"] .bg-stone-300,
 html[data-theme="midnight"] .bg-gray-200,
 html[data-theme="midnight"] .bg-gray-300,
 html[data-theme="midnight"] .bg-stone-200,
@@ -216,11 +235,16 @@ html[data-theme="midnight"] .bg-stone-300 {
   background-color: #334155;
 }
 
+html[data-color-mode="dark"] .border-gray-200,
+html[data-color-mode="dark"] .border-gray-300,
 html[data-theme="midnight"] .border-gray-200,
 html[data-theme="midnight"] .border-gray-300 {
   border-color: #334155;
 }
 
+html[data-color-mode="dark"] .bg-green-100,
+html[data-color-mode="dark"] .bg-green-50,
+html[data-color-mode="dark"] .bg-\[\#c8e6c9\],
 html[data-theme="midnight"] .bg-green-100,
 html[data-theme="midnight"] .bg-green-50,
 html[data-theme="midnight"] .bg-\[\#c8e6c9\] {
@@ -228,6 +252,9 @@ html[data-theme="midnight"] .bg-\[\#c8e6c9\] {
   color: #86efac;
 }
 
+html[data-color-mode="dark"] .bg-red-50,
+html[data-color-mode="dark"] .bg-red-100,
+html[data-color-mode="dark"] .bg-\[\#ffcdd2\],
 html[data-theme="midnight"] .bg-red-50,
 html[data-theme="midnight"] .bg-red-100,
 html[data-theme="midnight"] .bg-\[\#ffcdd2\] {
@@ -235,32 +262,43 @@ html[data-theme="midnight"] .bg-\[\#ffcdd2\] {
   color: #fca5a5;
 }
 
+html[data-color-mode="dark"] .hover\:bg-red-50:hover,
+html[data-color-mode="dark"] .hover\:bg-red-100:hover,
 html[data-theme="midnight"] .hover\:bg-red-50:hover,
 html[data-theme="midnight"] .hover\:bg-red-100:hover {
   background-color: #4c1d27;
 }
 
+html[data-color-mode="dark"] .bg-\[\#fff0d6\],
+html[data-color-mode="dark"] .bg-\[\#ffd699\],
 html[data-theme="midnight"] .bg-\[\#fff0d6\],
 html[data-theme="midnight"] .bg-\[\#ffd699\] {
   background-color: #3a2b14;
   color: #fde68a;
 }
 
+html[data-color-mode="dark"] .bg-\[\#fff0d6\] .text-dark,
+html[data-color-mode="dark"] .bg-\[\#ffd699\] .text-dark,
 html[data-theme="midnight"] .bg-\[\#fff0d6\] .text-dark,
 html[data-theme="midnight"] .bg-\[\#ffd699\] .text-dark {
   color: #fef3c7;
 }
 
+html[data-color-mode="dark"] .bg-\[\#c8e6c9\] .text-dark,
 html[data-theme="midnight"] .bg-\[\#c8e6c9\] .text-dark {
   color: #dcfce7;
 }
 
+html[data-color-mode="dark"] select,
+html[data-color-mode="dark"] option,
 html[data-theme="midnight"] select,
 html[data-theme="midnight"] option {
-  background-color: #1e293b;
+  background-color: rgb(var(--surface-rgb));
   color: #f1f5f9;
 }
 
+html[data-color-mode="dark"] input::placeholder,
+html[data-color-mode="dark"] textarea::placeholder,
 html[data-theme="midnight"] input::placeholder,
 html[data-theme="midnight"] textarea::placeholder {
   color: #94a3b8;
@@ -375,22 +413,24 @@ html[data-theme="midnight"] textarea::placeholder {
   );
 }
 
+html[data-color-mode="dark"] .landing-hero-scrim,
 html[data-theme="midnight"] .landing-hero-scrim {
   background: linear-gradient(
     to bottom,
-    rgb(15 23 42 / 0.92) 0%,
-    rgb(15 23 42 / 0.86) 52%,
-    rgb(30 58 95 / 0.92) 100%
+    rgb(var(--gray-light-rgb) / 0.92) 0%,
+    rgb(var(--gray-light-rgb) / 0.86) 52%,
+    rgb(var(--purple-light-rgb) / 0.92) 100%
   );
 }
 
-/* พื้นผิวเฉพาะหน้า AI ติวเตอร์ให้แยกเลเยอร์ชัดเจนและสบายตาครบทั้ง 5 ธีม */
+/* พื้นผิวเฉพาะหน้า AI ติวเตอร์ให้แยกเลเยอร์ชัดเจนและสบายตาครบทั้ง 5 ธีม + ธีมกำหนดสีเอง */
 .tutor-canvas {
   background-color: rgb(var(--gray-light-rgb) / 0.42);
 }
 
+html[data-color-mode="dark"] .tutor-canvas,
 html[data-theme="midnight"] .tutor-canvas {
-  background-color: #152033;
+  background-color: rgb(var(--gray-light-rgb) / 0.72);
 }
 
 .tutor-scroll {
@@ -909,4 +949,53 @@ select.appearance-none::-ms-expand {
   .marquee {
     overflow-x: auto;
   }
+}
+
+/* ============ การตั้งค่าการแสดงผล: ขนาดตัวอักษรทั้งเว็บ ============ */
+html[data-font-scale="sm"] {
+  font-size: 14.75px;
+  --text-scale: 0.92;
+}
+
+html[data-font-scale="lg"] {
+  font-size: 18px;
+  --text-scale: 1.12;
+}
+
+html[data-font-scale] .text-\[11px\] { font-size: calc(11px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[11\.5px\] { font-size: calc(11.5px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[12px\] { font-size: calc(12px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[12\.5px\] { font-size: calc(12.5px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[13px\] { font-size: calc(13px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[13\.5px\] { font-size: calc(13.5px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[14px\] { font-size: calc(14px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[14\.5px\] { font-size: calc(14.5px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[15px\] { font-size: calc(15px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[15\.5px\] { font-size: calc(15.5px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[16px\] { font-size: calc(16px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[17px\] { font-size: calc(17px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[18px\] { font-size: calc(18px * var(--text-scale, 1)); }
+html[data-font-scale] .text-\[20px\] { font-size: calc(20px * var(--text-scale, 1)); }
+html[data-font-scale] .text-body { font-size: calc(16px * var(--text-scale, 1)); }
+html[data-font-scale] .text-h3 { font-size: calc(18px * var(--text-scale, 1)); }
+html[data-font-scale] .text-h2 { font-size: calc(26px * var(--text-scale, 1)); }
+html[data-font-scale] .text-h1 { font-size: calc(32px * var(--text-scale, 1)); }
+
+/* ============ การตั้งค่าการแสดงผล: โหมดลดแอนิเมชัน ============ */
+html[data-reduce-motion="true"] {
+  scroll-behavior: auto !important;
+}
+
+html[data-reduce-motion="true"] *,
+html[data-reduce-motion="true"] *::before,
+html[data-reduce-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+html[data-reduce-motion="true"] .reveal {
+  opacity: 1 !important;
+  transform: none !important;
 }
