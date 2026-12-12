@@ -129,7 +129,6 @@ export default {
             `กำลังคำนวณสถิติ (${memberCount} นักเรียน, ${(assignments?.length ?? 0) + (quizzes?.length ?? 0)} งาน)...`,
           );
 
-          const now = new Date();
           const stat = (
             kind: string,
             item: { title: string; due_date: string | null; max_score: number | null },
