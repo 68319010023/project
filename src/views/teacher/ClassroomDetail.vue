@@ -22,7 +22,7 @@ const props = defineProps({
 })
 
 const {
-  classroom, loading,
+  classroom, loading, reportIncomplete,
   members, membersLoading, loadMembers,
   assignments, assignmentsLoading, loadAssignments,
   submissions, submissionsLoading, loadSubmissions,
@@ -187,7 +187,14 @@ async function handleDeleteConfirm() {
       <TabNav v-model:active-tab="activeTab" :tabs="TEACHER_TABS" />
 
       <main>
-      <Overview v-if="activeTab === 'overview'" :classroom-id="classroomId" :member-count="memberCount"
+      <div v-if="reportIncomplete && (activeTab === 'overview' || activeTab === 'gradebook')"
+        role="alert" class="max-w-[1000px] mx-auto px-4 sm:px-6 py-8">
+        <p class="font-semibold text-danger-text">โหลดข้อมูลสมุดคะแนนไม่ครบ กรุณาลองอีกครั้ง</p>
+        <button type="button" class="mt-3 px-4 py-2 border-2 border-dark rounded-xl bg-white font-bold" @click="loadAll">
+          ลองโหลดใหม่
+        </button>
+      </div>
+      <Overview v-else-if="activeTab === 'overview'" :classroom-id="classroomId" :member-count="memberCount"
         :assignments="assignments" :submissions="submissions" :quizzes="quizzes" :quiz-submissions="quizSubmissions"
         :loading="loading || membersLoading || assignmentsLoading || submissionsLoading || quizzesLoading || quizSubmissionsLoading"
         @go-tab="activeTab = $event" />
@@ -213,7 +220,7 @@ async function handleDeleteConfirm() {
         :loading="membersLoading || assignmentsLoading || submissionsLoading || quizzesLoading || quizSubmissionsLoading" />
 
       <AiClassroomSummary
-        v-if="activeTab === 'overview'"
+        v-if="activeTab === 'overview' && !reportIncomplete"
         :classroom-id="classroomId"
         :work-count="assignmentCount"
         :submission-count="submittedCount"

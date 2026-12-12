@@ -8,6 +8,7 @@ import {
   computeClassroomMetrics,
 } from "../_shared/localAnalytics.ts";
 import { checkAiRateLimit } from "../_shared/rateLimit.ts";
+import { readClassroomWork, readClassroomSubmissions } from "../_shared/reportData.js";
 
 const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : null);
 
@@ -82,18 +83,19 @@ export default {
           const isVisibleWork = (w: { is_published?: boolean | null; publish_at?: string | null }) =>
             w.is_published !== false && (!w.publish_at || new Date(w.publish_at) <= now);
 
-          const [{ count }, aRes, qRes] = await Promise.all([
+          const [enrollment, allAssignments, allQuizzes] = await Promise.all([
             ctx.supabase.from("classroom_enrollments")
               .select("*", { count: "exact", head: true })
               .eq("classroom_id", classroom_id).eq("status", "accepted"),
-            ctx.supabase.from("assignments")
-              .select("id, title, due_date, max_score, is_published, publish_at").eq("classroom_id", classroom_id),
-            ctx.supabase.from("quizzes")
-              .select("id, title, due_date, max_score, is_published, publish_at").eq("classroom_id", classroom_id),
+            readClassroomWork(ctx.supabase, "assignments", classroom_id),
+            readClassroomWork(ctx.supabase, "quizzes", classroom_id),
           ]);
-          const assignments = (aRes.data ?? []).filter(isVisibleWork);
-          const quizzes = (qRes.data ?? []).filter(isVisibleWork);
-          const memberCount = count ?? 0;
+          if (enrollment.error || enrollment.count === null) {
+            throw enrollment.error ?? new Error("Missing classroom member count");
+          }
+          const assignments = allAssignments.filter(isVisibleWork);
+          const quizzes = allQuizzes.filter(isVisibleWork);
+          const memberCount = enrollment.count;
 
           if (!memberCount || ((assignments?.length ?? 0) + (quizzes?.length ?? 0)) === 0) {
             send({
@@ -108,20 +110,11 @@ export default {
             return;
           }
 
-          const aIds = (assignments ?? []).map((a) => a.id);
-          const qIds = (quizzes ?? []).map((q) => q.id);
-
-          const [{ data: aSubs }, { data: qSubs }] = await Promise.all([
-            aIds.length
-              ? ctx.supabase.from("assignment_submissions")
-                  .select("assignment_id, submitted_at, score")
-                  .in("assignment_id", aIds)
-              : Promise.resolve({ data: [] }),
-            qIds.length
-              ? ctx.supabase.from("quiz_submissions")
-                  .select("quiz_id, submitted_at, score, is_graded")
-                  .in("quiz_id", qIds)
-              : Promise.resolve({ data: [] }),
+          const [aSubs, qSubs] = await Promise.all([
+            readClassroomSubmissions(ctx.supabase, "assignment_submissions", classroom_id,
+              "assignment_id, submitted_at, score"),
+            readClassroomSubmissions(ctx.supabase, "quiz_submissions", classroom_id,
+              "quiz_id, submitted_at, score, is_graded"),
           ]);
 
           stage(

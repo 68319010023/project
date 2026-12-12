@@ -1,6 +1,7 @@
 import { ref, computed, unref } from 'vue'
 import { supabase } from '../lib/supabase'
 import { isWorkVisibleToStudents } from '../lib/workPublish'
+import { readReportRows, readClassroomWork, readClassroomSubmissions } from '../../supabase/functions/_shared/reportData.js'
 
 export function useClassroomDetail(classroomId) {
   const getClassroomId = () => unref(classroomId)
@@ -151,69 +152,46 @@ export function useClassroomDetail(classroomId) {
     return data.signedUrl
   }
 
-  async function loadMembers() {
-    const id = getClassroomId()
-    const version = loadVersion
-    membersLoading.value = true
-    try {
-      const { data, error } = await supabase
-        .from('classroom_enrollments')
-        .select('student_id, profiles:student_id(name, lastname, img)')
-        .eq('classroom_id', id)
-        .eq('status', 'accepted')
+  const reportErrors = ref({})
+  const reportIncomplete = computed(() => Object.keys(reportErrors.value).length > 0)
+  const requests = new Map()
 
-      if (version !== loadVersion) return
-      if (error) {
-        console.error('loadMembers error:', error)
-        members.value = []
-      } else {
-        members.value = data || []
+  async function loadReportList(key, target, busy, read) {
+    const request = Symbol(key)
+    requests.set(key, request)
+    busy.value = true
+    try {
+      const rows = await read()
+      if (requests.get(key) === request) {
+        target.value = rows
+        delete reportErrors.value[key]
       }
     } catch (err) {
-      if (version !== loadVersion) return
-      console.error('loadMembers unexpected error:', err)
-      members.value = []
+      if (requests.get(key) === request) {
+        console.error(`Could not load ${key} for classroom report`, err)
+        reportErrors.value[key] = true
+      }
     } finally {
-      if (version === loadVersion) membersLoading.value = false
+      if (requests.get(key) === request) busy.value = false
     }
   }
 
-  // แก้แล้ว: เพิ่ม max_score, is_published, publish_at (มี fallback กรณียังไม่ได้รัน SQL)
-  async function loadAssignments() {
+  function loadMembers() {
     const id = getClassroomId()
-    const version = loadVersion
-    assignmentsLoading.value = true
-    try {
-      let { data, error } = await supabase
-        .from('assignments')
-        .select('id, title, description, due_date, max_score, attachment_url, attachment_name, is_published, publish_at, created_at')
-        .eq('classroom_id', id)
-        .order('due_date', { ascending: true })
+    return loadReportList('members', members, membersLoading, () =>
+      readReportRows(() => supabase.from('classroom_enrollments')
+        .select('id, student_id, profiles:student_id(name, lastname, img)', { count: 'exact' })
+        .eq('classroom_id', id).eq('status', 'accepted'))
+    )
+  }
 
-      if (error?.code === '42703') {
-        const legacy = await supabase
-          .from('assignments')
-          .select('id, title, description, due_date, max_score, attachment_url, attachment_name, created_at')
-          .eq('classroom_id', id)
-          .order('due_date', { ascending: true })
-        data = legacy.data
-        error = legacy.error
-      }
-
-      if (version !== loadVersion) return
-      if (error) {
-        console.error('loadAssignments error:', error)
-        assignments.value = []
-      } else {
-        assignments.value = data || []
-      }
-    } catch (err) {
-      if (version !== loadVersion) return
-      console.error('loadAssignments unexpected error:', err)
-      assignments.value = []
-    } finally {
-      if (version === loadVersion) assignmentsLoading.value = false
-    }
+  function loadAssignments() {
+    const fields = 'id, title, description, due_date, max_score, attachment_url, attachment_name, created_at'
+    return loadReportList('assignments', assignments, assignmentsLoading, () =>
+      readClassroomWork(supabase, 'assignments', getClassroomId(), {
+        columns: fields + ', is_published, publish_at', legacyColumns: fields, order: 'due_date',
+      })
+    )
   }
 
   async function loadAnnouncements() {
@@ -247,71 +225,20 @@ export function useClassroomDetail(classroomId) {
   }
 
 
-  async function loadQuizzes() {
-    const id = getClassroomId()
-    const version = loadVersion
-    quizzesLoading.value = true
-    try {
-      let { data, error } = await supabase
-        .from('quizzes')
-        .select('id, title, due_date, max_score, is_published, publish_at, time_limit_minutes, shuffle_questions, shuffle_choices, created_at')
-        .eq('classroom_id', id)
-        .order('created_at', { ascending: false })
-
-      if (error?.code === '42703') {
-        const legacy = await supabase
-          .from('quizzes')
-          .select('id, title, due_date, max_score, created_at')
-          .eq('classroom_id', id)
-          .order('created_at', { ascending: false })
-        data = legacy.data
-        error = legacy.error
-      }
-
-      if (version !== loadVersion) return
-      if (error) {
-        console.error('loadQuizzes error:', error)
-        quizzes.value = []
-      } else {
-        quizzes.value = data || []
-      }
-    } catch (err) {
-      if (version !== loadVersion) return
-      console.error('loadQuizzes unexpected error:', err)
-      quizzes.value = []
-    } finally {
-      if (version === loadVersion) quizzesLoading.value = false
-    }
+  function loadQuizzes() {
+    return loadReportList('quizzes', quizzes, quizzesLoading, () =>
+      readClassroomWork(supabase, 'quizzes', getClassroomId(), {
+        columns: 'id, title, due_date, max_score, is_published, publish_at, time_limit_minutes, shuffle_questions, shuffle_choices, created_at',
+        order: 'created_at', ascending: false,
+      })
+    )
   }
 
-  async function loadSubmissions() {
-    submissionsLoading.value = true
-
-    const assignmentIds = assignments.value.map((a) => a.id)
-    if (assignmentIds.length === 0) {
-      submissions.value = []
-      submissionsLoading.value = false
-      return
-    }
-
-    try {
-      const { data, error } = await supabase
-        .from('assignment_submissions')
-        .select('id, assignment_id, student_id, submitted_at, score, feedback, profiles:student_id(name, lastname)')
-        .in('assignment_id', assignmentIds)
-
-      if (error) {
-        console.error('loadSubmissions error:', error)
-        submissions.value = []
-      } else {
-        submissions.value = data
-      }
-    } catch (err) {
-      console.error('loadSubmissions unexpected error:', err)
-      submissions.value = []
-    } finally {
-      submissionsLoading.value = false
-    }
+  function loadSubmissions() {
+    return loadReportList('submissions', submissions, submissionsLoading, () =>
+      readClassroomSubmissions(supabase, 'assignment_submissions', getClassroomId(),
+        'assignment_id, student_id, submitted_at, score, feedback, profiles:student_id(name, lastname)')
+    )
   }
 
   // ============================================================
@@ -468,16 +395,10 @@ export function useClassroomDetail(classroomId) {
 
   async function loadAll() {
     resetClassroomState()
-    const version = loadVersion
-    try {
-      await Promise.all([loadClassroom(), loadMembers(), loadAssignments(), loadQuizzes(), loadAnnouncements()])
-      if (version !== loadVersion) return
-      await Promise.all([loadSubmissions(), loadQuizSubmissions()])
-    } catch (err) {
-      // ไม่ควรมาถึงจุดนี้แล้ว เพราะฟังก์ชันย่อยทุกตัวถูก catch ไว้แล้วในตัวเอง
-      // เก็บไว้เป็น safety net เผื่อกรณีมีคนเพิ่มฟังก์ชันใหม่ในอนาคตแล้วลืมใส่ try/catch
-      console.error('loadAll unexpected error:', err)
-    }
+    await Promise.all([
+      loadClassroom(), loadMembers(), loadAssignments(), loadQuizzes(), loadAnnouncements(),
+      loadSubmissions(), loadQuizSubmissions(),
+    ])
   }
 
   function isLate(dueDate, comparedTo) {
@@ -649,38 +570,15 @@ export function useClassroomDetail(classroomId) {
   }
 
   // โหลด quiz_submissions ทั้งหมดของห้อง (ใช้แสดง badge สถานะในลิสต์ ทั้งฝั่งครู/นักเรียน)
-  async function loadQuizSubmissions() {
-    quizSubmissionsLoading.value = true
-
-    const quizIds = quizzes.value.map((q) => q.id)
-    if (quizIds.length === 0) {
-      quizSubmissions.value = []
-      quizSubmissionsLoading.value = false
-      return
-    }
-
-    try {
-      const { data, error } = await supabase
-        .from('quiz_submissions')
-        .select('id, quiz_id, student_id, score, is_graded, submitted_at')
-        .in('quiz_id', quizIds)
-
-      if (error) {
-        console.error('loadQuizSubmissions error:', error)
-        quizSubmissions.value = []
-      } else {
-        quizSubmissions.value = data
-      }
-    } catch (err) {
-      console.error('loadQuizSubmissions unexpected error:', err)
-      quizSubmissions.value = []
-    } finally {
-      quizSubmissionsLoading.value = false
-    }
+  function loadQuizSubmissions() {
+    return loadReportList('quizSubmissions', quizSubmissions, quizSubmissionsLoading, () =>
+      readClassroomSubmissions(supabase, 'quiz_submissions', getClassroomId(),
+        'quiz_id, student_id, score, is_graded, submitted_at')
+    )
   }
 
   return {
-    classroom, loading,
+    classroom, loading, reportIncomplete,
     members, membersLoading,
     assignments, assignmentsLoading,
     announcements, announcementsLoading,

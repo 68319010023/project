@@ -11,6 +11,7 @@ import {
   type StudentWorkRow,
 } from "../_shared/localAnalytics.ts";
 import { checkAiRateLimit } from "../_shared/rateLimit.ts";
+import { readClassroomWork, readClassroomSubmissions } from "../_shared/reportData.js";
 
 const SYSTEM_INSTRUCTION = `คุณเป็นผู้ช่วยครู วิเคราะห์ผลการเรียนของนักเรียนหนึ่งคนจากข้อมูล JSON ที่ได้รับเท่านั้น
 กติกาสำคัญ:
@@ -89,34 +90,29 @@ export default {
     const isVisibleWork = (w: { is_published?: boolean | null; publish_at?: string | null }) =>
       w.is_published !== false && (!w.publish_at || new Date(w.publish_at) <= now);
 
-    const [{ data: enr }, aRes, qRes] = await Promise.all([
-      ctx.supabase.from("classroom_enrollments").select("id")
-        .eq("classroom_id", classroom_id).eq("student_id", student_id)
-        .eq("status", "accepted").maybeSingle(),
-      ctx.supabase.from("assignments")
-        .select("id, title, due_date, max_score, is_published, publish_at, created_at").eq("classroom_id", classroom_id),
-      ctx.supabase.from("quizzes")
-        .select("id, title, due_date, max_score, is_published, publish_at, created_at").eq("classroom_id", classroom_id),
-    ]);
-    if (!enr) return Response.json({ error: "ไม่พบนักเรียนในห้องนี้" }, { status: 404 });
+    const enrollment = await ctx.supabase.from("classroom_enrollments").select("id")
+      .eq("classroom_id", classroom_id).eq("student_id", student_id)
+      .eq("status", "accepted").maybeSingle();
+    if (enrollment.error) return Response.json({ error: "โหลดข้อมูลนักเรียนไม่สำเร็จ กรุณาลองใหม่" }, { status: 503 });
+    if (!enrollment.data) return Response.json({ error: "ไม่พบนักเรียนในห้องนี้" }, { status: 404 });
 
-    const assignments = (aRes.data ?? []).filter(isVisibleWork);
-    const quizzes = (qRes.data ?? []).filter(isVisibleWork);
-
-    const aIds = (assignments ?? []).map((a) => a.id);
-    const qIds = (quizzes ?? []).map((q) => q.id);
-    const [{ data: aSubs }, { data: qSubs }] = await Promise.all([
-      aIds.length
-        ? ctx.supabase.from("assignment_submissions")
-            .select("assignment_id, score, feedback, submitted_at")
-            .eq("student_id", student_id).in("assignment_id", aIds)
-        : Promise.resolve({ data: [] }),
-      qIds.length
-        ? ctx.supabase.from("quiz_submissions")
-            .select("quiz_id, score, is_graded, submitted_at")
-            .eq("student_id", student_id).in("quiz_id", qIds)
-        : Promise.resolve({ data: [] }),
-    ]);
+    let report;
+    try {
+      report = await Promise.all([
+        readClassroomWork(ctx.supabase, "assignments", classroom_id),
+        readClassroomWork(ctx.supabase, "quizzes", classroom_id),
+        readClassroomSubmissions(ctx.supabase, "assignment_submissions", classroom_id,
+          "assignment_id, score, feedback, submitted_at", student_id),
+        readClassroomSubmissions(ctx.supabase, "quiz_submissions", classroom_id,
+          "quiz_id, score, is_graded, submitted_at", student_id),
+      ]);
+    } catch (error) {
+      console.error("analyze-weakness report data:", error);
+      return Response.json({ error: "โหลดข้อมูลผลการเรียนไม่ครบ กรุณาลองใหม่" }, { status: 503 });
+    }
+    const [allAssignments, allQuizzes, aSubs, qSubs] = report;
+    const assignments = allAssignments.filter(isVisibleWork);
+    const quizzes = allQuizzes.filter(isVisibleWork);
 
     const toRow = (
       kind: "assignment" | "quiz",

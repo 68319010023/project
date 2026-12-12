@@ -6,6 +6,7 @@ import { getClassroomColorById } from '../../lib/classroomColors'
 import { formatFullName, getNameInitials } from '../../lib/formatName'
 import { computeStudentAnalytics, RISK_META, TREND_META } from '../../lib/studentAnalytics'
 import { isWorkVisibleToStudents } from '../../lib/workPublish'
+import { readClassroomWork, readClassroomSubmissions } from '../../../supabase/functions/_shared/reportData.js'
 import AppNavbar from '../../components/AppNavbar.vue'
 import AiConfidenceBadge from '../../components/AiConfidenceBadge.vue'
 import {
@@ -20,6 +21,8 @@ const roomColor = computed(() => getClassroomColorById(classroomId.value))
 
 const loading = ref(true)
 const notFound = ref(false)
+const reportError = ref(false)
+let loadVersion = 0
 const classroom = ref(null)
 const student = ref(null)
 const rows = ref([])
@@ -112,7 +115,7 @@ const isStale = computed(() => {
   return b.total !== counted.value.length || b.graded !== gradedCount.value
 })
 
-async function loadAnalysis() {
+async function loadAnalysis(version) {
   analysis.value = undefined
   const { data, error } = await supabase
     .from('ai_analysis_cache')
@@ -121,18 +124,21 @@ async function loadAnalysis() {
     .eq('classroom_id', classroomId.value)
     .eq('analysis_type', 'weakness')
     .maybeSingle()
+  if (version !== loadVersion) return
   if (error) console.error('loadAnalysis error:', error)
   analysis.value = data ?? null
 }
 
 async function runAnalysis() {
-  if (analyzing.value) return
+  if (analyzing.value || loading.value || reportError.value) return
+  const version = loadVersion
   analyzing.value = true
   analysisError.value = ''
   try {
     const { data, error } = await supabase.functions.invoke('analyze-weakness', {
       body: { student_id: studentId.value, classroom_id: classroomId.value },
     })
+    if (version !== loadVersion) return
     if (error) throw error
     if (data?.ok) {
       analysis.value = {
@@ -146,83 +152,77 @@ async function runAnalysis() {
   } catch (e) {
     console.error('analyze-weakness error:', e)
     const serverBody = await e?.context?.json?.().catch(() => null)
+    if (version !== loadVersion) return
     analysisError.value = serverBody?.error || 'วิเคราะห์ไม่สำเร็จ ลองใหม่อีกครั้ง'
   } finally {
-    analyzing.value = false
+    if (version === loadVersion) analyzing.value = false
   }
 }
 
-async function load() {
-  loading.value = true
-  notFound.value = false
-  analysisError.value = ''
-  rows.value = []
-
-  const { data: { user } } = await supabase.auth.getUser()
-
+async function loadStudentReport(roomId, learnerId) {
+  const { data: { user }, error } = await supabase.auth.getUser()
+  if (error) throw error
   const [{ data: cls }, { data: enr }, { data: prof }] = await Promise.all([
-    supabase.from('classrooms').select('id, name, teacher_id').eq('id', classroomId.value).maybeSingle(),
+    supabase.from('classrooms').select('id, name, teacher_id').eq('id', roomId).maybeSingle().throwOnError(),
     supabase.from('classroom_enrollments').select('id')
-      .eq('classroom_id', classroomId.value).eq('student_id', studentId.value)
-      .eq('status', 'accepted').maybeSingle(),
-    supabase.from('profiles').select('name, lastname, img').eq('id', studentId.value).maybeSingle(),
+      .eq('classroom_id', roomId).eq('student_id', learnerId)
+      .eq('status', 'accepted').maybeSingle().throwOnError(),
+    supabase.from('profiles').select('name, lastname, img').eq('id', learnerId).maybeSingle().throwOnError(),
   ])
+  if (!cls || !user || cls.teacher_id !== user.id || !enr || !prof) return null
 
-  if (!cls || !user || cls.teacher_id !== user.id || !enr || !prof) {
-    notFound.value = true
-    return
+  const [assignments, quizzes, aSubs, qSubs] = await Promise.all([
+    readClassroomWork(supabase, 'assignments', roomId),
+    readClassroomWork(supabase, 'quizzes', roomId),
+    readClassroomSubmissions(supabase, 'assignment_submissions', roomId,
+      'assignment_id, score, submitted_at', learnerId),
+    readClassroomSubmissions(supabase, 'quiz_submissions', roomId,
+      'quiz_id, score, is_graded, submitted_at', learnerId),
+  ])
+  const assignmentResults = new Map(aSubs.map((sub) => [sub.assignment_id, sub]))
+  const quizResults = new Map(qSubs.map((sub) => [sub.quiz_id, sub]))
+  return {
+    classroom: cls,
+    student: prof,
+    rows: [
+      ...assignments.filter((a) => isWorkVisibleToStudents(a))
+        .map((a) => buildRow('assignment', a, assignmentResults.get(a.id))),
+      ...quizzes.filter((q) => isWorkVisibleToStudents(q))
+        .map((q) => buildRow('quiz', q, quizResults.get(q.id))),
+    ],
   }
-  classroom.value = cls
-  student.value = prof
-
-  let [aRes, qRes] = await Promise.all([
-    supabase.from('assignments').select('id, title, due_date, max_score, is_published, publish_at, created_at').eq('classroom_id', classroomId.value),
-    supabase.from('quizzes').select('id, title, due_date, max_score, is_published, publish_at, created_at').eq('classroom_id', classroomId.value),
-  ])
-  if (aRes.error?.code === '42703' || qRes.error?.code === '42703') {
-    ;[aRes, qRes] = await Promise.all([
-      supabase.from('assignments').select('id, title, due_date, max_score, created_at').eq('classroom_id', classroomId.value),
-      supabase.from('quizzes').select('id, title, due_date, max_score, created_at').eq('classroom_id', classroomId.value),
-    ])
-  }
-  const assignments = (aRes.data ?? []).filter((a) => isWorkVisibleToStudents(a))
-  const quizzes = (qRes.data ?? []).filter((q) => isWorkVisibleToStudents(q))
-  const aIds = assignments.map((a) => a.id)
-  const qIds = quizzes.map((q) => q.id)
-
-  const [{ data: aSubs }, { data: qSubs }] = await Promise.all([
-    aIds.length
-      ? supabase.from('assignment_submissions')
-          .select('assignment_id, score, submitted_at')
-          .eq('student_id', studentId.value).in('assignment_id', aIds)
-      : Promise.resolve({ data: [] }),
-    qIds.length
-      ? supabase.from('quiz_submissions')
-          .select('quiz_id, score, is_graded, submitted_at')
-          .eq('student_id', studentId.value).in('quiz_id', qIds)
-      : Promise.resolve({ data: [] }),
-  ])
-
-  rows.value = [
-    ...(assignments ?? []).map((a) =>
-      buildRow('assignment', a, (aSubs ?? []).find((s) => s.assignment_id === a.id))),
-    ...(quizzes ?? []).map((q) =>
-      buildRow('quiz', q, (qSubs ?? []).find((s) => s.quiz_id === q.id))),
-  ]
 }
 
 async function initPage() {
+  const version = ++loadVersion
+  loading.value = true
+  notFound.value = false
+  reportError.value = false
+  analyzing.value = false
+  analysis.value = undefined
+  analysisError.value = ''
+  student.value = null
+  classroom.value = null
+  rows.value = []
   try {
-    await load()
-  } catch (e) {
-    console.error('StudentOverview load error:', e)
-    notFound.value = true
+    const report = await loadStudentReport(classroomId.value, studentId.value)
+    if (version !== loadVersion) return
+    if (!report) {
+      notFound.value = true
+      return
+    }
+    classroom.value = report.classroom
+    student.value = report.student
+    rows.value = report.rows
+  } catch (error) {
+    if (version !== loadVersion) return
+    console.error('StudentOverview load error:', error)
+    reportError.value = true
+    return
   } finally {
-    loading.value = false
+    if (version === loadVersion) loading.value = false
   }
-  if (notFound.value) return
-  // โหลดเฉพาะ cache ที่มีอยู่แล้ว (ไม่ยิง AI อัตโนมัติโดยไม่ให้ครูกดยืนยัน)
-  await loadAnalysis()
+  await loadAnalysis(version)
 }
 
 onMounted(initPage)
@@ -275,6 +275,13 @@ watch([classroomId, studentId], initPage)
         <div class="space-y-3">
           <div v-for="n in 4" :key="n" class="h-[68px] bg-white border-3 border-dark rounded-xl" />
         </div>
+      </div>
+
+      <div v-else-if="reportError" role="alert" class="flex flex-col items-center gap-4 py-12">
+        <p class="font-semibold text-danger-text">โหลดข้อมูลผลการเรียนไม่ครบ กรุณาลองอีกครั้ง</p>
+        <button type="button" class="px-4 py-2 border-2 border-dark rounded-xl bg-white font-bold" @click="initPage">
+          ลองโหลดใหม่
+        </button>
       </div>
 
       <div v-else-if="notFound" class="flex flex-col items-center gap-4 text-center py-16">
