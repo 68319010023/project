@@ -471,19 +471,19 @@ watch(
                   :stroke-width="2.5"
                   aria-hidden="true"
                   class="shrink-0 mt-0.5"
-                  :class="n.is_read ? 'text-gray-600' : (n.type === 'quiz_focus_alert' ? 'text-danger-text' : 'text-purple-dark')"
+                  :class="n.is_read ? 'text-gray' : (n.type === 'quiz_focus_alert' ? 'text-danger-text' : 'text-purple-dark')"
                 />
                 <div class="flex-1 min-w-0 [overflow-wrap:anywhere]">
                   <p
                     class="text-[13px] font-semibold line-clamp-2 leading-snug"
-                    :class="n.is_read ? 'text-gray-700' : 'text-dark'"
+                    :class="n.is_read ? 'text-dark/80' : 'text-dark'"
                   >
                     {{ n.title }}
                   </p>
                   <p
                     v-if="n.body"
                     class="text-[12px] line-clamp-2 mt-0.5 leading-snug"
-                    :class="n.is_read ? 'text-gray-600' : 'text-dark/80'"
+                    :class="n.is_read ? 'text-gray' : 'text-dark/80'"
                   >
                     {{ n.body }}
                   </p>

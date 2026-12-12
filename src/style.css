@@ -3,27 +3,7 @@
 @tailwind utilities;
 
 :root {
-  /* ธีมเริ่มต้น: คลาสสิก (ม่วง-ส้ม) */
-  --dark-rgb: 26 26 26;
-  --control-dark-rgb: 26 26 26;
-  --nav-bg-rgb: 26 26 26;
-  --border-rgb: 26 26 26;
-  --surface-rgb: 255 255 255;
-  --gray-light-rgb: 245 245 245;
-  --gray-rgb: 102 102 102;
-  --purple-light-rgb: 232 213 242;
-  --purple-rgb: 196 167 214;
-  --purple-dark-rgb: 91 58 122;
-  --orange-rgb: 255 152 0;
-  --orange-dark-rgb: 180 83 9;
-  --accent-soft-rgb: 255 240 214;
-  --green-dark-rgb: 27 94 32;
-  --danger-rgb: 220 38 38;
-  --danger-text-rgb: 185 28 28;
-  --shadow-color: rgb(26 26 26);
-  --shadow-soft: rgb(26 26 26 / 0.16);
-  --auth-bg: #faf6ee;
-
+  /* The theme plugin defines the RGB channels for each preset. */
   --dark: rgb(var(--dark-rgb));
   --white: #ffffff;
   --surface: rgb(var(--surface-rgb));
@@ -42,266 +22,82 @@
   --navbar-height: 60px;
 }
 
-/* นิยาม .bg-nav ใน style.css ด้วย เพื่อไม่ให้แถบนำทางหายเวลา dev server ยังไม่ได้รีสตาร์ทหลังแก้ tailwind.config.js */
-.bg-nav {
-  background-color: rgb(var(--nav-bg-rgb) / 1);
+/* A custom accent can be very light or very dark. Pair it with its computed ink. */
+.bg-orange,
+.bg-orange > .text-dark,
+.hover\:bg-orange:hover,
+.auth-home-link:hover {
+  color: var(--accent-ink);
 }
 
-/* ธีม 2: ฟ้าสบายตา (Soft Ocean) — พื้นฟ้าหมอก + แถบกรมท่า + ขอบและเงานุ่มตา */
-html[data-theme="ocean"] {
-  --dark-rgb: 22 44 70;
-  --control-dark-rgb: 22 50 79;
-  --nav-bg-rgb: 22 50 79;
-  --border-rgb: 30 58 95;
-  --surface-rgb: 249 252 255;
-  --gray-light-rgb: 220 233 247;
-  --gray-rgb: 72 96 125;
-  --purple-light-rgb: 207 229 252;
-  --purple-rgb: 147 197 253;
-  --purple-dark-rgb: 29 78 216;
-  --orange-rgb: 91 184 245;
-  --orange-dark-rgb: 3 105 161;
-  --accent-soft-rgb: 224 242 254;
-  --shadow-color: rgb(30 58 95 / 0.34);
-  --shadow-soft: rgb(22 50 79 / 0.14);
-  --auth-bg: #dce9f7;
+.bg-orange:is(.hover\:bg-white, .hover\:bg-gray-light, .hover\:bg-purple):hover {
+  color: var(--dark);
 }
 
-/* ธีม 3: มัทฉะถนอมสายตา (Matcha Calm) — พื้นเขียวใบชา + แถบเขียวสน + การ์ดครีมใบชา */
-html[data-theme="matcha"] {
-  --dark-rgb: 24 48 36;
-  --control-dark-rgb: 28 59 44;
-  --nav-bg-rgb: 28 59 44;
-  --border-rgb: 31 61 43;
-  --surface-rgb: 250 253 248;
-  --gray-light-rgb: 221 235 224;
-  --gray-rgb: 77 104 88;
-  --purple-light-rgb: 205 232 213;
-  --purple-rgb: 147 204 167;
-  --purple-dark-rgb: 22 101 52;
-  --orange-rgb: 124 224 174;
-  --orange-dark-rgb: 4 120 87;
-  --accent-soft-rgb: 230 247 236;
-  --shadow-color: rgb(31 61 43 / 0.32);
-  --shadow-soft: rgb(28 59 44 / 0.14);
-  --auth-bg: #ddebe0;
+/* The navigation bar is always dark, including in a light theme. */
+.bg-nav .text-purple-light {
+  color: #fff;
 }
 
-/* ธีม 4: กระดาษถนอมสายตา (Warm Sepia) — พื้นครีมกระดาษอุ่น + การ์ดงาช้าง + แถบเอสเพรสโซ */
-html[data-theme="warm"] {
-  --dark-rgb: 45 31 22;
-  --control-dark-rgb: 60 42 30;
-  --nav-bg-rgb: 60 42 30;
-  --border-rgb: 61 43 31;
-  --surface-rgb: 253 248 239;
-  --gray-light-rgb: 237 225 207;
-  --gray-rgb: 112 92 78;
-  --purple-light-rgb: 230 211 184;
-  --purple-rgb: 214 186 148;
-  --purple-dark-rgb: 124 71 30;
-  --orange-rgb: 240 179 118;
-  --orange-dark-rgb: 154 78 24;
-  --accent-soft-rgb: 249 237 219;
-  --shadow-color: rgb(61 43 31 / 0.32);
-  --shadow-soft: rgb(60 42 30 / 0.14);
-  --auth-bg: #ede1cf;
+.bg-nav input::placeholder {
+  color: rgb(255 255 255 / 0.86);
 }
 
-/* ธีม 5: โหมดกลางคืน (Midnight Dark) — พื้นกรมเข้ม + การ์ดสเลท + ตัวอักษรขาวนวล ลดแสงจ้า 90% */
-html[data-theme="midnight"] {
-  color-scheme: dark;
-  --dark-rgb: 241 245 249;
-  --control-dark-rgb: 51 65 85;
-  --nav-bg-rgb: 11 17 32;
-  --border-rgb: 71 85 105;
-  --surface-rgb: 30 41 59;
-  --gray-light-rgb: 15 23 42;
-  --gray-rgb: 148 163 184;
-  --purple-light-rgb: 30 58 95;
-  --purple-rgb: 43 85 135;
-  --purple-dark-rgb: 125 211 252;
-  --orange-rgb: 56 189 248;
-  --orange-dark-rgb: 125 211 252;
-  --accent-soft-rgb: 28 45 71;
-  --green-dark-rgb: 134 239 172;
-  --danger-rgb: 248 113 113;
-  --danger-text-rgb: 252 165 165;
-  --shadow-color: rgb(2 6 23 / 0.85);
-  --shadow-soft: rgb(2 6 23 / 0.5);
-  --auth-bg: #0f172a;
+input::placeholder, textarea::placeholder {
+  color: var(--gray);
 }
 
-/* บังคับใช้ตัวแปรธีมทันทีเมื่อสลับ data-theme (ใช้ :where() เพื่อคง specificity เท่า Tailwind ไม่ไปทับสถานะ hover/focus) */
-:where(html[data-theme]) .bg-gray-light { background-color: rgb(var(--gray-light-rgb) / 1); }
-:where(html[data-theme]) .bg-white { background-color: rgb(var(--surface-rgb) / 1); }
-:where(html[data-theme]) .bg-white\/85 { background-color: rgb(var(--surface-rgb) / 0.85); }
-:where(html[data-theme]) .bg-white\/90 { background-color: rgb(var(--surface-rgb) / 0.9); }
-:where(html[data-theme]) .bg-white\/95 { background-color: rgb(var(--surface-rgb) / 0.95); }
-:where(html[data-theme]) .bg-purple-light { background-color: rgb(var(--purple-light-rgb) / 1); }
-:where(html[data-theme]) .bg-purple-light\/60 { background-color: rgb(var(--purple-light-rgb) / 0.6); }
-:where(html[data-theme]) .bg-purple-light\/40 { background-color: rgb(var(--purple-light-rgb) / 0.4); }
-:where(html[data-theme]) .bg-purple-light\/20 { background-color: rgb(var(--purple-light-rgb) / 0.2); }
-:where(html[data-theme]) .bg-purple { background-color: rgb(var(--purple-rgb) / 1); }
-:where(html[data-theme]) .bg-orange { background-color: rgb(var(--orange-rgb) / 1); }
-:where(html[data-theme]) .bg-orange\/25 { background-color: rgb(var(--orange-rgb) / 0.25); }
-:where(html[data-theme]) .bg-orange\/30 { background-color: rgb(var(--orange-rgb) / 0.3); }
-:where(html[data-theme]) .bg-accent-soft { background-color: rgb(var(--accent-soft-rgb) / 1); }
-:where(html[data-theme]) .bg-dark { background-color: rgb(var(--control-dark-rgb) / 1); }
-:where(html[data-theme]) .hover\:bg-gray-light:hover { background-color: rgb(var(--gray-light-rgb) / 1); }
-:where(html[data-theme]) .hover\:bg-purple-light:hover { background-color: rgb(var(--purple-light-rgb) / 1); }
-:where(html[data-theme]) .hover\:bg-purple-light\/40:hover { background-color: rgb(var(--purple-light-rgb) / 0.4); }
-:where(html[data-theme]) .hover\:bg-purple-light\/60:hover { background-color: rgb(var(--purple-light-rgb) / 0.6); }
-:where(html[data-theme]) .hover\:bg-orange:hover { background-color: rgb(var(--orange-rgb) / 1); }
-:where(html[data-theme]) .focus\:bg-gray-light:focus { background-color: rgb(var(--gray-light-rgb) / 1); }
-:where(html[data-theme]) .text-dark { color: rgb(var(--dark-rgb) / 1); }
-:where(html[data-theme]) .text-dark\/85 { color: rgb(var(--dark-rgb) / 0.85); }
-:where(html[data-theme]) .text-dark\/80 { color: rgb(var(--dark-rgb) / 0.8); }
-:where(html[data-theme]) .text-dark\/70 { color: rgb(var(--dark-rgb) / 0.7); }
-:where(html[data-theme]) .text-gray { color: rgb(var(--gray-rgb) / 1); }
-:where(html[data-theme]) .text-purple-dark { color: rgb(var(--purple-dark-rgb) / 1); }
-:where(html[data-theme]) .text-green-dark { color: rgb(var(--green-dark-rgb) / 1); }
-:where(html[data-theme]) .text-danger-text { color: rgb(var(--danger-text-rgb) / 1); }
-:where(html[data-theme]) .border-dark { border-color: rgb(var(--border-rgb) / 1); }
-:where(html[data-theme]) .border-dark\/35 { border-color: rgb(var(--border-rgb) / 0.35); }
-:where(html[data-theme]) .border-dark\/30 { border-color: rgb(var(--border-rgb) / 0.3); }
-:where(html[data-theme]) .border-dark\/20 { border-color: rgb(var(--border-rgb) / 0.2); }
-:where(html[data-theme]) .border-dark\/15 { border-color: rgb(var(--border-rgb) / 0.15); }
-:where(html[data-theme]) .border-dark\/10 { border-color: rgb(var(--border-rgb) / 0.1); }
-:where(html[data-theme]) .border-purple { border-color: rgb(var(--purple-rgb) / 1); }
-:where(html[data-theme]) .border-purple-dark { border-color: rgb(var(--purple-dark-rgb) / 1); }
-:where(html[data-theme]) .ring-purple-dark { --tw-ring-color: rgb(var(--purple-dark-rgb) / 1); }
-:where(html[data-theme]) .from-purple-light {
-  --tw-gradient-from: rgb(var(--purple-light-rgb) / 1) var(--tw-gradient-from-position);
-  --tw-gradient-to: rgb(var(--purple-light-rgb) / 0) var(--tw-gradient-to-position);
-  --tw-gradient-stops: var(--tw-gradient-from), var(--tw-gradient-to);
-}
-:where(html[data-theme]) .to-purple {
-  --tw-gradient-to: rgb(var(--purple-rgb) / 1) var(--tw-gradient-to-position);
-}
-:where(html[data-theme]) .shadow-offset,
-:where(html[data-theme]) .shadow-card { box-shadow: 5px 5px 0 var(--shadow-color); }
-:where(html[data-theme]) .shadow-offset-sm { box-shadow: 3px 3px 0 var(--shadow-color); }
-:where(html[data-theme]) .shadow-offset-xs { box-shadow: 2px 2px 0 var(--shadow-color); }
-:where(html[data-theme]) .shadow-offset-lg { box-shadow: 8px 8px 0 var(--shadow-color); }
-
-/* ปรับรายละเอียดสีเฉพาะในโหมดกลางคืน (ทั้ง Midnight Dark และธีมกำหนดสีเองโหมดมืด) ให้อ่านชัดและนุ่มตาทุกจุด */
-html[data-theme="midnight"] .bg-orange,
-html[data-theme="midnight"] .bg-orange.text-dark,
-html[data-theme="midnight"] .bg-orange .text-dark,
-html[data-theme="midnight"] .bg-orange svg {
-  color: #0f172a;
-}
-
-html[data-theme="custom"] .bg-orange,
-html[data-theme="custom"] .bg-orange.text-dark,
-html[data-theme="custom"] .bg-orange .text-dark,
-html[data-theme="custom"] .bg-orange svg {
-  color: var(--accent-ink, #0f172a);
-}
-
-html[data-color-mode="dark"] header .bg-white\/10,
-html[data-color-mode="dark"] header .hover\:bg-white\/10:hover,
-html[data-color-mode="dark"] nav.theme-tabnav .hover\:bg-white\/10:hover,
-html[data-theme="midnight"] header .bg-white\/10,
-html[data-theme="midnight"] header .hover\:bg-white\/10:hover,
-html[data-theme="midnight"] nav.theme-tabnav .hover\:bg-white\/10:hover {
+html[data-color-mode="dark"] :is(header, nav.theme-tabnav) :is(.bg-white\/10, .hover\:bg-white\/10:hover) {
   background-color: rgb(255 255 255 / 0.1);
 }
 
-html[data-color-mode="dark"] header .focus\:bg-white\/15:focus,
-html[data-theme="midnight"] header .focus\:bg-white\/15:focus {
+html[data-color-mode="dark"] header .focus\:bg-white\/15:focus {
   background-color: rgb(255 255 255 / 0.16);
 }
 
-html[data-color-mode="dark"] .bg-\[\#faf9fc\],
-html[data-color-mode="dark"] .bg-\[\#faf6ee\],
-html[data-color-mode="dark"] .bg-gray-50,
-html[data-color-mode="dark"] .bg-gray-100,
-html[data-theme="midnight"] .bg-\[\#faf9fc\],
-html[data-theme="midnight"] .bg-\[\#faf6ee\],
-html[data-theme="midnight"] .bg-gray-50,
-html[data-theme="midnight"] .bg-gray-100 {
-  background-color: rgb(var(--surface-rgb) / 0.72);
+html[data-color-mode="dark"] :is(.bg-\[\#faf9fc\], .bg-\[\#faf6ee\], .bg-gray-50, .bg-gray-100) {
+  background-color: var(--surface);
 }
 
-html[data-color-mode="dark"] .bg-gray-200,
-html[data-color-mode="dark"] .bg-gray-300,
-html[data-color-mode="dark"] .bg-stone-200,
-html[data-color-mode="dark"] .bg-stone-300,
-html[data-theme="midnight"] .bg-gray-200,
-html[data-theme="midnight"] .bg-gray-300,
-html[data-theme="midnight"] .bg-stone-200,
-html[data-theme="midnight"] .bg-stone-300 {
-  background-color: #334155;
+html[data-color-mode="dark"] :is(.bg-gray-200, .bg-gray-300, .bg-stone-200, .bg-stone-300) {
+  background-color: rgb(var(--control-dark-rgb));
 }
 
-html[data-color-mode="dark"] .border-gray-200,
-html[data-color-mode="dark"] .border-gray-300,
-html[data-theme="midnight"] .border-gray-200,
-html[data-theme="midnight"] .border-gray-300 {
-  border-color: #334155;
+html[data-color-mode="dark"] :is(.border-gray-200, .border-gray-300) {
+  border-color: rgb(var(--border-rgb) / 0.65);
 }
 
-html[data-color-mode="dark"] .bg-green-100,
-html[data-color-mode="dark"] .bg-green-50,
-html[data-color-mode="dark"] .bg-\[\#c8e6c9\],
-html[data-theme="midnight"] .bg-green-100,
-html[data-theme="midnight"] .bg-green-50,
-html[data-theme="midnight"] .bg-\[\#c8e6c9\] {
+html[data-color-mode="dark"] :is(.bg-green-100, .bg-green-50, .bg-\[\#c8e6c9\]) {
   background-color: #143524;
-  color: #86efac;
-}
-
-html[data-color-mode="dark"] .bg-red-50,
-html[data-color-mode="dark"] .bg-red-100,
-html[data-color-mode="dark"] .bg-\[\#ffcdd2\],
-html[data-theme="midnight"] .bg-red-50,
-html[data-theme="midnight"] .bg-red-100,
-html[data-theme="midnight"] .bg-\[\#ffcdd2\] {
-  background-color: #3b1920;
-  color: #fca5a5;
-}
-
-html[data-color-mode="dark"] .hover\:bg-red-50:hover,
-html[data-color-mode="dark"] .hover\:bg-red-100:hover,
-html[data-theme="midnight"] .hover\:bg-red-50:hover,
-html[data-theme="midnight"] .hover\:bg-red-100:hover {
-  background-color: #4c1d27;
-}
-
-html[data-color-mode="dark"] .bg-\[\#fff0d6\],
-html[data-color-mode="dark"] .bg-\[\#ffd699\],
-html[data-theme="midnight"] .bg-\[\#fff0d6\],
-html[data-theme="midnight"] .bg-\[\#ffd699\] {
-  background-color: #3a2b14;
-  color: #fde68a;
-}
-
-html[data-color-mode="dark"] .bg-\[\#fff0d6\] .text-dark,
-html[data-color-mode="dark"] .bg-\[\#ffd699\] .text-dark,
-html[data-theme="midnight"] .bg-\[\#fff0d6\] .text-dark,
-html[data-theme="midnight"] .bg-\[\#ffd699\] .text-dark {
-  color: #fef3c7;
-}
-
-html[data-color-mode="dark"] .bg-\[\#c8e6c9\] .text-dark,
-html[data-theme="midnight"] .bg-\[\#c8e6c9\] .text-dark {
   color: #dcfce7;
 }
 
-html[data-color-mode="dark"] select,
-html[data-color-mode="dark"] option,
-html[data-theme="midnight"] select,
-html[data-theme="midnight"] option {
-  background-color: rgb(var(--surface-rgb));
-  color: #f1f5f9;
+html[data-color-mode="dark"] :is(.hover\:bg-green-200, .hover\:bg-green-300):hover {
+  background-color: #205034;
 }
 
-html[data-color-mode="dark"] input::placeholder,
-html[data-color-mode="dark"] textarea::placeholder,
-html[data-theme="midnight"] input::placeholder,
-html[data-theme="midnight"] textarea::placeholder {
-  color: #94a3b8;
+html[data-color-mode="dark"] :is(.bg-red-50, .bg-red-100, .bg-\[\#ffcdd2\]) {
+  background-color: #3b1920;
+  color: #fecaca;
+}
+
+html[data-color-mode="dark"] :is(.hover\:bg-red-50, .hover\:bg-red-100):hover {
+  background-color: #4c1d27;
+}
+
+html[data-color-mode="dark"] :is(.bg-\[\#fff0d6\], .bg-\[\#ffd699\]) {
+  background-color: #3a2b14;
+  color: #fef3c7;
+}
+
+html[data-color-mode="dark"] :is(.bg-danger, .hover\:bg-danger:hover) {
+  background-color: #be253b;
+  color: #fff;
+}
+
+html[data-color-mode="dark"] :is(select, option) {
+  background-color: var(--surface);
+  color: var(--dark);
 }
 
 @media (min-width: 768px) {
@@ -430,7 +226,7 @@ html[data-reduce-motion="true"] .interactive-card {
     z-index: 80;
     padding: 10px 16px;
     background: var(--orange);
-    color: var(--dark);
+    color: var(--accent-ink);
     font-family: 'Mitr', 'Noto Sans Thai', sans-serif;
     font-size: 14px;
     font-weight: 700;
@@ -469,8 +265,7 @@ html[data-reduce-motion="true"] .interactive-card {
   );
 }
 
-html[data-color-mode="dark"] .landing-hero-scrim,
-html[data-theme="midnight"] .landing-hero-scrim {
+html[data-color-mode="dark"] .landing-hero-scrim {
   background: linear-gradient(
     to bottom,
     rgb(var(--gray-light-rgb) / 0.92) 0%,
@@ -479,13 +274,12 @@ html[data-theme="midnight"] .landing-hero-scrim {
   );
 }
 
-/* พื้นผิวเฉพาะหน้า AI ติวเตอร์ให้แยกเลเยอร์ชัดเจนและสบายตาครบทั้ง 5 ธีม + ธีมกำหนดสีเอง */
+/* พื้นผิวเฉพาะหน้า AI ติวเตอร์ */
 .tutor-canvas {
   background-color: rgb(var(--gray-light-rgb) / 0.42);
 }
 
-html[data-color-mode="dark"] .tutor-canvas,
-html[data-theme="midnight"] .tutor-canvas {
+html[data-color-mode="dark"] .tutor-canvas {
   background-color: rgb(var(--gray-light-rgb) / 0.72);
 }
 

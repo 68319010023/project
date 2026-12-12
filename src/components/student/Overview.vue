@@ -76,7 +76,7 @@ const timeText = (a) => {
 }
 
 const urgencyClass = (a) => {
-  if (a.daysLeft <= 0) return { card: 'bg-[#ffe0e0]', chip: 'bg-danger text-white', icon: 'bg-[#ffb4b4]' }
+  if (a.daysLeft <= 0) return { card: 'bg-red-50', chip: 'bg-danger text-white', icon: 'bg-red-100 text-danger-text' }
   if (a.daysLeft <= 2) return { card: 'bg-[#fff0d6]', chip: 'bg-orange text-dark', icon: 'bg-[#ffd699]' }
   return { card: 'bg-white', chip: 'bg-purple-light text-dark', icon: 'bg-purple-light' }
 }
@@ -138,7 +138,7 @@ const urgencyClass = (a) => {
             class="interactive-card bg-white border-3 border-dark rounded-2xl px-2.5 sm:px-4 py-3 flex items-center gap-2 sm:gap-3 text-left"
             @click="emit('go-tab', 'assignments')"
           >
-            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#bbdefb] flex items-center justify-center">
+            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-accent-soft flex items-center justify-center">
               <ClipboardList :size="20" :stroke-width="2.5" />
             </div>
             <div class="min-w-0 flex-1">
@@ -153,7 +153,7 @@ const urgencyClass = (a) => {
             class="interactive-card bg-white border-3 border-dark rounded-2xl px-2.5 sm:px-4 py-3 flex items-center gap-2 sm:gap-3 text-left"
             @click="emit('go-tab', 'members')"
           >
-            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#f8bbd0] flex items-center justify-center">
+            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-purple-light flex items-center justify-center">
               <Users :size="20" :stroke-width="2.5" />
             </div>
             <div class="min-w-0 flex-1">

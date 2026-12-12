@@ -428,7 +428,7 @@ watch([classroomId, assignmentId], loadPageData)
         <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-8">
           <button type="button" @click="statusFilter = 'all'" :aria-pressed="statusFilter === 'all'"
             class="interactive-card bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left">
-            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#bbdefb] flex items-center justify-center">
+            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-purple-light flex items-center justify-center">
               <Users :size="18" :stroke-width="2.5" />
             </div>
             <div class="min-w-0">

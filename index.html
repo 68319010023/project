@@ -33,9 +33,9 @@
                 }
               }
             }
-          } else if (t && ['ocean', 'matcha', 'warm', 'midnight'].indexOf(t) !== -1) {
+          } else if (t && t !== 'classic') {
             root.dataset.theme = t;
-            if (t === 'midnight') root.dataset.colorMode = 'dark';
+            if (t === 'midnight' || t === 'dusk') root.dataset.colorMode = 'dark';
           }
           var dpRaw = localStorage.getItem('app_display_prefs_v1');
           if (dpRaw) {

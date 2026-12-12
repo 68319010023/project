@@ -28,7 +28,7 @@ const iconBgClass = computed(() => {
 
 const confirmBtnClass = computed(() => {
   if (resolvedVariant.value === 'danger') return 'bg-danger text-white hover:bg-red-700'
-  if (resolvedVariant.value === 'success') return 'bg-green-dark text-white hover:bg-green-800'
+  if (resolvedVariant.value === 'success') return 'bg-green-800 text-white hover:bg-green-900'
   return 'bg-purple text-dark hover:bg-purple-light'
 })
 

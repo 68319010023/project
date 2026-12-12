@@ -146,7 +146,7 @@ onMounted(load)
           <button
             type="button"
             @click="ask(u, true)"
-            class="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2 sm:px-4 py-2 rounded-xl border-2 border-dark bg-green-dark text-white text-[13px] font-bold shadow-offset-xs hover:bg-green-800 hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition"
+            class="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2 sm:px-4 py-2 rounded-xl border-2 border-dark bg-green-800 text-white text-[13px] font-bold shadow-offset-xs hover:bg-green-900 hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition"
           >
             <Check :size="15" :stroke-width="3" aria-hidden="true" />
             อนุมัติ

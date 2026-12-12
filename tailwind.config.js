@@ -1,3 +1,5 @@
+import { APP_THEMES } from './src/lib/themes.js'
+
 /** @type {import('tailwindcss').Config} */
 export default {
   content: [
@@ -67,5 +69,13 @@ export default {
       },
     },
   },
-  plugins: [],
+  plugins: [
+    // Generate the first paint and the picker from the same color definitions.
+    ({ addBase }) => {
+      for (const theme of APP_THEMES) {
+        const selector = theme.isDefault ? ':root' : `html[data-theme="${theme.id}"]`
+        addBase({ [selector]: { ...theme.vars, colorScheme: theme.isDark ? 'dark' : 'light' } })
+      }
+    },
+  ],
 }

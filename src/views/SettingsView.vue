@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
+import { ref, computed, watch, nextTick, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import {
     User,
@@ -15,8 +15,6 @@ import {
     AlertTriangle,
     ChevronDown,
     Palette,
-    RotateCcw,
-    SlidersHorizontal,
     Sun,
     Moon,
     X,
@@ -33,6 +31,7 @@ import { supabase } from '../lib/supabase'
 import { MIN_PASSWORD_LENGTH } from '../lib/security'
 import {
     CUSTOM_THEME_ID,
+    DEFAULT_THEME_ID,
     DEFAULT_CUSTOM_THEME,
     CUSTOM_THEME_STARTERS,
     isValidHexColor,
@@ -53,6 +52,7 @@ import {
 } from '../lib/formatName'
 import { useAuth } from '../composables/useAuth'
 import { useTheme } from '../composables/useTheme'
+import ThemePicker from '../components/ThemePicker.vue'
 import { toast } from '../composables/useToast'
 import AppNavbar from '../components/AppNavbar.vue'
 import LogoutModal from '../components/LogoutModal.vue'
@@ -64,7 +64,6 @@ const route = useRoute()
 const router = useRouter()
 const { user, profile, updateProfile, signOut } = useAuth()
 const {
-    themes,
     themeId,
     customTheme,
     customThemeMeta,
@@ -73,17 +72,16 @@ const {
     notifPrefs,
     syncingTheme,
     currentTheme,
-    isDefaultTheme,
     saveThemeSelection,
     previewCustomTheme,
     cancelCustomPreview,
     saveCustomTheme,
     saveDisplayPrefs,
     saveNotifPrefs,
-    resetThemeAndSync,
 } = useTheme()
 
 const showCustomEditor = ref(false)
+const customEditor = ref(null)
 const customDraft = ref({ ...DEFAULT_CUSTOM_THEME })
 const hexInputs = ref({
     nav: DEFAULT_CUSTOM_THEME.nav,
@@ -113,6 +111,10 @@ function openCustomEditor() {
     syncHexInputsFromDraft(customDraft.value)
     showCustomEditor.value = true
     previewCustomTheme(customDraft.value)
+    nextTick(() => {
+        customEditor.value?.focus({ preventScroll: true })
+        customEditor.value?.scrollIntoView({ block: 'nearest' })
+    })
 }
 
 function closeCustomEditor() {
@@ -169,48 +171,40 @@ function resetCustomDraft() {
     previewCustomTheme(customDraft.value)
 }
 
-async function handleSaveCustomTheme() {
-    if (syncingTheme.value) return
-    const res = await saveCustomTheme(customDraft.value, user.value?.id)
+const invalidColors = computed(() => CUSTOM_COLOR_FIELDS.filter(({ key }) => {
+    const value = hexInputs.value[key]
+    return !isValidHexColor(value.startsWith('#') ? value : `#${value}`)
+}))
+
+// A new choice applies immediately. Only the latest save can update its status.
+const localThemeOnly = ref(false)
+let themeRequest = 0
+
+async function saveThemeChoice(id, draft) {
+    const request = ++themeRequest
+    localThemeOnly.value = false
+    const result = draft
+        ? await saveCustomTheme(draft, user.value?.id)
+        : await saveThemeSelection(id, user.value?.id)
+    if (request !== themeRequest || themeId.value !== id) return
+    localThemeOnly.value = !result.synced
+    if (result.error || result.missingColumn) {
+        toast.error('ใช้ธีมบนเครื่องนี้แล้ว แต่ยังบันทึกลงบัญชีไม่ได้')
+    } else if (draft) {
+        toast.success('บันทึกธีมของฉันแล้ว')
+    }
+}
+
+function handleSaveCustomTheme() {
+    if (syncingTheme.value || invalidColors.value.length) return
     showCustomEditor.value = false
-    if (res.synced) {
-        toast.success('บันทึก "ธีมของฉัน" ลงบัญชีเรียบร้อยแล้ว (ซิงก์ทุกอุปกรณ์)')
-    } else if (res.missingColumn) {
-        toast.success('บันทึก "ธีมของฉัน" บนเครื่องนี้แล้ว (รัน SQL user_theme_config.sql เพื่อซิงก์ข้ามเครื่อง)')
-    } else {
-        toast.success('บันทึก "ธีมของฉัน" เรียบร้อยแล้ว')
-    }
+    return saveThemeChoice(CUSTOM_THEME_ID, customDraft.value)
 }
 
-async function handleClickCustomCard() {
-    if (!hasSavedCustom.value) {
-        openCustomEditor()
-        return
-    }
-    if (showCustomEditor.value) {
-        closeCustomEditor()
-    }
-    if (themeId.value === CUSTOM_THEME_ID) return
-    const res = await saveThemeSelection(CUSTOM_THEME_ID, user.value?.id)
-    toast.success(`เปลี่ยนเป็นธีม "${res.meta.shortName}" แล้ว`)
-}
-
-async function handleSelectTheme(id) {
-    if (showCustomEditor.value) {
-        closeCustomEditor()
-    }
-    if (id === themeId.value) return
-    const res = await saveThemeSelection(id, user.value?.id)
-    toast.success(`เปลี่ยนเป็นธีม "${res.meta.shortName}" แล้ว`)
-}
-
-async function handleResetTheme() {
-    if (showCustomEditor.value) {
-        closeCustomEditor()
-    }
-    if (isDefaultTheme.value) return
-    const res = await resetThemeAndSync(user.value?.id)
-    toast.success(`คืนค่าเป็นธีมเริ่มต้น (${res.meta.shortName}) แล้ว`)
+function handleSelectTheme(id) {
+    if (showCustomEditor.value) closeCustomEditor()
+    if (id === themeId.value && !localThemeOnly.value) return
+    return saveThemeChoice(id)
 }
 
 // ============ การแสดงผลเพื่อการอ่าน (ขนาดตัวอักษร + ลดแอนิเมชัน) ============
@@ -933,248 +927,13 @@ const inputBaseClass = `w-full min-w-0 px-3.5 py-2.5 rounded-xl border-2 bg-whit
 
                     <!-- ---------- ธีมสี ---------- -->
                     <div v-else-if="activeTab === 'theme'" class="flex flex-col gap-4">
-                        <div class="flex items-center justify-between gap-3 flex-wrap bg-gray-light border-2 border-dark rounded-xl px-4 py-3">
-                            <div class="flex items-center gap-2.5 min-w-0">
-                                <span
-                                    class="w-7 h-7 shrink-0 rounded-lg border-2 border-dark flex items-center justify-center"
-                                    :style="{ backgroundColor: currentTheme.preview.primaryLight }"
-                                    aria-hidden="true">
-                                    <span class="w-3 h-3 rounded-full border border-dark"
-                                        :style="{ backgroundColor: currentTheme.preview.accent }"></span>
-                                </span>
-                                <div class="min-w-0">
-                                    <p class="text-[11.5px] text-gray leading-tight">ธีมที่กำลังใช้งาน</p>
-                                    <p class="text-[14px] font-bold text-dark truncate">{{ currentTheme.name }}</p>
-                                </div>
-                            </div>
-
-                            <button v-if="!isDefaultTheme" type="button" @click="handleResetTheme"
-                                class="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-[36px] rounded-xl border-2 border-dark bg-white text-dark text-[12px] font-bold shadow-offset-xs hover:bg-purple-light/40 hover:-translate-y-0.5 transition">
-                                <RotateCcw :size="13" :stroke-width="2.5" aria-hidden="true" />
-                                คืนค่าเริ่มต้น
-                            </button>
-                        </div>
-
-                        <div role="radiogroup" aria-label="เลือกธีมสีของเว็บไซต์"
-                            class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
-                            <button v-for="t in themes" :key="t.id" type="button"
-                                role="radio" :aria-checked="themeId === t.id && !showCustomEditor"
-                                @click="handleSelectTheme(t.id)"
-                                class="interactive-card group text-left rounded-2xl border-3 border-dark bg-white p-3.5 flex flex-col gap-3">
-
-                                <!-- พรีวิวหน้าตาจิ๋วของแต่ละธีม -->
-                                <div class="w-full rounded-xl border-2 overflow-hidden flex flex-col"
-                                    :style="{ borderColor: t.preview.border, backgroundColor: t.preview.bg }"
-                                    aria-hidden="true">
-                                    <!-- Mini Navbar -->
-                                    <div class="h-5 px-2.5 flex items-center justify-between"
-                                        :style="{ backgroundColor: t.preview.nav }">
-                                        <span class="flex items-center gap-1">
-                                            <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: t.preview.accent }"></span>
-                                            <span class="w-8 h-1.5 rounded-full bg-white/85"></span>
-                                        </span>
-                                        <span class="flex items-center gap-1">
-                                            <span class="w-4 h-1.5 rounded-full bg-white/40"></span>
-                                            <span class="w-2.5 h-2.5 rounded-full border border-white/60" :style="{ backgroundColor: t.preview.primaryLight }"></span>
-                                        </span>
-                                    </div>
-
-                                    <!-- Mini Hero Banner -->
-                                    <div class="h-6 px-2.5 flex items-center justify-between border-b"
-                                        :style="{
-                                            background: `linear-gradient(135deg, ${t.preview.primaryLight} 0%, ${t.preview.primary} 100%)`,
-                                            borderColor: t.preview.border,
-                                        }">
-                                        <span class="w-16 h-2 rounded-full" :style="{ backgroundColor: t.preview.ink, opacity: 0.78 }"></span>
-                                        <span class="w-8 h-3 rounded-full border"
-                                            :style="{ backgroundColor: t.preview.surface, borderColor: t.preview.border }"></span>
-                                    </div>
-
-                                    <!-- Mini Content Area -->
-                                    <div class="p-2.5 grid grid-cols-3 gap-2">
-                                        <div class="col-span-2 rounded-lg border p-2 flex flex-col gap-1.5"
-                                            :style="{
-                                                backgroundColor: t.preview.surface,
-                                                borderColor: t.preview.border,
-                                                boxShadow: `2px 2px 0 ${t.preview.border}`,
-                                            }">
-                                            <span class="w-3/4 h-1.5 rounded-full" :style="{ backgroundColor: t.preview.ink, opacity: 0.78 }"></span>
-                                            <span class="w-1/2 h-1.5 rounded-full" :style="{ backgroundColor: t.preview.primaryDark, opacity: 0.65 }"></span>
-                                            <span class="mt-0.5 inline-flex items-center gap-1">
-                                                <span class="w-10 h-3 rounded-md border"
-                                                    :style="{ backgroundColor: t.preview.accent, borderColor: t.preview.border }"></span>
-                                                <span class="w-7 h-3 rounded-md border"
-                                                    :style="{ backgroundColor: t.preview.primaryLight, borderColor: t.preview.border }"></span>
-                                            </span>
-                                        </div>
-                                        <div class="rounded-lg border p-2 flex flex-col justify-between"
-                                            :style="{
-                                                backgroundColor: t.preview.primaryLight,
-                                                borderColor: t.preview.border,
-                                                boxShadow: `2px 2px 0 ${t.preview.border}`,
-                                            }">
-                                            <span class="w-full h-1.5 rounded-full" :style="{ backgroundColor: t.preview.ink, opacity: 0.65 }"></span>
-                                            <span class="w-4 h-4 rounded-full border self-end"
-                                                :style="{ backgroundColor: t.preview.accent, borderColor: t.preview.border }"></span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <!-- ชื่อธีม + ป้ายสถานะ + แถบสี -->
-                                <div class="flex flex-col gap-1.5 flex-1">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                                            <span class="font-mali font-bold text-[14.5px] text-dark leading-snug">
-                                                {{ t.name }}
-                                            </span>
-                                            <span v-if="t.isDefault"
-                                                class="px-2 py-0.5 rounded-full border border-dark/30 bg-gray-light text-[10.5px] font-bold text-gray">
-                                                ค่าเริ่มต้น
-                                            </span>
-                                            <span v-else-if="t.isDark"
-                                                class="px-2 py-0.5 rounded-full border border-dark/30 bg-purple-light text-[10.5px] font-bold text-dark">
-                                                โหมดมืด
-                                            </span>
-                                        </div>
-
-                                        <span v-if="themeId === t.id && !showCustomEditor"
-                                            class="w-6 h-6 shrink-0 rounded-full border-2 border-dark bg-orange text-dark flex items-center justify-center"
-                                            aria-label="ธีมที่เลือกอยู่">
-                                            <Check :size="13" :stroke-width="3.5" aria-hidden="true" />
-                                        </span>
-                                        <span v-else
-                                            class="w-6 h-6 shrink-0 rounded-full border-2 border-dark/30 bg-white group-hover:border-dark transition"
-                                            aria-hidden="true"></span>
-                                    </div>
-
-                                    <p class="text-[12px] text-gray leading-relaxed">{{ t.desc }}</p>
-
-                                    <div class="flex items-center justify-between gap-2 mt-auto pt-1.5">
-                                        <div class="flex items-center gap-1.5" aria-hidden="true">
-                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.nav }" title="แถบนำทาง"></span>
-                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.bg }" title="พื้นหลัง"></span>
-                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.surface }" title="พื้นการ์ด"></span>
-                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.primary }" title="สีหลัก"></span>
-                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: t.preview.accent }" title="สีเน้นหลัก"></span>
-                                        </div>
-                                        <span v-if="themeId === t.id && !showCustomEditor" class="text-[11px] font-bold text-purple-dark">
-                                            กำลังใช้งาน
-                                        </span>
-                                    </div>
-                                </div>
-                            </button>
-
-                            <!-- การ์ดที่ 6: ธีมกำหนดสีเอง (1 ธีมส่วนตัว เก็บในบัญชี Supabase) -->
-                            <div
-                                role="radio" :aria-checked="themeId === CUSTOM_THEME_ID || showCustomEditor"
-                                tabindex="0"
-                                @click="handleClickCustomCard"
-                                @keydown.enter.self.prevent="handleClickCustomCard"
-                                @keydown.space.self.prevent="handleClickCustomCard"
-                                class="interactive-card group cursor-pointer text-left rounded-2xl border-3 border-dark bg-white p-3.5 flex flex-col gap-3">
-
-                                <!-- พรีวิวหน้าตาจิ๋วของธีมกำหนดเอง (อัปเดตสดขณะแต่งสี) -->
-                                <div class="w-full rounded-xl border-2 overflow-hidden flex flex-col"
-                                    :style="{ borderColor: customThemeMeta.preview.border, backgroundColor: customThemeMeta.preview.bg }"
-                                    aria-hidden="true">
-                                    <div class="h-5 px-2.5 flex items-center justify-between"
-                                        :style="{ backgroundColor: customThemeMeta.preview.nav }">
-                                        <span class="flex items-center gap-1">
-                                            <span class="w-2 h-2 rounded-full" :style="{ backgroundColor: customThemeMeta.preview.accent }"></span>
-                                            <span class="w-8 h-1.5 rounded-full bg-white/85"></span>
-                                        </span>
-                                        <span class="flex items-center gap-1">
-                                            <span class="w-4 h-1.5 rounded-full bg-white/40"></span>
-                                            <span class="w-2.5 h-2.5 rounded-full border border-white/60" :style="{ backgroundColor: customThemeMeta.preview.primaryLight }"></span>
-                                        </span>
-                                    </div>
-
-                                    <div class="h-6 px-2.5 flex items-center justify-between border-b"
-                                        :style="{
-                                            background: `linear-gradient(135deg, ${customThemeMeta.preview.primaryLight} 0%, ${customThemeMeta.preview.primary} 100%)`,
-                                            borderColor: customThemeMeta.preview.border,
-                                        }">
-                                        <span class="w-16 h-2 rounded-full" :style="{ backgroundColor: customThemeMeta.preview.ink, opacity: 0.78 }"></span>
-                                        <span class="w-8 h-3 rounded-full border"
-                                            :style="{ backgroundColor: customThemeMeta.preview.surface, borderColor: customThemeMeta.preview.border }"></span>
-                                    </div>
-
-                                    <div class="p-2.5 grid grid-cols-3 gap-2">
-                                        <div class="col-span-2 rounded-lg border p-2 flex flex-col gap-1.5"
-                                            :style="{
-                                                backgroundColor: customThemeMeta.preview.surface,
-                                                borderColor: customThemeMeta.preview.border,
-                                                boxShadow: `2px 2px 0 ${customThemeMeta.preview.border}`,
-                                            }">
-                                            <span class="w-3/4 h-1.5 rounded-full" :style="{ backgroundColor: customThemeMeta.preview.ink, opacity: 0.78 }"></span>
-                                            <span class="w-1/2 h-1.5 rounded-full" :style="{ backgroundColor: customThemeMeta.preview.primaryDark, opacity: 0.65 }"></span>
-                                            <span class="mt-0.5 inline-flex items-center gap-1">
-                                                <span class="w-10 h-3 rounded-md border"
-                                                    :style="{ backgroundColor: customThemeMeta.preview.accent, borderColor: customThemeMeta.preview.border }"></span>
-                                                <span class="w-7 h-3 rounded-md border"
-                                                    :style="{ backgroundColor: customThemeMeta.preview.primaryLight, borderColor: customThemeMeta.preview.border }"></span>
-                                            </span>
-                                        </div>
-                                        <div class="rounded-lg border p-2 flex flex-col justify-between"
-                                            :style="{
-                                                backgroundColor: customThemeMeta.preview.primaryLight,
-                                                borderColor: customThemeMeta.preview.border,
-                                                boxShadow: `2px 2px 0 ${customThemeMeta.preview.border}`,
-                                            }">
-                                            <span class="w-full h-1.5 rounded-full" :style="{ backgroundColor: customThemeMeta.preview.ink, opacity: 0.65 }"></span>
-                                            <span class="w-4 h-4 rounded-full border self-end"
-                                                :style="{ backgroundColor: customThemeMeta.preview.accent, borderColor: customThemeMeta.preview.border }"></span>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="flex flex-col gap-1.5 flex-1">
-                                    <div class="flex items-start justify-between gap-2">
-                                        <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                                            <span class="font-mali font-bold text-[14.5px] text-dark leading-snug">
-                                                ธีมของฉัน (กำหนดสีเอง)
-                                            </span>
-                                            <span class="px-2 py-0.5 rounded-full border border-dark/30 bg-purple-light text-[10.5px] font-bold text-dark">
-                                                {{ customThemeMeta.isDark ? 'กำหนดเอง · มืด' : 'กำหนดเอง' }}
-                                            </span>
-                                        </div>
-
-                                        <span v-if="themeId === CUSTOM_THEME_ID && !showCustomEditor"
-                                            class="w-6 h-6 shrink-0 rounded-full border-2 border-dark bg-orange text-dark flex items-center justify-center"
-                                            aria-label="ธีมที่เลือกอยู่">
-                                            <Check :size="13" :stroke-width="3.5" aria-hidden="true" />
-                                        </span>
-                                        <span v-else
-                                            class="w-6 h-6 shrink-0 rounded-full border-2 border-dark/30 bg-white group-hover:border-dark transition"
-                                            aria-hidden="true"></span>
-                                    </div>
-
-                                    <p class="text-[12px] text-gray leading-relaxed">
-                                        เลือกโหมดสว่าง/มืดและแต่งสีหลักได้เอง 4 จุด เซฟเก็บไว้ในบัญชีใช้ได้ทุกเครื่อง
-                                    </p>
-
-                                    <div class="flex items-center justify-between gap-2 mt-auto pt-1.5 flex-wrap">
-                                        <div class="flex items-center gap-1.5" aria-hidden="true">
-                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: customThemeMeta.preview.nav }" title="แถบนำทาง"></span>
-                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: customThemeMeta.preview.bg }" title="พื้นหลัง"></span>
-                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: customThemeMeta.preview.primary }" title="สีหลัก"></span>
-                                            <span class="w-4 h-4 rounded-full border border-dark/60" :style="{ backgroundColor: customThemeMeta.preview.accent }" title="สีปุ่มหลัก"></span>
-                                        </div>
-
-                                        <button type="button"
-                                            @click.stop="showCustomEditor ? closeCustomEditor() : openCustomEditor()"
-                                            class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 border-dark bg-white text-[11.5px] font-bold text-dark
-                                                   shadow-offset-xs hover:bg-purple-light/40 transition">
-                                            <SlidersHorizontal :size="12" :stroke-width="2.5" aria-hidden="true" />
-                                            {{ showCustomEditor ? 'ปิดตัวปรับแต่ง' : (hasSavedCustom ? 'ปรับแต่งสี' : 'สร้างธีมของฉัน') }}
-                                        </button>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
+                        <ThemePicker :current="currentTheme" :custom="customThemeMeta" :has-custom="hasSavedCustom"
+                            :editing="showCustomEditor" :syncing="syncingTheme" :local-only="localThemeOnly"
+                            @select="handleSelectTheme" @reset="handleSelectTheme(DEFAULT_THEME_ID)"
+                            @edit="showCustomEditor ? closeCustomEditor() : openCustomEditor()" />
 
                         <!-- ========== แผงปรับแต่งธีมของฉัน (พรีวิวสดทันที) ========== -->
-                        <div v-if="showCustomEditor"
+                        <div v-if="showCustomEditor" id="custom-theme-editor" ref="customEditor" tabindex="-1"
                             class="rounded-2xl border-3 border-dark bg-gray-light p-4 sm:p-5 flex flex-col gap-4">
                             <div class="flex items-start justify-between gap-3">
                                 <div class="min-w-0">
@@ -1185,7 +944,7 @@ const inputBaseClass = `w-full min-w-0 px-3.5 py-2.5 rounded-xl border-2 bg-whit
                                         </span>
                                     </h3>
                                     <p class="text-[12px] text-gray mt-0.5">
-                                        ระบบจะปรับสีตัวอักษรและเฉดอ่อนให้อ่านชัดอัตโนมัติ กด "บันทึกธีมของฉัน" เพื่อเซฟลงบัญชี
+                                        ลองเปลี่ยนสีได้ทันที ระบบจะปรับเฉดสีให้อ่านง่าย กดยกเลิกเพื่อกลับไปใช้ธีมเดิม
                                     </p>
                                 </div>
                                 <button type="button" @click="closeCustomEditor" aria-label="ปิดและยกเลิกพรีวิว"
@@ -1230,18 +989,23 @@ const inputBaseClass = `w-full min-w-0 px-3.5 py-2.5 rounded-xl border-2 bg-whit
                                     </label>
                                     <div class="min-w-0 flex-1 flex flex-col gap-1">
                                         <span class="text-[12.5px] font-bold text-dark leading-tight">{{ field.label }}</span>
-                                        <span class="text-[11px] text-gray truncate">{{ field.hint }}</span>
+                                        <span class="text-[12px] text-gray">{{ field.hint }}</span>
                                         <input type="text"
                                             :value="hexInputs[field.key]"
                                             @input="onHexInput(field.key, $event.target.value)"
+                                            :aria-invalid="invalidColors.includes(field)"
+                                            :aria-describedby="invalidColors.includes(field) ? 'invalid-theme-color' : undefined"
                                             maxlength="7"
                                             spellcheck="false"
                                             :aria-label="`โค้ดสี HEX ของ${field.label}`"
-                                            class="w-24 px-2 py-0.5 rounded-md border border-dark/30 bg-gray-light font-mono text-[11.5px] font-semibold uppercase text-dark outline-none focus:border-dark" />
+                                            class="w-28 max-w-full px-2 py-1.5 rounded-md border-2 border-dark/30 bg-gray-light font-mono text-[13px] font-semibold uppercase text-dark focus:border-dark aria-[invalid=true]:border-danger" />
                                     </div>
                                 </div>
                             </div>
 
+                            <p v-if="invalidColors.length" id="invalid-theme-color" role="alert" class="text-[13px] text-danger-text">
+                                กรอกรหัสสีให้ครบ 6 หลัก เช่น #6245AB
+                            </p>
                             <!-- โทนสีตั้งต้นด่วน -->
                             <div class="flex flex-col gap-1.5">
                                 <span class="text-[12px] font-bold text-gray">ลองเริ่มจากโทนสีแนะนำแล้วปรับต่อได้:</span>
@@ -1266,12 +1030,12 @@ const inputBaseClass = `w-full min-w-0 px-3.5 py-2.5 rounded-xl border-2 bg-whit
                                     คืนค่าสีตั้งต้น
                                 </button>
 
-                                <div class="flex items-center gap-2 ml-auto">
+                                <div class="flex items-center gap-2 ml-auto flex-wrap justify-end">
                                     <button type="button" @click="closeCustomEditor" :disabled="syncingTheme"
                                         class="px-4 py-2 min-h-[40px] rounded-xl border-2 border-dark bg-white text-dark text-[13px] font-semibold hover:bg-gray-light transition disabled:opacity-50">
                                         ยกเลิก
                                     </button>
-                                    <button type="button" @click="handleSaveCustomTheme" :disabled="syncingTheme"
+                                    <button type="button" @click="handleSaveCustomTheme" :disabled="syncingTheme || invalidColors.length > 0"
                                         class="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl border-2 border-dark bg-orange text-dark text-[13px] font-bold
                                                shadow-offset-xs hover:-translate-y-0.5 transition disabled:opacity-50">
                                         <Save :size="14" :stroke-width="2.5" aria-hidden="true" />
@@ -1342,7 +1106,7 @@ const inputBaseClass = `w-full min-w-0 px-3.5 py-2.5 rounded-xl border-2 bg-whit
                         </div>
 
                         <p class="text-[12px] text-gray">
-                            ระบบจะบันทึกธีมสีและการตั้งค่าการแสดงผลไว้ในบัญชีของคุณโดยอัตโนมัติ เปิดจากเครื่องอื่นก็จะได้ค่าเดิมทันที
+                            เมื่อบันทึกลงบัญชีสำเร็จ คุณจะใช้ธีมและการตั้งค่าการแสดงผลเดียวกันได้ทุกอุปกรณ์
                         </p>
                     </div>
 

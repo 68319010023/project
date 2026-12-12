@@ -1323,7 +1323,7 @@ async function handleSubmit() {
 
         <div v-for="(q, qIndex) in questions" :key="q.tempId" :id="`quiz-q-${q.tempId}`"
           class="border-2 rounded-xl p-2.5 sm:p-5 flex flex-col gap-4 bg-gray-light/40"
-          :class="fieldErrors[q.tempId] ? 'border-danger bg-red-50/40' : 'border-dark'">
+          :class="fieldErrors[q.tempId] ? 'border-danger bg-red-50' : 'border-dark'">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-mali font-bold text-[14px]">ข้อที่ {{ qIndex + 1 }}</span>

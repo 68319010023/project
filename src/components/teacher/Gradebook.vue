@@ -53,12 +53,12 @@ function workRouteFor(col) {
 function cellToneClass(cell) {
   if (cell.status === 'graded') {
     const ratio = cell.maxScore > 0 ? cell.score / cell.maxScore : 1
-    if (ratio >= 0.8) return 'bg-[#e8f5e9] text-green-dark font-bold'
+    if (ratio >= 0.8) return 'bg-green-50 text-green-dark font-bold'
     if (ratio < 0.5) return 'bg-red-50 text-danger-text font-bold'
     return 'bg-white text-dark font-semibold'
   }
   if (cell.status === 'pending') return 'bg-[#fff0d6] text-dark font-semibold'
-  if (cell.status === 'missing') return 'bg-red-50/70 text-danger-text font-semibold'
+  if (cell.status === 'missing') return 'bg-red-50 text-danger-text font-semibold'
   return 'bg-white text-gray'
 }
 
@@ -133,7 +133,7 @@ function handleExportCsv() {
       </div>
 
       <div class="bg-white border-3 border-dark rounded-2xl px-4 py-3 flex items-center gap-3 shadow-offset-sm">
-        <div class="w-10 h-10 shrink-0 rounded-xl border-2 border-dark bg-[#bbdefb] flex items-center justify-center">
+        <div class="w-10 h-10 shrink-0 rounded-xl border-2 border-dark bg-purple-light flex items-center justify-center">
           <Users :size="18" :stroke-width="2.5" />
         </div>
         <div class="min-w-0">
@@ -198,7 +198,7 @@ function handleExportCsv() {
           <thead>
             <tr class="bg-purple-light/50 border-b-3 border-dark text-dark">
               <th scope="col"
-                class="sticky left-0 z-10 bg-[#efe2f7] text-left px-2 sm:px-3.5 py-3 font-mali font-bold text-[13px] min-w-[112px] sm:min-w-[180px] border-r-2 border-dark">
+                class="sticky left-0 z-10 bg-purple-light text-left px-2 sm:px-3.5 py-3 font-mali font-bold text-[13px] min-w-[112px] sm:min-w-[180px] border-r-2 border-dark">
                 นักเรียน ({{ filteredRows.length }})
               </th>
               <th v-for="col in gradebook.columns" :key="col.key" scope="col"
@@ -217,7 +217,7 @@ function handleExportCsv() {
                 </router-link>
               </th>
               <th scope="col"
-                class="sm:sticky sm:right-0 sm:z-10 bg-[#efe2f7] text-center px-1 sm:px-3.5 py-3 font-mali font-bold text-[12px] sm:text-[13px] min-w-[76px] sm:min-w-[115px] border-l-2 border-dark">
+                class="sm:sticky sm:right-0 sm:z-10 bg-purple-light text-center px-1 sm:px-3.5 py-3 font-mali font-bold text-[12px] sm:text-[13px] min-w-[76px] sm:min-w-[115px] border-l-2 border-dark">
                 คะแนนรวม
               </th>
             </tr>

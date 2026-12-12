@@ -477,7 +477,7 @@ watch([classroomId, quizId], loadPageData)
         <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-8">
           <button type="button" @click="statusFilter = 'all'" :aria-pressed="statusFilter === 'all'"
             class="interactive-card bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left">
-            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#bbdefb] flex items-center justify-center">
+            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-purple-light flex items-center justify-center">
               <Users :size="18" :stroke-width="2.5" />
             </div>
             <div class="min-w-0">
@@ -624,7 +624,7 @@ watch([classroomId, quizId], loadPageData)
               </div>
 
               <ul v-if="(entry.log.events || []).length > 0"
-                class="flex flex-col gap-1 bg-red-50/70 border border-danger/30 rounded-xl px-3 py-2 text-[11.5px] text-dark/85 max-h-28 overflow-y-auto">
+                class="flex flex-col gap-1 bg-red-50 border border-danger/30 rounded-xl px-3 py-2 text-[11.5px] text-dark/85 max-h-28 overflow-y-auto">
                 <li v-for="(ev, ei) in entry.log.events" :key="ei" class="flex items-center gap-1.5 flex-wrap">
                   <span class="font-mono font-bold tabular-nums">{{ formatFocusTime(ev.at) }}</span>
                   <span>· {{ formatFocusReason(ev.reason) }}</span>
@@ -778,7 +778,7 @@ watch([classroomId, quizId], loadPageData)
         <div
           class="rounded-xl border-2 px-3.5 py-3 flex flex-col gap-2"
           :class="getFocusSeverity(focusLogFor(modalSub.student_id)?.leave_count) === 'clean'
-            ? 'border-dark bg-[#e8f5e9]'
+            ? 'border-dark bg-green-50'
             : 'border-danger bg-red-50'">
           <div class="flex items-center gap-2">
             <ShieldCheck v-if="getFocusSeverity(focusLogFor(modalSub.student_id)?.leave_count) === 'clean'"
@@ -811,7 +811,7 @@ watch([classroomId, quizId], loadPageData)
 
         <div v-for="(q, index) in questions" :key="q.id" class="border-2 border-dark rounded-xl p-2.5 sm:p-3.5 [overflow-wrap:anywhere]"
           :class="q.type === 'mc'
-            ? (answerFor(modalSub, q.id)?.is_correct ? 'bg-[#e8f5e9]' : 'bg-[#ffebee]')
+            ? (answerFor(modalSub, q.id)?.is_correct ? 'bg-green-50' : 'bg-red-50')
             : 'bg-white'">
           <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start min-[480px]:flex gap-2.5">
             <span class="w-7 h-7 shrink-0 rounded-full border-2 border-dark bg-white flex items-center justify-center font-mali font-bold text-[13px] tabular-nums">

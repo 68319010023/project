@@ -7,4 +7,4 @@ ALTER TABLE public.profiles
   ADD COLUMN IF NOT EXISTS theme_config jsonb DEFAULT NULL;
 
 COMMENT ON COLUMN public.profiles.theme_config IS
-  'การตั้งค่าธีมสีของผู้ใช้รูปแบบ {"id": "classic|ocean|matcha|warm|midnight|custom", "custom": {"mode": "light|dark", "nav": "#...", "bg": "#...", "primary": "#...", "accent": "#..."}}';
+  'การตั้งค่าธีมสีของผู้ใช้รูปแบบ {"id": "classic|ocean|matcha|warm|rose|lavender|midnight|dusk|custom", "custom": {"mode": "light|dark", "nav": "#...", "bg": "#...", "primary": "#...", "accent": "#..."}}';

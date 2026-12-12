@@ -451,7 +451,7 @@ watch(() => props.classroomId, loadAnnouncements)
     <ul v-else class="flex flex-col gap-4">
       <li v-for="ann in filteredAnnouncements" :key="ann.id"
         class="border-3 border-dark rounded-2xl shadow-offset-sm p-4 sm:p-5 flex flex-col gap-3 transition"
-        :class="ann.is_pinned ? 'bg-[#fff9eb]' : 'bg-white'">
+        :class="ann.is_pinned ? 'bg-accent-soft' : 'bg-white'">
         <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div class="flex items-start gap-3 min-w-0 flex-1">
             <div class="w-10 h-10 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-purple-light flex items-center justify-center font-mali font-bold text-[12px]">

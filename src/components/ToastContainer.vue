@@ -8,7 +8,7 @@ const typeConfig = {
   success: {
     icon: CheckCircle2,
     card: 'bg-green-50 border-dark text-dark',
-    badge: 'bg-green-200 border-dark text-green-dark',
+    badge: 'bg-green-100 border-dark text-green-dark',
     role: 'status',
   },
   error: {
@@ -19,7 +19,7 @@ const typeConfig = {
   },
   warning: {
     icon: AlertTriangle,
-    card: 'bg-amber-50 border-dark text-dark',
+    card: 'bg-accent-soft border-dark text-dark',
     badge: 'bg-orange border-dark text-dark',
     role: 'alert',
   },

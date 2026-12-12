@@ -1,5 +1,5 @@
 // src/lib/themes.js
-// นิยามชุดธีมสีของระบบทั้งหมด 5 แบบ + 1 ธีมกำหนดสีเอง (Custom Theme) พร้อมคำนวณสีตัดกันอัตโนมัติ (WCAG Auto-Contrast)
+// ธีมสำเร็จรูปและธีมส่วนตัวใช้ชุดสีเดียวกันในการแสดงตัวอย่างและใช้งานจริง
 
 export const THEME_STORAGE_KEY = 'app_theme_v1'
 export const CUSTOM_THEME_STORAGE_KEY = 'app_custom_theme_v1'
@@ -50,125 +50,6 @@ export const CUSTOM_THEME_STARTERS = [
   },
 ]
 
-export const APP_THEMES = [
-  {
-    id: 'classic',
-    name: 'คลาสสิก (ม่วง-ส้ม)',
-    shortName: 'คลาสสิก',
-    desc: 'โทนสีเอกลักษณ์เดิมของระบบ พื้นเทาอ่อน-การ์ดขาว สดใสโดดเด่น',
-    isDefault: true,
-    isDark: false,
-    themeColor: '#1a1a1a',
-    preview: {
-      nav: '#1a1a1a',
-      bg: '#f5f5f5',
-      surface: '#ffffff',
-      primaryLight: '#e8d5f2',
-      primary: '#c4a7d6',
-      primaryDark: '#5b3a7a',
-      accent: '#ff9800',
-      accentInk: '#1a1a1a',
-      ink: '#1a1a1a',
-      border: '#1a1a1a',
-      dark: '#1a1a1a',
-    },
-  },
-  {
-    id: 'ocean',
-    name: 'ฟ้าสบายตา (Soft Ocean)',
-    shortName: 'ฟ้าสบายตา',
-    desc: 'พื้นหลังฟ้าหมอก แถบกรมท่า การ์ดขาวนวล ดูสุภาพวิชาการและสบายตา',
-    isDefault: false,
-    isDark: false,
-    themeColor: '#16324f',
-    preview: {
-      nav: '#16324f',
-      bg: '#dce9f7',
-      surface: '#f9fcff',
-      primaryLight: '#cfe5fc',
-      primary: '#93c5fd',
-      primaryDark: '#1d4ed8',
-      accent: '#5bb8f5',
-      accentInk: '#0f2540',
-      ink: '#162c46',
-      border: '#1e3a5f',
-      dark: '#162c46',
-    },
-  },
-  {
-    id: 'matcha',
-    name: 'มัทฉะถนอมสายตา (Matcha Calm)',
-    shortName: 'มัทฉะถนอมสายตา',
-    desc: 'พื้นเขียวใบชาอ่อน แถบเขียวสน การ์ดครีมใบชา อ่านบทเรียนยาวๆ ไม่ล้าตา',
-    isDefault: false,
-    isDark: false,
-    themeColor: '#1c3b2c',
-    preview: {
-      nav: '#1c3b2c',
-      bg: '#ddebe0',
-      surface: '#fafdf8',
-      primaryLight: '#cde8d5',
-      primary: '#93cca7',
-      primaryDark: '#166534',
-      accent: '#7ce0ae',
-      accentInk: '#14291e',
-      ink: '#183024',
-      border: '#1f3d2b',
-      dark: '#183024',
-    },
-  },
-  {
-    id: 'warm',
-    name: 'กระดาษถนอมสายตา (Warm Sepia)',
-    shortName: 'กระดาษถนอมสายตา',
-    desc: 'พื้นครีมกระดาษอุ่น การ์ดงาช้าง แถบน้ำตาลเอสเพรสโซ ลดแสงขาวจ้าได้ดี',
-    isDefault: false,
-    isDark: false,
-    themeColor: '#3c2a1e',
-    preview: {
-      nav: '#3c2a1e',
-      bg: '#ede1cf',
-      surface: '#fdf8ef',
-      primaryLight: '#e6d3b8',
-      primary: '#d6ba94',
-      primaryDark: '#7c471e',
-      accent: '#f0b376',
-      accentInk: '#2b1c12',
-      ink: '#2d1f16',
-      border: '#3d2b1f',
-      dark: '#2d1f16',
-    },
-  },
-  {
-    id: 'midnight',
-    name: 'โหมดกลางคืน (Midnight Dark)',
-    shortName: 'โหมดกลางคืน',
-    desc: 'พื้นหลังสีกรมเข้ม-สเลท ลดแสงจ้าตอนกลางคืน อ่านง่ายสบายตาสุดๆ',
-    isDefault: false,
-    isDark: true,
-    themeColor: '#0b1120',
-    preview: {
-      nav: '#0b1120',
-      bg: '#0f172a',
-      surface: '#1e293b',
-      primaryLight: '#1e3a5f',
-      primary: '#2b5587',
-      primaryDark: '#7dd3fc',
-      accent: '#38bdf8',
-      accentInk: '#0f172a',
-      ink: '#f1f5f9',
-      border: '#475569',
-      dark: '#f1f5f9',
-    },
-  },
-]
-
-const LEGACY_THEME_MAP = {
-  academic: 'ocean',
-  slate: 'midnight',
-}
-
-const VALID_THEME_IDS = new Set([...APP_THEMES.map((t) => t.id), CUSTOM_THEME_ID])
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/
 
 export const CUSTOM_CSS_VAR_KEYS = [
@@ -292,151 +173,132 @@ export function normalizeThemeConfigPayload(raw) {
   return { id, custom }
 }
 
-/**
- * แปลงค่าสีหลัก 4 สี + โหมดสว่าง/มืด เป็นชุด CSS variables ครบทั้งระบบ
- * พร้อมบังคับเกณฑ์ WCAG Contrast อัตโนมัติไม่ให้ตัวหนังสือจมหรือหาย
- */
+// สีพรีวิวและตัวแปร CSS ต้องมาจากค่าสีชุดเดียวกัน รวมทั้งสีที่ปรับความชัดแล้ว
+function buildTokens(colors, isDark, isClassic = false) {
+  const preview = Object.fromEntries(
+    Object.entries(colors).map(([key, rgb]) => [key, rgbToHex(rgb)])
+  )
+  preview.dark = preview.ink
+
+  const vars = {
+    '--dark-rgb': rgbSpace(colors.ink),
+    '--control-dark-rgb': rgbSpace(colors.control),
+    '--nav-bg-rgb': rgbSpace(colors.nav),
+    '--border-rgb': rgbSpace(colors.border),
+    '--surface-rgb': rgbSpace(colors.surface),
+    '--gray-light-rgb': rgbSpace(colors.bg),
+    '--gray-rgb': rgbSpace(colors.gray),
+    '--purple-light-rgb': rgbSpace(colors.primaryLight),
+    '--purple-rgb': rgbSpace(colors.primary),
+    '--purple-dark-rgb': rgbSpace(colors.primaryDark),
+    '--orange-rgb': rgbSpace(colors.accent),
+    '--orange-dark-rgb': rgbSpace(colors.accentDark),
+    '--accent-soft-rgb': rgbSpace(colors.accentSoft),
+    '--green-dark-rgb': isDark ? '134 239 172' : '27 94 32',
+    '--danger-rgb': isDark ? '248 113 113' : '220 38 38',
+    '--danger-text-rgb': isDark ? '252 165 165' : '185 28 28',
+    '--shadow-color': isDark ? 'rgb(2 6 23 / 0.85)' : `rgb(${rgbSpace(colors.border)} / 0.48)`,
+    '--shadow-soft': isDark ? 'rgb(2 6 23 / 0.5)' : `rgb(${rgbSpace(colors.nav)} / 0.14)`,
+    '--auth-bg': preview.bg,
+    '--accent-ink': preview.accentInk,
+  }
+
+  if (isClassic) {
+    vars['--shadow-color'] = 'rgb(26 26 26)'
+    vars['--shadow-soft'] = 'rgb(26 26 26 / 0.16)'
+    vars['--auth-bg'] = '#faf6ee'
+  }
+  return { isDark, themeColor: preview.nav, vars, preview }
+}
+
 export function buildCustomThemeTokens(rawCustom) {
   const custom = normalizeCustomTheme(rawCustom)
   const isDark = custom.mode === 'dark'
-  const WHITE = [255, 255, 255]
-  const NEAR_BLACK = [15, 23, 42]
-  const DEEP_INK = [17, 24, 39]
-
+  const white = [255, 255, 255]
+  const nearBlack = [15, 23, 42]
   const navInput = hexToRgb(custom.nav)
   const bgInput = hexToRgb(custom.bg)
   const primaryInput = hexToRgb(custom.primary)
-  const accentInput = hexToRgb(custom.accent)
+  const accent = hexToRgb(custom.accent)
 
-  // แถบนำทางมีตัวอักษรสีขาว จึงต้องเข้มพอให้อ่านชัดเสมอ (>= 5.5:1 กับสีขาว)
-  const navRgb = tuneContrast(
-    isDark ? mixRgb(navInput, [6, 10, 20], 0.45) : navInput,
-    WHITE,
-    5.5,
-    [11, 17, 32]
+  const nav = tuneContrast(navInput, white, 7, [11, 17, 32])
+  const ink = isDark ? [241, 245, 249] : mixRgb(nav, nearBlack, 0.65)
+  const bg = isDark
+    ? tuneContrast(bgInput, white, 12, [12, 18, 32])
+    : tuneContrast(bgInput, ink, 8, white)
+  const surface = mixRgb(bg, white, isDark ? 0.08 : 0.85)
+  const control = isDark ? tuneContrast(mixRgb(surface, white, 0.14), white, 7, bg) : nav
+  const border = isDark
+    ? tuneContrast(mixRgb(primaryInput, [100, 116, 139], 0.62), surface, 3, ink)
+    : tuneContrast(mixRgb(nav, [26, 26, 26], 0.4), bg, 5.5, ink)
+
+  const primary = tuneContrast(isDark ? mixRgb(primaryInput, bg, 0.45) : primaryInput, ink, 5, surface)
+  const primaryLight = tuneContrast(mixRgb(primaryInput, surface, 0.7), ink, 8, surface)
+  const accentSoft = tuneContrast(mixRgb(accent, surface, 0.8), ink, 8, surface)
+
+  // สีข้อความรองและลิงก์ต้องอ่านได้ทั้งบนพื้นหน้าเว็บ การ์ด และแถบสีอ่อน
+  const weakestSurface = [bg, surface, primaryLight, accentSoft].reduce((a, b) =>
+    contrastRatio(ink, a) < contrastRatio(ink, b) ? a : b
   )
+  const gray = tuneContrast(mixRgb(ink, surface, 0.4), weakestSurface, 4.8, ink)
+  const primaryDark = tuneContrast(primaryInput, weakestSurface, 5.2, ink)
+  const accentDark = tuneContrast(accent, weakestSurface, 4.8, ink)
 
-  // สีตัวอักษรบนปุ่ม accent เลือกอัตโนมัติระหว่างขาวกับเข้ม (เอาที่ตัดกันสูงกว่า)
-  const accentInkRgb = contrastRatio(WHITE, accentInput) > contrastRatio(NEAR_BLACK, accentInput)
-    ? WHITE
-    : NEAR_BLACK
+  // สีระดับกลางบางสีอ่านยากทั้งกับขาวและกรมท่า จึงขยับสีข้อความให้เข้มขึ้นได้ถึงดำสนิท
+  const accentInk = contrastRatio(white, accent) >= 4.5
+    ? white
+    : tuneContrast(nearBlack, accent, 4.5, [0, 0, 0])
 
-  if (isDark) {
-    // โหมดมืด: คงโทนสีพื้นหลังที่เลือกไว้แต่คุมความเข้มให้อยู่ในระดับถนอมสายตา
-    const bgRgb = relativeLuminance(bgInput) > 0.055
-      ? tuneContrast(bgInput, WHITE, 11.5, [12, 18, 32])
-      : bgInput
-    const surfaceRgb = mixRgb(bgRgb, WHITE, 0.085)
-    const darkInkRgb = [241, 245, 249]
-    const grayRgb = tuneContrast(mixRgb(bgRgb, WHITE, 0.62), surfaceRgb, 5.0, [203, 213, 225])
-    const borderRgb = mixRgb(primaryInput, [100, 116, 139], 0.62)
-    const controlDarkRgb = tuneContrast(mixRgb(surfaceRgb, WHITE, 0.14), WHITE, 6.5, [30, 41, 59])
-
-    const primaryLightRgb = tuneContrast(mixRgb(primaryInput, surfaceRgb, 0.7), darkInkRgb, 6.5, surfaceRgb)
-    const primaryRgb = tuneContrast(mixRgb(primaryInput, bgRgb, 0.45), darkInkRgb, 5.0, surfaceRgb)
-    const primaryDarkRgb = tuneContrast(mixRgb(primaryInput, WHITE, 0.45), surfaceRgb, 5.5, WHITE)
-    const accentSoftRgb = tuneContrast(mixRgb(accentInput, surfaceRgb, 0.76), darkInkRgb, 6.5, surfaceRgb)
-    const orangeDarkRgb = tuneContrast(mixRgb(accentInput, WHITE, 0.42), surfaceRgb, 5.5, WHITE)
-
-    const vars = {
-      '--dark-rgb': rgbSpace(darkInkRgb),
-      '--control-dark-rgb': rgbSpace(controlDarkRgb),
-      '--nav-bg-rgb': rgbSpace(navRgb),
-      '--border-rgb': rgbSpace(borderRgb),
-      '--surface-rgb': rgbSpace(surfaceRgb),
-      '--gray-light-rgb': rgbSpace(bgRgb),
-      '--gray-rgb': rgbSpace(grayRgb),
-      '--purple-light-rgb': rgbSpace(primaryLightRgb),
-      '--purple-rgb': rgbSpace(primaryRgb),
-      '--purple-dark-rgb': rgbSpace(primaryDarkRgb),
-      '--orange-rgb': rgbSpace(accentInput),
-      '--orange-dark-rgb': rgbSpace(orangeDarkRgb),
-      '--accent-soft-rgb': rgbSpace(accentSoftRgb),
-      '--green-dark-rgb': '134 239 172',
-      '--danger-rgb': '248 113 113',
-      '--danger-text-rgb': '252 165 165',
-      '--shadow-color': 'rgb(2 6 23 / 0.85)',
-      '--shadow-soft': 'rgb(2 6 23 / 0.5)',
-      '--auth-bg': rgbToHex(bgRgb),
-      '--accent-ink': rgbToHex(accentInkRgb),
-    }
-
-    return {
-      isDark: true,
-      themeColor: rgbToHex(navRgb),
-      vars,
-      preview: {
-        nav: rgbToHex(navRgb),
-        bg: rgbToHex(bgRgb),
-        surface: rgbToHex(surfaceRgb),
-        primaryLight: rgbToHex(primaryLightRgb),
-        primary: rgbToHex(primaryRgb),
-        primaryDark: rgbToHex(primaryDarkRgb),
-        accent: rgbToHex(accentInput),
-        accentInk: rgbToHex(accentInkRgb),
-        ink: rgbToHex(darkInkRgb),
-        border: rgbToHex(borderRgb),
-        dark: rgbToHex(darkInkRgb),
-      },
-    }
-  }
-
-  // โหมดสว่าง: คุมให้พื้นหลังสว่างพอให้อ่านตัวหนังสือเข้มสบายตา และการ์ดขาวนวลตัดขอบชัด
-  const darkInkRgb = tuneContrast(mixRgb(navRgb, DEEP_INK, 0.65), WHITE, 11.0, DEEP_INK)
-  const bgRgb = tuneContrast(bgInput, darkInkRgb, 7.2, WHITE)
-  const surfaceRgb = mixRgb(bgRgb, WHITE, 0.84)
-  const grayRgb = tuneContrast(mixRgb(darkInkRgb, bgRgb, 0.36), bgRgb, 4.8, DEEP_INK)
-  const borderRgb = tuneContrast(mixRgb(navRgb, [26, 26, 26], 0.4), bgRgb, 5.5, [26, 26, 26])
-  const controlDarkRgb = navRgb
-
-  const primaryLightRgb = tuneContrast(mixRgb(primaryInput, WHITE, 0.68), darkInkRgb, 7.0, WHITE)
-  const primaryRgb = tuneContrast(primaryInput, darkInkRgb, 4.8, WHITE)
-  const primaryDarkRgb = tuneContrast(primaryInput, surfaceRgb, 5.2, DEEP_INK)
-  const accentSoftRgb = tuneContrast(mixRgb(accentInput, WHITE, 0.78), darkInkRgb, 7.0, WHITE)
-  const orangeDarkRgb = tuneContrast(accentInput, surfaceRgb, 4.8, DEEP_INK)
-
-  const vars = {
-    '--dark-rgb': rgbSpace(darkInkRgb),
-    '--control-dark-rgb': rgbSpace(controlDarkRgb),
-    '--nav-bg-rgb': rgbSpace(navRgb),
-    '--border-rgb': rgbSpace(borderRgb),
-    '--surface-rgb': rgbSpace(surfaceRgb),
-    '--gray-light-rgb': rgbSpace(bgRgb),
-    '--gray-rgb': rgbSpace(grayRgb),
-    '--purple-light-rgb': rgbSpace(primaryLightRgb),
-    '--purple-rgb': rgbSpace(primaryRgb),
-    '--purple-dark-rgb': rgbSpace(primaryDarkRgb),
-    '--orange-rgb': rgbSpace(accentInput),
-    '--orange-dark-rgb': rgbSpace(orangeDarkRgb),
-    '--accent-soft-rgb': rgbSpace(accentSoftRgb),
-    '--green-dark-rgb': '27 94 32',
-    '--danger-rgb': '220 38 38',
-    '--danger-text-rgb': '185 28 28',
-    '--shadow-color': `rgb(${rgbSpace(borderRgb)} / 0.34)`,
-    '--shadow-soft': `rgb(${rgbSpace(navRgb)} / 0.14)`,
-    '--auth-bg': rgbToHex(bgRgb),
-    '--accent-ink': rgbToHex(accentInkRgb),
-  }
-
-  return {
-    isDark: false,
-    themeColor: rgbToHex(navRgb),
-    vars,
-    preview: {
-      nav: rgbToHex(navRgb),
-      bg: rgbToHex(bgRgb),
-      surface: rgbToHex(surfaceRgb),
-      primaryLight: rgbToHex(primaryLightRgb),
-      primary: rgbToHex(primaryRgb),
-      primaryDark: rgbToHex(primaryDarkRgb),
-      accent: rgbToHex(accentInput),
-      accentInk: rgbToHex(accentInkRgb),
-      ink: rgbToHex(darkInkRgb),
-      border: rgbToHex(borderRgb),
-      dark: rgbToHex(darkInkRgb),
-    },
-  }
+  return buildTokens({
+    nav, bg, surface, control, border, ink, gray, primary, primaryLight, primaryDark,
+    accent, accentInk, accentDark, accentSoft,
+  }, isDark)
 }
+
+function preset(id, name, desc, colors) {
+  return { id, name, shortName: name, desc, isDefault: false, ...buildCustomThemeTokens(colors) }
+}
+
+const classicInk = [26, 26, 26]
+export const APP_THEMES = [
+  {
+    id: DEFAULT_THEME_ID,
+    name: 'คลาสสิก',
+    shortName: 'คลาสสิก',
+    desc: 'ม่วงพาสเทลกับปุ่มสีส้ม',
+    isDefault: true,
+    ...buildTokens({
+      nav: classicInk, control: classicInk, border: classicInk, ink: classicInk,
+      bg: [245, 245, 245], surface: [255, 255, 255], gray: [102, 102, 102],
+      primary: [196, 167, 214], primaryLight: [232, 213, 242], primaryDark: [91, 58, 122],
+      accent: [255, 152, 0], accentInk: classicInk, accentDark: [180, 83, 9], accentSoft: [255, 240, 214],
+    }, false, true),
+  },
+  preset('ocean', 'ฟ้าทะเล', 'ฟ้าใสกับปุ่มสีมะม่วง', {
+    nav: '#123660', bg: '#e8f3ff', primary: '#70baff', accent: '#ffb938',
+  }),
+  preset('matcha', 'มัทฉะ', 'เขียวใบชากับปุ่มสีแอปริคอต', {
+    nav: '#133f35', bg: '#e7f5ec', primary: '#86dbb7', accent: '#ffa875',
+  }),
+  preset('warm', 'คาราเมล', 'ครีมกาแฟกับปุ่มสีทอง', {
+    nav: '#452819', bg: '#fff3df', primary: '#e5ad79', accent: '#ffce55',
+  }),
+  preset('rose', 'กุหลาบ', 'ชมพูกุหลาบกับปุ่มสีพีช', {
+    nav: '#601839', bg: '#ffedf3', primary: '#ff94b9', accent: '#ffac87',
+  }),
+  preset('lavender', 'ลาเวนเดอร์', 'ม่วงลาเวนเดอร์กับปุ่มสีมิ้นต์', {
+    nav: '#332062', bg: '#f0edff', primary: '#b19aff', accent: '#62e4be',
+  }),
+  preset('midnight', 'มิดไนต์', 'กรมท่าเข้มกับปุ่มสีฟ้าอมเขียว', {
+    mode: 'dark', nav: '#070f20', bg: '#0e192e', primary: '#4597ff', accent: '#48e1ee',
+  }),
+  preset('dusk', 'พลบค่ำ', 'ม่วงเข้มกับปุ่มสีชมพู', {
+    mode: 'dark', nav: '#1b0e28', bg: '#24172f', primary: '#bd8aff', accent: '#ff95c2',
+  }),
+]
+
+const LEGACY_THEME_MAP = { academic: 'ocean', slate: 'midnight' }
+const VALID_THEME_IDS = new Set([...APP_THEMES.map((t) => t.id), CUSTOM_THEME_ID])
 
 export function buildCustomThemeMeta(rawCustom) {
   const custom = normalizeCustomTheme(rawCustom)
@@ -485,8 +347,8 @@ export function readStoredTheme(storage) {
 }
 
 export function writeStoredTheme(storage, id) {
-  if (!storage) return DEFAULT_THEME_ID
   const normalized = normalizeThemeId(id)
+  if (!storage) return normalized
   try {
     storage.setItem(THEME_STORAGE_KEY, normalized)
   } catch {

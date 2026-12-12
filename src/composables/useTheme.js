@@ -1,5 +1,5 @@
 // src/composables/useTheme.js
-// จัดการธีมสี (5 ธีม + 1 ธีมกำหนดสีเอง), การแสดงผล (ขนาดตัวอักษร/ลดแอนิเมชัน) และตั้งค่าแจ้งเตือน
+// จัดการธีมสี การแสดงผล (ขนาดตัวอักษร/ลดแอนิเมชัน) และตั้งค่าแจ้งเตือน
 // ซิงก์ทั้ง localStorage (โหลดทันทีไม่กระพริบ) และ Supabase profiles.theme_config (ข้ามอุปกรณ์)
 import { ref, computed } from 'vue'
 import { supabase } from '../lib/supabase.js'
@@ -42,6 +42,7 @@ const previewCustomDraft = ref(null)
 const displayPrefs = ref({ ...DEFAULT_DISPLAY_PREFS })
 const notifPrefs = ref({ ...DEFAULT_NOTIF_PREFS, mutedCategories: [] })
 const syncingTheme = ref(false)
+let lastThemeWrite = Promise.resolve()
 let initialized = false
 
 function getStorage() {
@@ -144,14 +145,26 @@ function isMissingThemeColumnError(error) {
   )
 }
 
-async function syncThemeToCloud(userId, payload = buildFullCloudPayload()) {
-  if (!userId) return { synced: false, reason: 'guest' }
+function syncThemeToCloud(userId, payload = buildFullCloudPayload()) {
+  if (!userId) return Promise.resolve({ synced: false, reason: 'guest' })
+
+  // ทุกการตั้งค่าเขียนทับ theme_config ทั้งก้อน จึงต้องส่งตามลำดับที่ผู้ใช้แก้
+  const write = lastThemeWrite.then(() => updateThemeConfig(userId, payload))
+  lastThemeWrite = write
   syncingTheme.value = true
+  return write.finally(() => {
+    if (lastThemeWrite === write) syncingTheme.value = false
+  })
+}
+
+async function updateThemeConfig(userId, payload) {
   try {
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('profiles')
       .update({ theme_config: payload })
       .eq('id', userId)
+      .select('id')
+      .maybeSingle()
 
     if (error) {
       if (isMissingThemeColumnError(error)) {
@@ -160,12 +173,13 @@ async function syncThemeToCloud(userId, payload = buildFullCloudPayload()) {
       console.error('syncThemeToCloud error:', error)
       return { synced: false, error }
     }
+    if (data?.id !== userId) {
+      return { synced: false, error: new Error('ไม่พบโปรไฟล์ที่บันทึกการตั้งค่าได้') }
+    }
     return { synced: true }
   } catch (err) {
     console.error('syncThemeToCloud unexpected error:', err)
     return { synced: false, error: err }
-  } finally {
-    syncingTheme.value = false
   }
 }
 

@@ -166,7 +166,7 @@ const scorePercent = computed(() => {
 })
 const scoreBg = computed(() => {
   if (scorePercent.value >= 80) return 'bg-[#c8e6c9]'
-  if (scorePercent.value >= 50) return 'bg-[#ffe0b2]'
+  if (scorePercent.value >= 50) return 'bg-[#ffd699]'
   return 'bg-[#ffcdd2]'
 })
 const scoreCheer = computed(() => {

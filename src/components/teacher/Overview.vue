@@ -159,7 +159,7 @@ const quizTotal = computed(() => props.quizzes.length)
             class="interactive-card bg-white border-3 border-dark rounded-2xl px-1 sm:px-3.5 py-3 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left"
             @click="emit('go-tab', 'members')"
           >
-            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#f8bbd0] flex items-center justify-center">
+            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-purple-light flex items-center justify-center">
               <Users :size="18" :stroke-width="2.5" />
             </div>
             <div class="min-w-0 flex-1">
@@ -174,7 +174,7 @@ const quizTotal = computed(() => props.quizzes.length)
             class="interactive-card bg-white border-3 border-dark rounded-2xl px-1 sm:px-3.5 py-3 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left"
             @click="emit('go-tab', 'assignments')"
           >
-            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#bbdefb] flex items-center justify-center">
+            <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-accent-soft flex items-center justify-center">
               <ClipboardList :size="18" :stroke-width="2.5" />
             </div>
             <div class="min-w-0 flex-1">
@@ -249,7 +249,7 @@ const quizTotal = computed(() => props.quizzes.length)
                 >
                   <div
                     class="row-span-2 w-10 h-10 shrink-0 rounded-xl border-3 border-dark flex items-center justify-center"
-                    :class="i.kind === 'quiz' ? 'bg-purple-light' : 'bg-[#bbdefb]'"
+                    :class="i.kind === 'quiz' ? 'bg-purple-light' : 'bg-accent-soft'"
                   >
                     <FileQuestion v-if="i.kind === 'quiz'" :size="20" :stroke-width="2.5" />
                     <ClipboardList v-else :size="20" :stroke-width="2.5" />
