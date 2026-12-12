@@ -34,7 +34,7 @@ const homeRoute = computed(() => {
 const fatalError = ref(null)
 const viewKey = ref(0)
 const routerViewKey = computed(() => {
-  if (route.name === 'student-quiz-detail') {
+  if (route.name === 'student-quiz-detail' || route.name === 'student-assignment-detail') {
     return `${viewKey.value}:${route.path}:${user.value?.id ?? ''}`
   }
   return viewKey.value

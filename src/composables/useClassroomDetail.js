@@ -405,51 +405,6 @@ export function useClassroomDetail(classroomId) {
     }
   }
 
-  async function ensureSubmission(assignmentId, studentId) {
-    if (mySubmission.value?.id) return mySubmission.value.id
-
-    try {
-      const { data, error } = await supabase
-        .from('assignment_submissions')
-        .upsert(
-          { assignment_id: assignmentId, student_id: studentId, submitted_at: new Date().toISOString() },
-          { onConflict: 'assignment_id,student_id' }
-        )
-        .select('id, submitted_at, score, feedback')
-        .single()
-
-      if (error) {
-        console.error('ensureSubmission error:', error)
-        return null
-      }
-
-      mySubmission.value = data
-      return data.id
-    } catch (err) {
-      console.error('ensureSubmission unexpected error:', err)
-      return null
-    }
-  }
-
-  async function addSubmissionItem(submissionId, { type, url, label }) {
-    try {
-      const { error } = await supabase
-        .from('submission_items')
-        .insert({ submission_id: submissionId, type, url, label })
-
-      if (error) {
-        console.error('addSubmissionItem error:', error)
-        return { error }
-      }
-
-      await loadSubmissionItems(submissionId)
-      return { error: null }
-    } catch (err) {
-      console.error('addSubmissionItem unexpected error:', err)
-      return { error: err }
-    }
-  }
-
   async function deleteSubmissionItem(itemId, submissionId) {
     try {
       const { error } = await supabase
@@ -481,6 +436,9 @@ export function useClassroomDetail(classroomId) {
         .from('assignment_submissions')
         .delete()
         .eq('id', submissionId)
+        .is('score', null)
+        .select('id')
+        .single()
 
       if (error) {
         console.error('unsubmit error:', error)
@@ -734,7 +692,7 @@ export function useClassroomDetail(classroomId) {
     assignmentDetail, assignmentDetailLoading, loadAssignmentDetail,
     mySubmission, mySubmissionLoading, loadMySubmission,
     submissionItems, submissionItemsLoading, loadSubmissionItems, fetchSubmissionItems,
-    ensureSubmission, addSubmissionItem, deleteSubmissionItem, unsubmit,
+    deleteSubmissionItem, unsubmit,
     getAssignmentAttachmentUrl, quizzes, quizzesLoading, loadQuizzes, quizDetail, quizDetailLoading, loadQuizDetail,
     quizQuestions, quizQuestionsLoading, loadQuizQuestions,
     myQuizSubmission, myQuizSubmissionLoading, loadMyQuizSubmission,

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted } from 'vue'
+import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import {
   Calendar, Star, MessageSquareText, Plus,
@@ -10,11 +10,14 @@ import { useClassroomDetail } from '../../composables/useClassroomDetail.js'
 import { useAuth } from '../../composables/useAuth.js'
 import { toast } from '../../composables/useToast.js'
 import { supabase } from '../../lib/supabase.js'
+import {
+  prepareAssignmentSubmission, commitAssignmentSubmission, removeUnusedSubmissionUploads,
+} from '../../lib/assignmentSubmission.js'
 import { getClassroomColorById } from '../../lib/classroomColors'
 import { formatFullName, getNameInitials } from '../../lib/formatName'
 import {
   isPreviewableImage, isSafeHttpUrl, openExternalUrl,
-  validateUploadFile, getFileExtension, MAX_UPLOAD_ITEMS,
+  validateUploadFile, MAX_UPLOAD_ITEMS,
 } from '../../lib/security.js'
 import AppNavbar from '../../components/AppNavbar.vue'
 
@@ -30,7 +33,7 @@ const {
   assignmentDetail, assignmentDetailLoading, loadAssignmentDetail,
   mySubmission, mySubmissionLoading, loadMySubmission,
   submissionItems, submissionItemsLoading,
-  ensureSubmission, addSubmissionItem, unsubmit,
+  unsubmit,
   getSubmissionUrl, getAssignmentAttachmentUrl, formatDate, isLate,
 } = useClassroomDetail(classroomId)
 
@@ -101,6 +104,9 @@ const fileInput = ref(null)
 
 const submitting = ref(false)
 const submitError = ref('')
+const retryBatch = ref(null)
+const stagingLocked = computed(() => submitting.value || !!retryBatch.value)
+let disposed = false
 
 // --- ยกเลิกการส่ง ---
 const unsubmitting = ref(false)
@@ -109,10 +115,10 @@ const confirmingUnsubmit = ref(false)
 // --- preview url ของไฟล์รูปที่ส่งไปแล้ว ---
 const itemPreviewUrls = ref({})
 
-const hasSubmitted = computed(() => submissionItems.value.length > 0)
 const isGraded = computed(
   () => mySubmission.value?.score !== null && mySubmission.value?.score !== undefined
 )
+const hasSubmitted = computed(() => submissionItems.value.length > 0 || isGraded.value)
 const hasPending = computed(() => pendingFiles.value.length > 0 || pendingLinks.value.length > 0)
 
 const imageItems = computed(() =>
@@ -237,7 +243,7 @@ function handleAddLinkToPending() {
 
   pendingLinks.value.push({
     tempId: crypto.randomUUID(),
-    url,
+    url: new URL(url).href,
     label: url,
   })
   linkUrlInput.value = ''
@@ -248,6 +254,7 @@ function removePendingLink(tempId) {
 }
 
 async function handleSubmitAll() {
+  if (submitting.value || mySubmissionLoading.value || submissionItemsLoading.value) return
   submitError.value = ''
 
   if (!user.value) {
@@ -257,7 +264,7 @@ async function handleSubmitAll() {
   }
 
   // ถ้านักเรียนพิมพ์ลิงก์ค้างไว้ในช่องแต่ลืมกดปุ่ม "+ เพิ่ม" ให้ลองเพิ่มให้ก่อน
-  if (linkUrlInput.value.trim()) {
+  if (!retryBatch.value && linkUrlInput.value.trim()) {
     handleAddLinkToPending()
     if (linkError.value) return
   }
@@ -267,70 +274,39 @@ async function handleSubmitAll() {
     return
   }
 
+  const targetAssignment = assignmentId.value
+  const studentId = user.value.id
+  const isCurrent = () => !disposed && targetAssignment === assignmentId.value && studentId === user.value?.id
   submitting.value = true
-
-  const newFiles = pendingFiles.value.filter((p) => p.file)
-  const uploads = await Promise.allSettled(
-    newFiles.map(async (p) => {
-      const safeExt = getFileExtension(p.file.name)
-      const ext = safeExt ? `.${safeExt}` : ''
-      const filePath = `${assignmentId.value}/${user.value.id}/${crypto.randomUUID()}${ext}`
-      const { error } = await supabase.storage
-        .from('submission-files')
-        .upload(filePath, p.file)
-      if (error) throw error
-      return { filePath, label: p.file.name }
-    })
-  )
-
-  const uploaded = uploads
-    .filter((r) => r.status === 'fulfilled')
-    .map((r) => r.value)
-  const failedNames = newFiles
-    .filter((_, i) => uploads[i].status === 'rejected')
-    .map((p) => p.file.name)
-
-  if (failedNames.length > 0) {
-    console.error('upload failed:', failedNames)
-    if (uploaded.length > 0) {
-      await supabase.storage
-        .from('submission-files')
-        .remove(uploaded.map((u) => u.filePath))
-    }
-    submitError.value = `อัปโหลดไม่สำเร็จ: ${failedNames.join(', ')} ลองใหม่อีกครั้ง`
-    submitting.value = false
-    return
-  }
-
-  const submissionId = await ensureSubmission(assignmentId.value, user.value.id)
-  if (!submissionId) {
-    submitError.value = 'ส่งงานไม่สำเร็จ ลองใหม่อีกครั้ง'
-    submitting.value = false
-    return
-  }
-
-  const items = [
-    ...pendingFiles.value
-      .filter((p) => p.existingUrl)
-      .map((p) => ({ type: 'file', url: p.existingUrl, label: p.label })),
-    ...uploaded.map((u) => ({ type: 'file', url: u.filePath, label: u.label })),
-    ...pendingLinks.value.map((l) => ({ type: 'link', url: l.url, label: l.label })),
-  ]
-
-  for (const item of items) {
-    const { error } = await addSubmissionItem(submissionId, item)
-    if (error) {
-      submitError.value = `บันทึก "${item.label}" ไม่สำเร็จ ลองใหม่อีกครั้ง`
-      submitting.value = false
+  try {
+    const batch = retryBatch.value ?? await prepareAssignmentSubmission(
+      supabase.storage, targetAssignment, studentId, [...pendingFiles.value], [...pendingLinks.value]
+    )
+    if (studentId !== user.value?.id) {
+      if (!batch.uncertain) await removeUnusedSubmissionUploads(supabase.storage, batch.uploaded)
       return
     }
-  }
+    const result = await commitAssignmentSubmission(supabase, batch)
+    if (!isCurrent()) return
+    if (!result.data) {
+      retryBatch.value = result.retry
+      submitError.value = result.message
+      return
+    }
 
-  pendingFiles.value.forEach((f) => f.file && f.previewUrl && URL.revokeObjectURL(f.previewUrl))
-  pendingFiles.value = []
-  pendingLinks.value = []
-  submitting.value = false
-  toast.success('ส่งการบ้านเรียบร้อยแล้ว!')
+    retryBatch.value = null
+    mySubmission.value = result.data.submission
+    submissionItems.value = result.data.items
+    pendingFiles.value.forEach((f) => f.file && f.previewUrl && URL.revokeObjectURL(f.previewUrl))
+    pendingFiles.value = []
+    pendingLinks.value = []
+    if (result.data.existing) toast.info('พบงานที่ส่งไว้แล้ว กำลังแสดงรายการที่บันทึกไว้')
+    else toast.success('ส่งการบ้านเรียบร้อยแล้ว!')
+  } catch (error) {
+    if (isCurrent()) submitError.value = error.message || 'ส่งงานไม่สำเร็จ ลองใหม่อีกครั้ง'
+  } finally {
+    if (isCurrent()) submitting.value = false
+  }
 }
 
 async function openItem(item) {
@@ -407,13 +383,19 @@ async function loadPageData() {
   submitError.value = ''
   linkError.value = ''
 
-  await loadAssignmentDetail(assignmentId.value)
-  await loadMySubmission(assignmentId.value, user.value.id)
-  await loadTeacherAttachments()
+  const target = assignmentId.value
+  const studentId = user.value.id
+  await loadAssignmentDetail(target)
+  if (disposed) return
+  await loadMySubmission(target, studentId)
+  if (!disposed) await loadTeacherAttachments()
 }
 
 onMounted(loadPageData)
-watch([classroomId, assignmentId], loadPageData)
+onBeforeUnmount(() => {
+  disposed = true
+  pendingFiles.value.forEach((f) => f.file && f.previewUrl && URL.revokeObjectURL(f.previewUrl))
+})
 </script>
 
 <template>
@@ -723,7 +705,7 @@ watch([classroomId, assignmentId], loadPageData)
                 <Paperclip v-else :size="14" :stroke-width="2.5" class="shrink-0 text-gray" />
                 <span class="flex-1 min-w-0 text-[13px] text-dark truncate">{{ pending.file ? pending.file.name : pending.label }}</span>
                 <span v-if="pending.existingUrl" class="shrink-0 text-[10px] text-gray font-mono">เดิม</span>
-                <button type="button" @click="removePendingFile(pending.tempId)" aria-label="เอาไฟล์นี้ออก"
+                <button type="button" @click="removePendingFile(pending.tempId)" :disabled="stagingLocked" aria-label="เอาไฟล์นี้ออก"
                   class="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-danger-text hover:bg-red-50">
                   <X :size="14" :stroke-width="2.5" />
                 </button>
@@ -732,7 +714,7 @@ watch([classroomId, assignmentId], loadPageData)
                 class="flex items-center gap-2 border-2 border-dark rounded-lg px-3 py-2 bg-gray-light/60">
                 <Link2 :size="14" :stroke-width="2.5" class="shrink-0 text-purple-dark" />
                 <span class="flex-1 min-w-0 text-[13px] text-dark truncate">{{ pending.label }}</span>
-                <button type="button" @click="removePendingLink(pending.tempId)" aria-label="เอาลิงก์นี้ออก"
+                <button type="button" @click="removePendingLink(pending.tempId)" :disabled="stagingLocked" aria-label="เอาลิงก์นี้ออก"
                   class="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-danger-text hover:bg-red-50">
                   <X :size="14" :stroke-width="2.5" />
                 </button>
@@ -743,11 +725,11 @@ watch([classroomId, assignmentId], loadPageData)
             <div class="flex flex-col gap-2.5 pt-3 border-t-3 border-dashed border-dark/20">
               <div class="flex flex-col gap-1.5">
                 <div class="flex gap-2">
-                  <input v-model="linkUrlInput" type="url" placeholder="วางลิงก์ https://..." aria-label="วางลิงก์ส่งงาน"
+                  <input v-model="linkUrlInput" type="url" :disabled="stagingLocked" placeholder="วางลิงก์ https://..." aria-label="วางลิงก์ส่งงาน"
                     class="flex-1 min-w-0 px-3 py-2 rounded-lg border-2 text-[13px] outline-none focus:bg-gray-light transition"
                     :class="linkError ? 'border-danger' : 'border-dark'"
                     @keyup.enter="handleAddLinkToPending" />
-                  <button type="button" @click="handleAddLinkToPending" :disabled="!linkUrlInput.trim()"
+                  <button type="button" @click="handleAddLinkToPending" :disabled="stagingLocked || !linkUrlInput.trim()"
                     class="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg border-2 border-dark bg-purple-light text-dark font-bold text-[12.5px]
                            shadow-offset-xs hover:-translate-y-0.5 transition disabled:opacity-40 disabled:pointer-events-none">
                     <Plus :size="14" :stroke-width="3" />
@@ -757,8 +739,8 @@ watch([classroomId, assignmentId], loadPageData)
                 <p v-if="linkError" class="text-[12px] text-danger-text font-medium">{{ linkError }}</p>
               </div>
 
-              <input ref="fileInput" type="file" multiple class="hidden" @change="handleFileSelect" />
-              <button type="button" @click="triggerFilePicker"
+              <input ref="fileInput" type="file" multiple :disabled="stagingLocked" class="hidden" @change="handleFileSelect" />
+              <button type="button" @click="triggerFilePicker" :disabled="stagingLocked"
                 class="w-full flex items-center justify-center gap-2 border-2 border-dark rounded-lg px-3 py-2.5 font-semibold text-[13px]
                        bg-white shadow-offset-sm hover:-translate-y-0.5 transition">
                 <Upload :size="14" :stroke-width="2.5" />
@@ -772,7 +754,7 @@ watch([classroomId, assignmentId], loadPageData)
               {{ submitError }}
             </p>
 
-            <button type="button" @click="handleSubmitAll" :disabled="submitting || (!hasPending && !linkUrlInput.trim())"
+            <button type="button" @click="handleSubmitAll" :disabled="submitting || mySubmissionLoading || submissionItemsLoading || (!hasPending && !linkUrlInput.trim())"
               class="w-full flex items-center justify-center gap-2 text-center border-dark border-3 bg-orange p-2.5 text-[14px] text-dark rounded-xl font-bold
                      shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50 disabled:pointer-events-none">
               <Send :size="15" :stroke-width="2.5" />
