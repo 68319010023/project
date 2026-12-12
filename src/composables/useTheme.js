@@ -5,18 +5,17 @@ import { ref, computed } from 'vue'
 import { supabase } from '../lib/supabase.js'
 import {
   APP_THEMES,
-  CUSTOM_CSS_VAR_KEYS,
   CUSTOM_THEME_ID,
   CUSTOM_THEME_STORAGE_KEY,
   DEFAULT_CUSTOM_THEME,
   DEFAULT_THEME_ID,
   THEME_STORAGE_KEY,
+  applyThemeToDom,
   buildCustomThemeMeta,
   getThemeMeta,
   hasStoredCustomTheme,
   normalizeCustomTheme,
   normalizeThemeConfigPayload,
-  normalizeThemeId,
   readStoredCustomTheme,
   readStoredTheme,
   writeStoredCustomTheme,
@@ -54,13 +53,6 @@ function getStorage() {
   }
 }
 
-function clearCustomInlineVars(root) {
-  for (const key of CUSTOM_CSS_VAR_KEYS) {
-    root.style.removeProperty(key)
-  }
-  root.style.removeProperty('color-scheme')
-}
-
 function applyDisplayPrefsToDom(prefs = displayPrefs.value) {
   if (typeof document === 'undefined') return
   const root = document.documentElement
@@ -76,47 +68,6 @@ function applyDisplayPrefsToDom(prefs = displayPrefs.value) {
     root.dataset.reduceMotion = 'true'
   } else {
     root.removeAttribute('data-reduce-motion')
-  }
-}
-
-function applyThemeToDom(themeId, customPalette = customTheme.value) {
-  if (typeof document === 'undefined') return
-  const root = document.documentElement
-  const normalizedId = normalizeThemeId(themeId)
-
-  clearCustomInlineVars(root)
-
-  if (normalizedId === CUSTOM_THEME_ID) {
-    const meta = buildCustomThemeMeta(customPalette)
-    root.dataset.theme = CUSTOM_THEME_ID
-    if (meta.isDark) {
-      root.dataset.colorMode = 'dark'
-      root.style.colorScheme = 'dark'
-    } else {
-      root.removeAttribute('data-color-mode')
-    }
-    for (const [key, val] of Object.entries(meta.vars)) {
-      root.style.setProperty(key, val)
-    }
-    const metaTag = document.querySelector('meta[name="theme-color"]')
-    if (metaTag) metaTag.setAttribute('content', meta.themeColor)
-    return
-  }
-
-  const meta = getThemeMeta(normalizedId)
-  if (meta.id === DEFAULT_THEME_ID) {
-    root.removeAttribute('data-theme')
-  } else {
-    root.dataset.theme = meta.id
-  }
-  if (meta.isDark) {
-    root.dataset.colorMode = 'dark'
-  } else {
-    root.removeAttribute('data-color-mode')
-  }
-  const metaTag = document.querySelector('meta[name="theme-color"]')
-  if (metaTag) {
-    metaTag.setAttribute('content', meta.themeColor)
   }
 }
 
@@ -259,8 +210,7 @@ export function setTheme(themeId) {
   previewCustomDraft.value = null
   const next = writeStoredTheme(getStorage(), themeId)
   currentThemeId.value = next
-  applyThemeToDom(next, customTheme.value)
-  return getThemeMeta(next, customTheme.value)
+  return applyThemeToDom(next, customTheme.value)
 }
 
 export async function saveThemeSelection(themeId, userId = null) {
@@ -272,8 +222,7 @@ export async function saveThemeSelection(themeId, userId = null) {
 export function previewCustomTheme(rawDraft) {
   const normalized = normalizeCustomTheme(rawDraft)
   previewCustomDraft.value = normalized
-  applyThemeToDom(CUSTOM_THEME_ID, normalized)
-  return buildCustomThemeMeta(normalized)
+  return applyThemeToDom(CUSTOM_THEME_ID, normalized)
 }
 
 export function cancelCustomPreview() {
@@ -289,9 +238,7 @@ export async function saveCustomTheme(rawDraft, userId = null) {
   customTheme.value = saved
   hasSavedCustom.value = true
   currentThemeId.value = writeStoredTheme(storage, CUSTOM_THEME_ID)
-  applyThemeToDom(CUSTOM_THEME_ID, saved)
-
-  const meta = buildCustomThemeMeta(saved)
+  const meta = applyThemeToDom(CUSTOM_THEME_ID, saved)
   const cloud = await syncThemeToCloud(userId, buildFullCloudPayload())
   return { meta, custom: saved, ...cloud }
 }

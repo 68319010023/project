@@ -337,6 +337,26 @@ export function getThemeMeta(id, customTheme = DEFAULT_CUSTOM_THEME) {
   return APP_THEMES.find((t) => t.id === normalized) || APP_THEMES[0]
 }
 
+export function applyThemeToDom(id, customTheme, doc = globalThis.document) {
+  const theme = getThemeMeta(id, customTheme)
+  if (!doc) return theme
+
+  const root = doc.documentElement
+  if (theme.isDefault) delete root.dataset.theme
+  else root.dataset.theme = theme.id
+  if (theme.isDark) root.dataset.colorMode = 'dark'
+  else delete root.dataset.colorMode
+
+  // Tailwind supplies the first paint. Always replace the entire palette at runtime,
+  // even when a running dev server still serves CSS without the preset variables.
+  root.style.colorScheme = theme.isDark ? 'dark' : 'light'
+  for (const [key, value] of Object.entries(theme.vars)) {
+    root.style.setProperty(key, value)
+  }
+  doc.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme.themeColor)
+  return theme
+}
+
 export function readStoredTheme(storage) {
   if (!storage) return DEFAULT_THEME_ID
   try {

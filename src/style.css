@@ -3,7 +3,7 @@
 @tailwind utilities;
 
 :root {
-  /* The theme plugin defines the RGB channels for each preset. */
+  /* First paint and runtime themes provide the same RGB channels. */
   --dark: rgb(var(--dark-rgb));
   --white: #ffffff;
   --surface: rgb(var(--surface-rgb));

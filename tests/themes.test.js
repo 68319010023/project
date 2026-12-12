@@ -6,6 +6,7 @@ import {
   CUSTOM_THEME_STARTERS,
   CUSTOM_VARS_STORAGE_KEY,
   THEME_STORAGE_KEY,
+  applyThemeToDom,
   buildCustomThemeTokens,
   contrastRatio,
   getThemeMeta,
@@ -61,6 +62,31 @@ test('every preset matches its preview and has readable text and controls', () =
   assert.deepEqual(APP_THEMES.filter(t => t.isDark).map(t => t.id), ['midnight', 'dusk'])
   assert.equal(getThemeMeta('classic').preview.primary, '#c4a7d6')
   assert.equal(getThemeMeta('classic').preview.accent, '#ff9800')
+})
+
+test('theme changes and resets populate every CSS variable without relying on preset stylesheets', () => {
+  const vars = {}
+  const root = {
+    dataset: { fontScale: 'lg' },
+    style: { setProperty(key, value) { vars[key] = value } },
+  }
+  const meta = { setAttribute(key, value) { this[key] = value } }
+  const doc = {
+    documentElement: root,
+    querySelector: selector => selector === 'meta[name="theme-color"]' ? meta : null,
+  }
+  const custom = CUSTOM_THEME_STARTERS.find(t => t.mode === 'dark')
+  for (const id of ['classic', 'custom', 'classic', 'dusk', 'rose', 'slate', 'unknown']) {
+    const expected = getThemeMeta(id, custom)
+    const applied = applyThemeToDom(id, custom, doc)
+    assert.deepEqual(applied, expected)
+    assert.deepEqual(vars, expected.vars)
+    assert.equal(root.dataset.theme, expected.isDefault ? undefined : expected.id)
+    assert.equal(root.dataset.colorMode, expected.isDark ? 'dark' : undefined)
+    assert.equal(root.style.colorScheme, expected.isDark ? 'dark' : 'light')
+    assert.equal(root.dataset.fontScale, 'lg')
+    assert.equal(meta.content, expected.themeColor)
+  }
 })
 
 test('custom themes keep the chosen accent readable even on midtones or extreme colors', () => {
