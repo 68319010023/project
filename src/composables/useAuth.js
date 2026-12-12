@@ -32,6 +32,7 @@ function clearPasswordRecovery() {
 }
 
 async function fetchProfile(userId) {
+    if (user.value?.id !== userId) return null
     const requestId = ++profileRequestId
 
     const { data, error } = await supabase
@@ -41,7 +42,8 @@ async function fetchProfile(userId) {
         .maybeSingle()
 
     // มีคำขอใหม่กว่าเริ่มไปแล้ว ทิ้งผลของคำขอเก่านี้
-    if (requestId !== profileRequestId) return data ?? null
+    if (user.value?.id !== userId) return null
+    if (requestId !== profileRequestId) return profile.value?.id === userId ? profile.value : null
 
     if (error) {
         console.error('fetchProfile error:', error)
@@ -73,6 +75,7 @@ async function initAuth() {
         user.value = session?.user ?? null
 
         if (!session?.user) {
+            ++profileRequestId
             profile.value = null
             return
         }
@@ -109,20 +112,11 @@ async function initAuth() {
 
 async function signOut(scope = 'local') {
     try {
-        const { error } = await supabase.auth.signOut(scope === 'global' ? { scope: 'global' } : undefined)
-        if (error) {
-            console.error('signOut error:', error)
-            return { error }
-        }
-        return { error: null }
+        // The auth listener also handles a local SIGNED_OUT event if revocation fails.
+        return await supabase.auth.signOut({ scope })
     } catch (err) {
         console.error('signOut unexpected error:', err)
         return { error: err }
-    } finally {
-        passwordRecovery.value = false
-        user.value = null
-        profile.value = null
-        loading.value = false
     }
 }
 
@@ -161,7 +155,7 @@ async function updateProfile(updates) {
         return { error: blocked }
     }
 
-    profile.value = data
+    if (user.value?.id === data.id) profile.value = data
     return { data }
 }
 

@@ -11,6 +11,7 @@ const { user, profile, fetchProfile, signOut } = useAuth()
 
 const rejected = computed(() => profile.value?.teacher_status === 'rejected')
 const checking = ref(false)
+const signingOut = ref(false)
 const lastCheckedAt = ref(null)
 
 const lastCheckedLabel = computed(() => {
@@ -118,8 +119,20 @@ onBeforeUnmount(() => {
 })
 
 async function logout() {
-  await signOut()
-  router.replace('/')
+  if (signingOut.value) return
+  signingOut.value = true
+  try {
+    const { error } = await signOut()
+    if (error) {
+      toast.error(user.value
+        ? 'ออกจากระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
+        : 'ออกจากระบบบนเครื่องนี้แล้ว แต่เซิร์ฟเวอร์ยังไม่ยืนยันคำขอ')
+      if (user.value) return
+    }
+    router.replace('/')
+  } finally {
+    signingOut.value = false
+  }
 }
 </script>
 
@@ -140,7 +153,7 @@ async function logout() {
 
         <div class="flex-1"></div>
 
-        <button type="button" @click="logout" aria-label="ออกจากระบบ"
+        <button type="button" @click="logout" :disabled="signingOut" aria-label="ออกจากระบบ"
           class="inline-flex items-center justify-center gap-1.5 px-3 min-h-[44px] min-w-[44px] rounded-xl text-[13px] sm:text-[14px] text-gray-200 font-semibold hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap">
           <LogOut :size="17" :stroke-width="2.5" aria-hidden="true" />
           <span class="hidden sm:inline">ออกจากระบบ</span>
@@ -290,7 +303,7 @@ async function logout() {
               {{ checking ? 'กำลังตรวจสอบ...' : 'ตรวจสอบสถานะตอนนี้' }}
             </button>
 
-            <button v-if="rejected" type="button" @click="logout"
+            <button v-if="rejected" type="button" @click="logout" :disabled="signingOut"
               class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl border-2 border-dark bg-dark text-white text-[13px] font-bold shadow-offset-xs hover:-translate-y-0.5 transition">
               <LogOut :size="15" :stroke-width="2.5" aria-hidden="true" />
               ออกจากระบบ

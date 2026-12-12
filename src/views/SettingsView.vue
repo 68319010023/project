@@ -259,9 +259,16 @@ async function confirmGlobalSignOut() {
     if (loggingOutAll.value) return
     loggingOutAll.value = true
     try {
-        await signOut('global')
+        const { error } = await signOut('global')
+        if (error) {
+            toast.error(user.value
+                ? 'ออกจากระบบทุกอุปกรณ์ไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
+                : 'ออกจากระบบบนเครื่องนี้แล้ว แต่ยังยืนยันการออกจากระบบทุกอุปกรณ์ไม่ได้')
+            if (user.value) return
+        } else {
+            toast.success('ออกจากระบบทุกอุปกรณ์เรียบร้อยแล้ว')
+        }
         showGlobalLogoutModal.value = false
-        toast.success('ออกจากระบบทุกอุปกรณ์เรียบร้อยแล้ว')
         router.replace('/login')
     } finally {
         loggingOutAll.value = false
@@ -642,7 +649,7 @@ function contactStaff() {
 }
 
 // ============ กันออกเมื่อมีข้อมูลที่ยังไม่ได้บันทึก ============
-const hasUnsavedChanges = computed(() => isDirty.value || pwDirty.value)
+const hasUnsavedChanges = computed(() => !!user.value && (isDirty.value || pwDirty.value))
 const showDiscardModal = ref(false)
 let pendingDiscardCallback = null
 let pendingNavResolve = null

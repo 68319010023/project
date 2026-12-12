@@ -13,7 +13,7 @@ const props = defineProps({
 const emit = defineEmits(['update:modelValue'])
 
 const router = useRouter()
-const { profile, signOut } = useAuth()
+const { user, profile, signOut } = useAuth()
 const { toast } = useToast()
 
 const signingOut = ref(false)
@@ -40,13 +40,16 @@ async function confirmSignOut() {
   signingOut.value = true
   errorMsg.value = ''
   try {
-    await signOut()
+    const { error } = await signOut()
+    if (error) {
+      errorMsg.value = user.value
+        ? 'ออกจากระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
+        : 'ออกจากระบบบนเครื่องนี้แล้ว แต่เซิร์ฟเวอร์ยังไม่ยืนยันคำขอ'
+      toast.error(errorMsg.value)
+      if (user.value) return
+    }
     emit('update:modelValue', false)
-    router.push('/login')
-  } catch (err) {
-    console.error('signOut error:', err)
-    errorMsg.value = 'ออกจากระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง'
-    toast.error('ออกจากระบบไม่สำเร็จ กรุณาลองใหม่อีกครั้ง')
+    router.replace('/login')
   } finally {
     signingOut.value = false
   }
