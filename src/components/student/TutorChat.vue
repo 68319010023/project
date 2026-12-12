@@ -424,18 +424,18 @@ onMounted(() => {
 </script>
 
 <template>
-  <div class="max-w-[960px] mx-auto px-3 sm:px-6" :class="standalone ? 'py-3 sm:py-5' : 'py-5 sm:py-7'">
+  <div class="tutor-shell w-full max-w-[960px] mx-auto px-3 sm:px-6 [overflow-wrap:anywhere]" :class="standalone ? 'flex-1 flex flex-col min-h-[192px] py-2 sm:py-4' : 'py-4 sm:py-7'">
     <section
       class="bg-white border-3 border-dark rounded-2xl shadow-offset overflow-hidden flex flex-col"
       :class="standalone
-        ? 'h-[calc(100dvh-var(--navbar-height)-96px)] min-h-[480px]'
-        : 'h-[min(78dvh,680px)] min-h-[500px]'">
+        ? 'flex-1 min-h-0'
+        : 'h-[min(680px,calc(100dvh-var(--navbar-height)-104px))] min-h-[224px]'">
 
       <!-- ========================================================= -->
       <!-- ขั้นตอนที่ 1: เลือกการ์ด (เฉพาะการบ้าน กับ สื่อที่ครูอัปให้) -->
       <!-- ========================================================= -->
       <template v-if="viewStep === 'pick' || !activeCard">
-        <div class="shrink-0 px-4 sm:px-6 py-3.5 bg-white border-b-3 border-dark flex items-center justify-between gap-3">
+        <div class="tutor-toolbar shrink-0 px-2.5 sm:px-6 py-2 sm:py-3.5 bg-white border-b-3 border-dark flex items-center justify-between gap-3">
           <div class="flex items-center gap-3 min-w-0">
             <div class="w-10 h-10 shrink-0 rounded-xl border-2 border-dark bg-orange flex items-center justify-center shadow-offset-xs">
               <Bot :size="20" :stroke-width="2.5" class="text-dark" />
@@ -451,16 +451,16 @@ onMounted(() => {
           </div>
 
           <div class="flex items-center gap-2 shrink-0">
-            <button v-if="activeCard" type="button" @click="returnToCurrentChat"
-              class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border-2 border-dark bg-purple-light text-[12px] font-bold text-dark
+            <button v-if="activeCard" type="button" @click="returnToCurrentChat" aria-label="กลับไปแชท"
+              class="inline-flex items-center justify-center gap-1.5 min-w-11 h-11 sm:h-9 px-3 rounded-xl border-2 border-dark bg-purple-light text-[12px] font-bold text-dark
                      shadow-offset-xs hover:-translate-y-0.5 transition">
               <MessageSquare :size="13.5" :stroke-width="2.5" />
-              <span>กลับไปแชท</span>
+              <span class="hidden sm:inline">กลับไปแชท</span>
             </button>
 
             <router-link v-if="!standalone" :to="fullscreenRoute"
               aria-label="เปิด AI ติวเตอร์แบบเต็มหน้าจอ"
-              class="inline-flex items-center justify-center gap-1.5 min-w-[36px] h-9 px-2.5 sm:px-3 rounded-xl border-2 border-dark bg-white text-[12px] font-bold text-dark
+              class="inline-flex items-center justify-center gap-1.5 min-w-11 h-11 sm:h-9 px-2.5 sm:px-3 rounded-xl border-2 border-dark bg-white text-[12px] font-bold text-dark
                      shadow-offset-xs hover:-translate-y-0.5 hover:bg-gray-light transition">
               <Maximize2 :size="13.5" :stroke-width="2.5" />
               <span class="hidden sm:inline">หน้าเต็ม</span>
@@ -606,10 +606,10 @@ onMounted(() => {
       <!-- ========================================================= -->
       <template v-else>
         <!-- หัวแชทแบบใหม่: กะทัดรัด ชัดเจน เปลี่ยนการ์ดได้ในคลิกเดียว -->
-        <div class="shrink-0 px-3.5 sm:px-5 py-3 bg-white border-b-3 border-dark flex items-center justify-between gap-2.5">
+        <div class="tutor-toolbar shrink-0 px-2.5 sm:px-5 py-2 sm:py-3 bg-white border-b-3 border-dark flex items-center justify-between gap-2.5">
           <div class="flex items-center gap-2.5 min-w-0 flex-1">
-            <button type="button" @click="goBackToPicker"
-              class="inline-flex items-center gap-1.5 h-9 px-3 rounded-xl border-2 border-dark bg-white text-[12px] font-bold text-dark
+            <button type="button" @click="goBackToPicker" aria-label="เปลี่ยนการ์ด"
+              class="inline-flex items-center justify-center gap-1.5 min-w-11 h-11 sm:h-9 px-3 rounded-xl border-2 border-dark bg-white text-[12px] font-bold text-dark
                      shadow-offset-xs hover:-translate-y-0.5 hover:bg-gray-light transition shrink-0">
               <ArrowLeft :size="14" :stroke-width="2.8" />
               <span class="hidden sm:inline">เปลี่ยนการ์ด</span>
@@ -618,7 +618,7 @@ onMounted(() => {
             <div class="hidden sm:block w-[2px] h-5 bg-dark/15 shrink-0" />
 
             <div class="flex items-center gap-2 min-w-0 flex-1">
-              <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full border-2 border-dark text-[11px] font-bold shrink-0"
+              <span class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1 rounded-full border-2 border-dark text-[11px] font-bold shrink-0"
                 :class="activeCard.kind === 'assignment' ? 'bg-accent-soft text-dark' : 'bg-purple-light text-dark'">
                 <ClipboardList v-if="activeCard.kind === 'assignment'" :size="11.5" :stroke-width="2.5" />
                 <FileText v-else :size="11.5" :stroke-width="2.5" />
@@ -633,7 +633,7 @@ onMounted(() => {
           <div class="flex items-center gap-1.5 shrink-0">
             <router-link v-if="!standalone" :to="fullscreenRoute"
               aria-label="เปิด AI ติวเตอร์แบบเต็มหน้าจอ"
-              class="inline-flex items-center justify-center gap-1.5 min-w-[36px] h-9 px-2.5 sm:px-3 rounded-xl border-2 border-dark bg-white text-[12px] font-bold text-dark
+              class="inline-flex items-center justify-center gap-1.5 min-w-11 h-11 sm:h-9 px-2.5 sm:px-3 rounded-xl border-2 border-dark bg-white text-[12px] font-bold text-dark
                      shadow-offset-xs hover:-translate-y-0.5 hover:bg-gray-light transition">
               <Maximize2 :size="13.5" :stroke-width="2.5" />
               <span class="hidden sm:inline">หน้าเต็ม</span>
@@ -641,7 +641,7 @@ onMounted(() => {
 
             <button v-if="messages.length > 0" type="button" @click="openClearModal"
               aria-label="ล้างประวัติแชท"
-              class="inline-flex items-center justify-center gap-1.5 min-w-[36px] h-9 px-2.5 sm:px-3 rounded-xl border-2 border-dark bg-white text-[12px] font-bold text-danger-text
+              class="inline-flex items-center justify-center gap-1.5 min-w-11 h-11 sm:h-9 px-2.5 sm:px-3 rounded-xl border-2 border-dark bg-white text-[12px] font-bold text-danger-text
                      shadow-offset-xs hover:-translate-y-0.5 hover:bg-red-50 transition">
               <Trash2 :size="13.5" :stroke-width="2.5" />
               <span class="hidden sm:inline">ล้างแชท</span>
@@ -756,12 +756,12 @@ onMounted(() => {
                 :class="msg.role === 'user' ? 'max-w-[min(84%,54ch)] items-end' : 'max-w-[min(88%,66ch)] items-start'">
 
                 <div v-if="msg.role === 'user'"
-                  class="px-4 py-2.5 rounded-2xl rounded-br-sm border-2 border-dark bg-accent-soft text-dark text-[13.5px] leading-relaxed whitespace-pre-wrap break-words shadow-offset-xs">
+                  class="max-w-full px-3 sm:px-4 py-2.5 rounded-2xl rounded-br-sm border-2 border-dark bg-accent-soft text-dark text-[13.5px] leading-relaxed whitespace-pre-wrap shadow-offset-xs">
                   {{ msg.content }}
                 </div>
 
                 <div v-else
-                  class="px-4 py-3 rounded-2xl rounded-bl-sm border-2 border-dark bg-white text-dark text-[13.5px] leading-[1.7] break-words shadow-offset-xs flex flex-col gap-1.5">
+                  class="max-w-full px-3 sm:px-4 py-3 rounded-2xl rounded-bl-sm border-2 border-dark bg-white text-dark text-[13.5px] leading-[1.7] shadow-offset-xs flex flex-col gap-1.5">
                   <template v-for="(block, bi) in parseBlocks(msg.content)" :key="bi">
                     <div v-if="block.kind === 'spacer'" class="h-1" />
 
@@ -877,7 +877,7 @@ onMounted(() => {
               <div class="w-8 h-8 shrink-0 rounded-xl border-2 border-dark bg-purple-light flex items-center justify-center mt-0.5">
                 <Bot :size="15" :stroke-width="2.5" class="text-dark" />
               </div>
-              <div class="px-4 py-3 rounded-2xl rounded-bl-sm border-2 border-dark bg-white shadow-offset-xs inline-flex items-center gap-2.5 text-[13px] text-gray">
+              <div class="max-w-full px-3 sm:px-4 py-3 rounded-2xl rounded-bl-sm border-2 border-dark bg-white shadow-offset-xs inline-flex items-center gap-2.5 text-[13px] text-gray">
                 <span class="pending-dots"><i></i><i></i><i></i></span>
                 AI ติวเตอร์กำลังคิดคำตอบ...
               </div>
@@ -891,7 +891,7 @@ onMounted(() => {
                   เปลี่ยนมาที่ "{{ activeCard.title }}" — อยากให้ AI ทำอะไร?
                 </p>
                 <button type="button" @click="showSwitchActions = false" aria-label="ปิดตัวเลือก"
-                  class="w-6 h-6 rounded-lg flex items-center justify-center text-gray hover:text-dark hover:bg-gray-light transition shrink-0">
+                  class="w-11 h-11 sm:w-6 sm:h-6 rounded-lg flex items-center justify-center text-gray hover:text-dark hover:bg-gray-light transition shrink-0">
                   <X :size="13" :stroke-width="2.8" />
                 </button>
               </div>
@@ -915,10 +915,10 @@ onMounted(() => {
         </div>
 
         <!-- กล่องพิมพ์ข้อความแบบใหม่: รวมช่องพิมพ์กับปุ่มส่งในกรอบเดียวดูสะอาดตา -->
-        <div class="shrink-0 px-3.5 sm:px-6 py-3 bg-white border-t-3 border-dark">
+        <div class="tutor-composer shrink-0 px-2 sm:px-6 py-2 sm:py-3 bg-white border-t-3 border-dark">
           <div class="max-w-[740px] mx-auto flex flex-col gap-1.5">
             <p v-if="sendError" role="alert"
-              class="flex items-center gap-1.5 text-[12.5px] text-danger-text font-medium bg-red-50 border-2 border-danger rounded-xl px-3 py-2">
+              class="max-h-16 overflow-y-auto flex items-start gap-1.5 text-[12.5px] text-danger-text font-medium bg-red-50 border-2 border-danger rounded-xl px-3 py-2">
               <AlertTriangle :size="14" :stroke-width="2.5" class="shrink-0" />
               {{ sendError }}
             </p>
@@ -929,10 +929,10 @@ onMounted(() => {
                 :disabled="sending" @keydown="handleKeydown" @input="autoResizeTextarea"
                 aria-label="พิมพ์คำถามถึง AI ติวเตอร์"
                 :placeholder="composerPlaceholder"
-                class="flex-1 min-w-0 max-h-28 min-h-[38px] py-1.5 bg-transparent text-[13.5px] text-dark leading-relaxed resize-none outline-none focus-visible:outline-none disabled:opacity-60" />
+                class="flex-1 min-w-0 max-h-[min(20dvh,7rem)] min-h-[38px] py-1.5 bg-transparent text-base sm:text-[13.5px] text-dark leading-relaxed resize-none outline-none focus-visible:outline-none disabled:opacity-60" />
 
               <button type="submit" :disabled="!canSend" aria-label="ส่งข้อความ"
-                class="h-10 min-w-[40px] px-3.5 sm:px-4 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[13px]
+                class="h-11 sm:h-10 min-w-11 px-3.5 sm:px-4 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[13px]
                        inline-flex items-center justify-center gap-1.5 shrink-0
                        shadow-offset-xs hover:-translate-y-0.5 transition disabled:opacity-40 disabled:pointer-events-none">
                 <Send :size="14.5" :stroke-width="2.5" />
@@ -978,3 +978,26 @@ onMounted(() => {
     </BaseModal>
   </div>
 </template>
+
+<style scoped>
+@media (max-height: 480px) {
+  .tutor-shell,
+  .tutor-toolbar,
+  .tutor-composer {
+    padding-block: 4px;
+  }
+
+  .tutor-scroll {
+    padding-block: 8px;
+  }
+
+  .tutor-composer form {
+    padding-block: 4px;
+  }
+
+  .tutor-composer textarea,
+  .tutor-composer [role="alert"] {
+    max-height: 44px;
+  }
+}
+</style>

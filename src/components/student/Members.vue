@@ -32,7 +32,7 @@ function initialsOf(profile) {
 </script>
 
 <template>
-  <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
+  <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8 [overflow-wrap:anywhere]">
     <div v-if="classroom" class="bg-purple-light border-3 border-dark rounded-2xl shadow-offset p-5 mb-6
                                   flex items-center gap-4">
       <div class="w-12 h-12 shrink-0 rounded-full border-3 border-dark bg-white overflow-hidden
@@ -43,7 +43,7 @@ function initialsOf(profile) {
       </div>
       <div class="min-w-0">
         <p class="text-[11px] font-bold text-dark/70 font-mono uppercase">ครูประจำวิชา</p>
-        <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark truncate">
+        <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark line-clamp-2">
           {{ formatFullName(classroom.profiles?.name, classroom.profiles?.lastname) }}
         </p>
       </div>
@@ -59,10 +59,10 @@ function initialsOf(profile) {
       <div class="relative w-full sm:w-auto">
         <Search :size="15" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray pointer-events-none" />
         <input v-model="search" type="text" placeholder="ค้นหาชื่อเพื่อน..." aria-label="ค้นหาชื่อเพื่อนร่วมห้อง"
-          class="pl-9 pr-9 py-2 text-[13.5px] border-3 border-dark rounded-xl
+          class="pl-9 pr-11 py-2 text-[13.5px] border-3 border-dark rounded-xl
                  bg-white focus:outline-none focus:bg-purple-light/30 transition w-full sm:w-[230px]" />
         <button v-if="search" type="button" @click="search = ''" aria-label="ล้างคำค้นหา"
-          class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-dark hover:bg-orange transition">
+          class="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:right-2 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-dark hover:bg-orange transition">
           <X :size="13" :stroke-width="3" />
         </button>
       </div>
@@ -96,7 +96,7 @@ function initialsOf(profile) {
             :alt="formatFullName(member.profiles?.name, member.profiles?.lastname)" />
           <span v-else>{{ initialsOf(member.profiles) }}</span>
         </div>
-        <p class="min-w-0 text-[13.5px] font-medium text-dark truncate">
+        <p class="min-w-0 text-[13.5px] font-medium text-dark line-clamp-2">
           {{ formatFullName(member.profiles?.name, member.profiles?.lastname) }}
         </p>
       </div>

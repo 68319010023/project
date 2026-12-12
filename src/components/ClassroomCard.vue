@@ -44,15 +44,15 @@ function formatCount(n) {
       :style="{ background: `linear-gradient(135deg, ${colorFrom} 0%, ${colorTo} 100%)` }"
     >
       <h3
-        class="font-mali font-bold text-lg text-dark leading-snug line-clamp-1"
-        :class="hasActions ? 'pr-24 md:pr-14 md:group-hover:pr-24 transition-[padding] duration-200' : 'pr-14'"
+        class="font-mali font-bold text-lg text-dark leading-snug truncate"
+        :class="hasActions ? 'pr-24' : 'pr-14'"
       >
         {{ name }}
       </h3>
       <span
         v-if="gradeLevel"
         class="block text-[12px] text-dark/85 font-semibold mt-1 truncate"
-        :class="hasActions ? 'pr-24 md:pr-14' : 'pr-14'"
+        :class="hasActions ? 'pr-24' : 'pr-14'"
       >
         {{ gradeLevel }}
       </span>

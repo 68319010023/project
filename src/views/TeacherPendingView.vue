@@ -137,7 +137,7 @@ async function logout() {
 </script>
 
 <template>
-  <div class="bg-gray-light min-h-screen font-mitr">
+  <div class="bg-gray-light min-h-screen supports-[height:100dvh]:min-h-dvh font-mitr flex flex-col">
 
     <!-- ========== NAVBAR ========== -->
     <header class="sticky top-0 z-30 bg-dark border-b-4 border-purple h-[var(--navbar-height)] box-border">
@@ -163,7 +163,7 @@ async function logout() {
 
     <!-- ========== เนื้อหา ========== -->
     <main
-      class="relative overflow-hidden min-h-[calc(100vh-var(--navbar-height))] flex items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
+      class="relative overflow-hidden flex-auto flex items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
 
       <!-- ของตกแต่งพื้นหลัง (ลอยเบาๆ) -->
       <div aria-hidden="true" class="pointer-events-none absolute inset-0">

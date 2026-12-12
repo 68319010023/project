@@ -51,17 +51,17 @@ const teacherInitials = computed(() =>
         </h1>
 
         <!-- แถวชิป: ระดับชั้น / ครู -->
-        <div class="mt-3 flex flex-wrap items-center gap-2.5">
+        <div class="mt-3 flex flex-wrap items-center gap-2.5 [overflow-wrap:anywhere]">
           <span
             v-if="classroom.grade_level"
-            class="inline-block -rotate-2 font-bold text-[12px] sm:text-[13px] border-3 border-dark rounded-full px-3 py-1 bg-white shadow-offset-sm text-dark"
+            class="inline-block max-w-full -rotate-2 font-bold text-[12px] sm:text-[13px] border-3 border-dark rounded-full px-3 py-1 bg-white shadow-offset-sm text-dark"
           >
             {{ classroom.grade_level }}
           </span>
 
           <span
             v-if="teacherName"
-            class="inline-flex items-center gap-2 border-2 border-dark rounded-full pl-1 pr-3 py-1 bg-white/85 text-[12px] sm:text-[13px] font-semibold text-dark"
+            class="inline-flex max-w-full items-center gap-2 border-2 border-dark rounded-full pl-1 pr-3 py-1 bg-white/85 text-[12px] sm:text-[13px] font-semibold text-dark"
           >
             <span
               class="w-6 h-6 rounded-full border-2 border-dark overflow-hidden bg-purple-light flex items-center justify-center text-[10px] font-bold font-mali shrink-0"
@@ -74,7 +74,7 @@ const teacherInitials = computed(() =>
         </div>
       </div>
 
-      <div v-if="canManage" class="flex items-center gap-2.5 shrink-0">
+      <div v-if="canManage" class="flex flex-wrap items-center gap-2.5 shrink-0">
         <button
           type="button"
           @click="emit('edit')"

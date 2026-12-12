@@ -720,7 +720,7 @@ watch(activeTab, (tab) => {
 // ============ ออกจากระบบ (ตัว modal จัดการเองใน LogoutModal.vue) ============
 const showLogoutModal = ref(false)
 
-const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[13.5px] text-dark
+const inputBaseClass = `w-full min-w-0 px-3.5 py-2.5 rounded-xl border-2 bg-white text-[13.5px] text-dark
     outline-none focus:bg-gray-light transition`
 </script>
 
@@ -732,14 +732,25 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
 
             <!-- ============ Sidebar หมวดตั้งค่า ============ -->
             <aside class="w-full lg:w-[240px] shrink-0">
+                <div class="relative md:hidden">
+                    <component :is="activeMeta.icon" :size="18" :stroke-width="2.5" aria-hidden="true"
+                        class="absolute top-1/2 -translate-y-1/2 left-4 pointer-events-none" />
+                    <select aria-label="หมวดการตั้งค่า" :value="activeTab" @change="selectTab($event.target.value)"
+                        class="appearance-none w-full min-h-[48px] px-11 py-2.5 bg-white border-3 border-dark rounded-xl shadow-offset-sm text-dark text-base font-semibold">
+                        <option v-for="t in tabs" :key="t.key" :value="t.key">
+                            {{ t.label }}{{ t.key === 'account' && isDirty ? ' *' : '' }}
+                        </option>
+                    </select>
+                    <ChevronDown :size="18" :stroke-width="2.5" aria-hidden="true"
+                        class="absolute top-1/2 -translate-y-1/2 right-4 pointer-events-none" />
+                </div>
                 <nav aria-label="หมวดการตั้งค่า"
-                    class="no-scrollbar bg-white border-3 border-dark rounded-2xl shadow-offset p-2
-                           flex flex-row lg:flex-col gap-1 overflow-x-auto lg:overflow-visible">
+                    class="hidden md:flex lg:flex-col gap-1 bg-white border-3 border-dark rounded-2xl shadow-offset p-2">
 
                     <button v-for="t in tabs" :key="t.key" type="button" @click="selectTab(t.key)"
                         :aria-current="activeTab === t.key ? 'page' : undefined"
-                        class="flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-xl font-semibold text-[13.5px]
-                               whitespace-nowrap text-left transition shrink-0 lg:shrink"
+                        class="flex flex-1 flex-col lg:flex-row items-center gap-1 lg:gap-2.5 px-2 lg:px-3.5 py-2.5
+                               min-h-[44px] rounded-xl font-semibold text-[13.5px] text-center lg:text-left transition"
                         :class="activeTab === t.key
                             ? 'bg-dark text-white'
                             : 'text-dark hover:bg-dark/15'">
@@ -754,7 +765,7 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
 
                     <div class="hidden lg:block h-0.5 bg-dark/10 my-1 mx-2" aria-hidden="true"></div>
 
-                    <!-- Desktop Logout (แยกออกจากแท็บแนวนอนบนมือถือเพื่อกันกดพลาด) -->
+                    <!-- Desktop Logout -->
                     <button type="button" @click="showLogoutModal = true"
                         class="hidden lg:flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-danger-text font-semibold text-[13.5px]
                                whitespace-nowrap text-left hover:bg-red-100 transition">
@@ -799,7 +810,7 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
 
                         <!-- ===== โหมดดูข้อมูล ===== -->
                         <template v-if="!isEditing">
-                            <dl class="flex flex-col border-2 border-dark rounded-xl divide-y-2 divide-dark/10 overflow-hidden">
+                            <dl class="flex flex-col border-2 border-dark rounded-xl divide-y-2 divide-dark/10 [overflow-wrap:anywhere]">
                                 <div class="px-4 py-3">
                                     <dt class="text-[12px] text-gray">คำนำหน้า</dt>
                                     <dd class="text-[14.5px] font-semibold text-dark">{{ currentPrefix || '-' }}</dd>
@@ -846,7 +857,7 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                         <!-- ===== โหมดแก้ไข ===== -->
                         <form v-else class="flex flex-col gap-4" novalidate @submit.prevent="saveProfile" @keydown.esc="onEditEsc">
 
-                            <div class="grid grid-cols-[116px_1fr] sm:grid-cols-[120px_1fr_1fr] gap-3 items-start">
+                            <div class="grid grid-cols-1 min-[420px]:grid-cols-[116px_minmax(0,1fr)] sm:grid-cols-[120px_minmax(0,1fr)_minmax(0,1fr)] gap-3 items-start">
                                 <div class="flex flex-col gap-1.5">
                                     <label for="settings-prefix" class="text-[12.5px] font-semibold text-dark whitespace-nowrap">คำนำหน้า</label>
                                     <div class="relative">
@@ -874,7 +885,7 @@ const inputBaseClass = `w-full px-3.5 py-2.5 rounded-xl border-2 bg-white text-[
                                         class="text-[12px] text-danger-text font-medium">{{ nameError }}</p>
                                 </div>
 
-                                <div class="col-span-2 sm:col-span-1 flex flex-col gap-1.5">
+                                <div class="min-[420px]:col-span-2 sm:col-span-1 flex flex-col gap-1.5">
                                     <label for="settings-lastname" class="text-[12.5px] font-semibold text-dark">นามสกุล</label>
                                     <input id="settings-lastname" v-model="editLastname" type="text" placeholder="นามสกุล"
                                         autocomplete="family-name"

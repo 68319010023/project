@@ -75,7 +75,7 @@ function onUpdate(val) {
         <slot />
       </div>
 
-      <div class="flex gap-3 mt-6">
+      <div class="flex flex-col min-[400px]:flex-row gap-3 mt-6">
         <button
           type="button"
           data-autofocus

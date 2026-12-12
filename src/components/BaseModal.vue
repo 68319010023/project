@@ -34,7 +34,7 @@ const props = defineProps({
   busy: { type: Boolean, default: false },
   showClose: { type: Boolean, default: true },
   headerBg: { type: String, default: 'bg-purple-light' },
-  bodyClass: { type: String, default: 'p-6' },
+  bodyClass: { type: String, default: 'p-4 sm:p-6' },
 })
 
 const emit = defineEmits(['update:modelValue', 'close'])
@@ -164,7 +164,7 @@ onBeforeUnmount(() => {
     <Transition name="modal" appear>
       <div
         v-if="modelValue"
-        class="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-dark/55 backdrop-blur-[2px]"
+        class="fixed inset-0 z-50 flex items-center justify-center h-dvh p-3 sm:p-6 bg-dark/55 backdrop-blur-[2px]"
         @click.self="onBackdropClick"
       >
         <div
@@ -174,7 +174,7 @@ onBeforeUnmount(() => {
           :aria-labelledby="title || $slots.header ? titleId : undefined"
           :aria-label="!title && !$slots.header ? (ariaLabel || 'กล่องข้อความ') : undefined"
           tabindex="-1"
-          class="modal-card relative w-full max-h-[90vh] flex flex-col overflow-hidden bg-white border-3 border-dark rounded-2xl shadow-offset font-mitr focus:outline-none"
+          class="modal-card relative w-full min-w-0 max-h-full flex flex-col overflow-clip bg-white border-3 border-dark rounded-2xl shadow-offset font-mitr focus:outline-none"
           :class="widthClass"
           :style="widthStyle"
         >
@@ -184,12 +184,12 @@ onBeforeUnmount(() => {
           <!-- Default Neubrutalism header when title is provided -->
           <div
             v-else-if="title"
-            class="shrink-0 flex items-center justify-between gap-3 px-5 sm:px-6 py-4 border-b-3 border-dark"
+            class="shrink-0 flex items-center justify-between gap-2 sm:gap-3 px-4 sm:px-6 py-3 sm:py-4 border-b-3 border-dark"
             :class="headerBg"
           >
             <div class="flex items-center gap-2.5 min-w-0">
               <slot name="icon" />
-              <h2 :id="titleId" class="font-mali font-bold text-[17px] sm:text-[18px] text-dark truncate">
+              <h2 :id="titleId" class="font-mali font-bold text-[17px] sm:text-[18px] text-dark [overflow-wrap:anywhere]">
                 {{ title }}
               </h2>
             </div>
@@ -199,7 +199,7 @@ onBeforeUnmount(() => {
               @click="requestClose"
               :disabled="busy"
               aria-label="ปิดหน้าต่าง"
-              class="shrink-0 w-10 h-10 -mr-1 rounded-full border-2 border-dark bg-white flex items-center justify-center text-dark hover:bg-orange disabled:opacity-40 disabled:pointer-events-none transition"
+              class="shrink-0 w-11 h-11 -mr-1 rounded-full border-2 border-dark bg-white flex items-center justify-center text-dark hover:bg-orange disabled:opacity-40 disabled:pointer-events-none transition"
             >
               <X :size="16" :stroke-width="3" />
             </button>
@@ -212,20 +212,20 @@ onBeforeUnmount(() => {
             @click="requestClose"
             :disabled="busy"
             aria-label="ปิดหน้าต่าง"
-            class="absolute top-3 right-3 z-10 w-10 h-10 rounded-full border-2 border-dark bg-white flex items-center justify-center text-dark hover:bg-gray-light disabled:opacity-40 disabled:pointer-events-none transition"
+            class="absolute top-3 right-3 z-10 w-11 h-11 rounded-full border-2 border-dark bg-white flex items-center justify-center text-dark hover:bg-gray-light disabled:opacity-40 disabled:pointer-events-none transition"
           >
             <X :size="16" :stroke-width="3" />
           </button>
 
           <!-- Scrollable content body -->
-          <div class="overflow-y-auto flex-1" :class="bodyClass">
+          <div class="modal-body min-h-0 overflow-y-auto overscroll-contain flex-1" :class="bodyClass">
             <slot :title-id="titleId" :close="requestClose" />
           </div>
 
           <!-- Optional footer slot -->
           <div
             v-if="$slots.footer"
-            class="shrink-0 px-5 sm:px-6 py-4 border-t-2 border-dark/15 bg-gray-light"
+            class="shrink-0 px-4 sm:px-6 py-3 sm:py-4 border-t-2 border-dark/15 bg-gray-light"
           >
             <slot name="footer" :close="requestClose" />
           </div>
@@ -234,3 +234,18 @@ onBeforeUnmount(() => {
     </Transition>
   </Teleport>
 </template>
+
+<style scoped>
+/* In landscape or above a keyboard, scroll the header and footer with the form. */
+@media (max-height: 480px) {
+  .modal-card {
+    overflow: auto;
+    overscroll-behavior: contain;
+  }
+
+  .modal-body {
+    flex: none;
+    overflow: visible;
+  }
+}
+</style>

@@ -37,7 +37,7 @@ function goBack() {
 
 <template>
   <main
-    class="min-h-screen bg-gray-light font-mitr flex items-center justify-center px-4 py-12"
+    class="min-h-screen supports-[height:100dvh]:min-h-dvh bg-gray-light font-mitr flex items-center justify-center px-4 py-12"
   >
     <section
       class="w-full max-w-[520px] bg-white border-3 border-dark rounded-2xl shadow-offset p-6 sm:p-10 text-center"

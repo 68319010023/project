@@ -170,11 +170,11 @@ function onJoined() {
 
   <div
     v-if="!fatalError && profile && isDashboard"
-    class="group fixed bottom-5 right-5 sm:bottom-8 sm:right-8 z-40"
+    class="group fixed bottom-[max(1.25rem,env(safe-area-inset-bottom))] right-5 sm:bottom-8 sm:right-8 z-20"
   >
     <span
       role="tooltip"
-      class="pointer-events-none opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-200 absolute bottom-full right-0 mb-3 whitespace-nowrap bg-dark text-white text-[13px] font-mitr font-medium px-3.5 py-2 rounded-xl border-2 border-dark shadow-offset-sm"
+      class="pointer-events-none opacity-0 translate-y-1 group-hover:opacity-100 group-hover:translate-y-0 group-focus-within:opacity-100 group-focus-within:translate-y-0 transition-all duration-200 absolute bottom-full right-0 mb-3 w-max max-w-[calc(100vw-3rem)] bg-dark text-white text-[13px] font-mitr font-medium px-3.5 py-2 rounded-xl border-2 border-dark shadow-offset-sm"
     >
       {{ fabLabel }}
       <span

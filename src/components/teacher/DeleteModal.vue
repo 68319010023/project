@@ -21,7 +21,7 @@ const emit = defineEmits(['confirm', 'close'])
     </template>
 
     <div class="flex flex-col gap-3">
-      <p class="text-[14px] text-dark leading-relaxed">
+      <p class="text-[14px] text-dark leading-relaxed [overflow-wrap:anywhere]">
         ต้องการลบห้องเรียน
         <span class="font-bold">"{{ classroom.name }}"</span>
         ใช่ไหม?
@@ -33,7 +33,7 @@ const emit = defineEmits(['confirm', 'close'])
       </p>
 
       <p v-if="error" role="alert"
-        class="text-[12.5px] text-danger-text font-semibold bg-red-50 border-2 border-danger rounded-lg px-3 py-2">
+        class="[overflow-wrap:anywhere] text-[12.5px] text-danger-text font-semibold bg-red-50 border-2 border-danger rounded-lg px-3 py-2">
         {{ error }}
       </p>
     </div>

@@ -96,7 +96,7 @@ const projectionInfo = computed(() => {
       <button
         type="button"
         @click="loadOverview"
-        class="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
+        class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
       >
         <RefreshCw :size="14" :stroke-width="2.5" aria-hidden="true" />
         ลองใหม่
@@ -114,7 +114,7 @@ const projectionInfo = computed(() => {
         >
           <div class="w-9 h-9 rounded-xl bg-dark/10"></div>
           <div class="h-7 w-16 rounded bg-dark/10"></div>
-          <div class="h-3.5 w-24 rounded bg-dark/10"></div>
+          <div class="h-3.5 w-24 max-w-full rounded bg-dark/10"></div>
         </div>
       </div>
 
@@ -147,7 +147,7 @@ const projectionInfo = computed(() => {
             <component :is="s.icon" :size="18" :stroke-width="2.5" class="text-dark" />
           </div>
           <div class="min-w-0">
-            <p class="font-mali font-bold text-[28px] leading-none text-dark tabular-nums">{{ s.value }}</p>
+            <p class="font-mali font-bold text-2xl sm:text-[28px] leading-none text-dark tabular-nums [overflow-wrap:anywhere]">{{ s.value }}</p>
             <p class="text-[13px] text-gray mt-1.5">{{ s.label }}</p>
           </div>
         </div>
@@ -205,7 +205,7 @@ const projectionInfo = computed(() => {
             <button
               type="button"
               @click="emit('go-tab', 'users')"
-              class="min-h-[40px] px-2.5 -mr-2.5 rounded-lg text-[12.5px] font-semibold text-purple-dark underline underline-offset-2 hover:bg-purple-light/40 transition"
+              class="min-h-[44px] px-2.5 -mr-2.5 rounded-lg text-[12.5px] font-semibold text-purple-dark underline underline-offset-2 hover:bg-purple-light/40 transition"
             >
               ดูทั้งหมด
             </button>

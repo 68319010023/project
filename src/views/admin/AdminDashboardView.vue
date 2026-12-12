@@ -63,51 +63,42 @@ onMounted(() => {
 
       <!-- ============ Sidebar ============ -->
       <aside class="w-full lg:w-[240px] shrink-0 lg:sticky lg:top-[calc(var(--navbar-height)+20px)]">
-        <div class="relative">
-          <nav
-            aria-label="เมนูผู้ดูแลระบบ"
-            class="no-scrollbar bg-white border-3 border-dark rounded-2xl shadow-offset p-2 flex flex-row lg:flex-col gap-1 overflow-x-auto lg:overflow-visible"
+        <nav
+          aria-label="เมนูผู้ดูแลระบบ"
+          class="bg-white border-3 border-dark rounded-2xl shadow-offset p-2 grid grid-cols-2 sm:grid-cols-3 lg:flex lg:flex-col gap-1"
+        >
+          <button
+            v-for="t in tabs"
+            :key="t.key"
+            type="button"
+            @click="selectTab(t.key)"
+            :aria-current="activeTab === t.key ? 'page' : undefined"
+            class="min-w-0 min-h-[44px] flex items-center gap-1.5 px-2 sm:gap-2.5 sm:px-3.5 py-2.5 rounded-xl font-semibold text-[13px] sm:text-[13.5px] text-left transition"
+            :class="activeTab === t.key ? 'bg-dark text-white' : 'text-dark hover:bg-dark/10'"
           >
-            <button
-              v-for="t in tabs"
-              :key="t.key"
-              type="button"
-              @click="selectTab(t.key)"
-              :aria-current="activeTab === t.key ? 'page' : undefined"
-              class="min-h-[44px] flex items-center gap-2.5 px-3.5 py-2.5 rounded-xl font-semibold text-[13px] sm:text-[13.5px] whitespace-nowrap text-left transition shrink-0 lg:shrink"
-              :class="activeTab === t.key ? 'bg-dark text-white' : 'text-dark hover:bg-dark/10'"
+            <component :is="t.icon" :size="16" :stroke-width="2.5" class="shrink-0" aria-hidden="true" />
+            <span>{{ t.label }}</span>
+            <span
+              v-if="t.key === 'requests' && pendingCount > 0"
+              class="ml-auto min-w-[20px] shrink-0 px-1.5 py-0.5 rounded-full bg-danger text-white text-[11px] font-bold text-center tabular-nums"
+              :aria-label="`${pendingCount} คำขอที่รออนุมัติ`"
             >
-              <component :is="t.icon" :size="16" :stroke-width="2.5" class="shrink-0" aria-hidden="true" />
-              <span>{{ t.label }}</span>
-              <span
-                v-if="t.key === 'requests' && pendingCount > 0"
-                class="ml-1 lg:ml-auto min-w-[20px] px-1.5 py-0.5 rounded-full bg-danger text-white text-[11px] font-bold text-center tabular-nums"
-                :aria-label="`${pendingCount} คำขอที่รออนุมัติ`"
-              >
-                {{ pendingCount }}
-              </span>
-            </button>
+              {{ pendingCount }}
+            </span>
+          </button>
 
-            <div class="hidden lg:block h-0.5 bg-dark/10 my-1 mx-2" role="separator"></div>
+          <div class="hidden lg:block h-0.5 bg-dark/10 my-1 mx-2" role="separator"></div>
 
-            <!-- Desktop logout inside sidebar; mobile logout lives separately below to prevent accidental taps while scrolling tabs -->
-            <button
-              type="button"
-              @click="showLogoutModal = true"
-              class="hidden lg:flex min-h-[44px] items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-danger-text font-semibold text-[13.5px] whitespace-nowrap text-left hover:bg-red-50 transition"
-            >
-              <LogOut :size="16" :stroke-width="2.5" class="shrink-0" aria-hidden="true" />
-              ออกจากระบบ
-            </button>
-          </nav>
-
-          <!-- Subtle right fade cue for horizontal scroll on mobile -->
-          <div
-            class="pointer-events-none lg:hidden absolute top-[3px] right-[3px] bottom-[3px] w-8 rounded-r-[13px]"
-            style="background: linear-gradient(to left, var(--surface), rgb(var(--surface-rgb) / 0.75), transparent);"
-            aria-hidden="true"
-          ></div>
-        </div>
+          <!-- Mobile logout lives separately below the navigation. -->
+          <button
+            type="button"
+            @click="showLogoutModal = true"
+            class="hidden lg:flex min-h-[44px] items-center gap-2.5 px-3.5 py-2.5 rounded-xl text-danger-text font-semibold text-[13.5px] whitespace-nowrap text-left hover:bg-red-50 transition"
+          >
+            <LogOut :size="16" :stroke-width="2.5" class="shrink-0" aria-hidden="true" />
+            ออกจากระบบ
+          </button>
+        </nav>
       </aside>
 
       <!-- ============ เนื้อหาหลัก ============ -->

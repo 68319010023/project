@@ -308,7 +308,7 @@ async function handleRegister() {
 </script>
 
 <template>
-    <div class="font-mitr min-h-screen flex flex-col">
+    <div class="font-mitr min-h-screen supports-[height:100dvh]:min-h-dvh flex flex-col">
 
         <!-- ========== NAVBAR ========== -->
         <header class="sticky top-0 z-30 bg-dark border-b-4 border-purple h-[var(--navbar-height)] box-border">
@@ -325,16 +325,16 @@ async function handleRegister() {
                 <div class="flex-1"></div>
 
                 <router-link to="/" aria-label="กลับหน้าแรก"
-                    class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 min-h-[40px] rounded-xl text-[13px] sm:text-[14px] text-gray-200 font-semibold border-2 border-gray-500 hover:bg-white/10 hover:border-white hover:text-white transition-colors whitespace-nowrap shrink-0">
+                    class="inline-flex items-center justify-center gap-1.5 min-w-11 min-h-11 px-2 min-[360px]:px-3 sm:px-3.5 rounded-xl text-[13px] sm:text-[14px] text-gray-200 font-semibold border-2 border-gray-500 hover:bg-white/10 hover:border-white hover:text-white transition-colors whitespace-nowrap shrink-0">
                     <ArrowLeft :size="16" :stroke-width="2.5" aria-hidden="true" />
-                    <span>กลับหน้าแรก</span>
+                    <span class="hidden min-[360px]:inline">กลับหน้าแรก</span>
                 </router-link>
             </div>
         </header>
 
         <!-- ========== เนื้อหา ========== -->
         <main
-            class="auth-page flex-1 min-h-[calc(100vh-var(--navbar-height))] flex items-start sm:items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
+            class="auth-page flex-auto flex items-start sm:items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
             <AuthDecor />
             <div
                 class="relative z-10 bg-white border-3 border-dark rounded-2xl shadow-offset max-w-[480px] w-full p-5 sm:p-8">
@@ -379,7 +379,7 @@ async function handleRegister() {
 
                     <!-- STEP 1: ฟอร์ม -->
                     <form v-if="step === 1" @submit.prevent="goToAvatarStep" novalidate class="flex flex-col gap-4">
-                        <div class="grid grid-cols-[112px_1fr] sm:grid-cols-[112px_1fr_1fr] gap-2.5 sm:gap-3 items-start">
+                        <div class="grid grid-cols-1 min-[360px]:grid-cols-[112px_minmax(0,1fr)] sm:grid-cols-[112px_minmax(0,1fr)_minmax(0,1fr)] gap-2.5 sm:gap-3 items-start">
                             <div>
                                 <label for="reg-prefix" class="block text-[13px] font-semibold text-dark whitespace-nowrap">คำนำหน้า</label>
                                 <div class="relative mt-1">
@@ -416,7 +416,7 @@ async function handleRegister() {
                                     class="mt-1 text-[11.5px] leading-snug text-danger-text font-medium">{{ fieldErrors.name }}</p>
                             </div>
 
-                            <div class="col-span-2 sm:col-span-1">
+                            <div class="min-[360px]:col-span-2 sm:col-span-1">
                                 <label for="reg-lastname" class="block text-[13px] font-semibold text-dark">นามสกุล</label>
                                 <input id="reg-lastname" v-model="form.lastname" type="text" autocomplete="family-name"
                                     :aria-invalid="!!fieldErrors.lastname"
@@ -459,7 +459,7 @@ async function handleRegister() {
                                 <button type="button" @click="showPw = !showPw"
                                     :aria-label="showPw ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'"
                                     :aria-pressed="showPw"
-                                    class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-gray hover:text-dark hover:bg-gray-light transition">
+                                    class="absolute right-0 top-0 w-11 h-full rounded-xl flex items-center justify-center text-gray hover:text-dark hover:bg-gray-light transition">
                                     <EyeOff v-if="showPw" :size="16" :stroke-width="2.5" aria-hidden="true" />
                                     <Eye v-else :size="16" :stroke-width="2.5" aria-hidden="true" />
                                 </button>
@@ -487,7 +487,7 @@ async function handleRegister() {
                                 <button type="button" @click="showConfirmPw = !showConfirmPw"
                                     :aria-label="showConfirmPw ? 'ซ่อนการยืนยันรหัสผ่าน' : 'แสดงการยืนยันรหัสผ่าน'"
                                     :aria-pressed="showConfirmPw"
-                                    class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-gray hover:text-dark hover:bg-gray-light transition">
+                                    class="absolute right-0 top-0 w-11 h-full rounded-xl flex items-center justify-center text-gray hover:text-dark hover:bg-gray-light transition">
                                     <EyeOff v-if="showConfirmPw" :size="16" :stroke-width="2.5" aria-hidden="true" />
                                     <Eye v-else :size="16" :stroke-width="2.5" aria-hidden="true" />
                                 </button>

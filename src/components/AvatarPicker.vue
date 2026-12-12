@@ -21,7 +21,7 @@ function onImageError(path) {
 </script>
 
 <template>
-  <div class="grid grid-cols-2 min-[360px]:grid-cols-4 gap-3 p-1">
+  <div class="grid grid-cols-3 min-[360px]:grid-cols-4 gap-3 p-1">
     <button
       v-for="(avatar, i) in avatars"
       :key="avatar"

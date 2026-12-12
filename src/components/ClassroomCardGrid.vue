@@ -245,7 +245,7 @@ async function handleDeleteConfirm() {
 
   <template v-else>
     <div
-      class="grid gap-6 sm:gap-7 pb-20 sm:pb-6"
+      class="grid gap-6 sm:gap-7"
       style="grid-template-columns: repeat(auto-fill, minmax(min(280px, 100%), 1fr));"
     >
       <div
@@ -270,7 +270,7 @@ async function handleDeleteConfirm() {
           :class="hoveredEditId === room.id ? 'opacity-100' : 'opacity-0'"
         />
 
-        <div v-if="profile?.role === 'teacher'" class="absolute top-2.5 right-2.5 z-10 flex gap-1.5">
+        <div v-if="profile?.role === 'teacher'" class="classroom-actions absolute top-2.5 right-2.5 z-10 flex gap-1.5 transition-opacity">
           <button
             type="button"
             :aria-label="`แก้ไขห้องเรียน ${room.name}`"
@@ -280,7 +280,7 @@ async function handleDeleteConfirm() {
             @mouseleave="hoveredEditId = null"
             @focus="hoveredEditId = room.id"
             @blur="hoveredEditId = null"
-            class="w-10 h-10 rounded-full border-2 border-dark flex items-center justify-center shadow-offset-xs md:opacity-0 md:translate-x-3 md:group-hover:transition-all md:group-hover:duration-200 md:group-hover:opacity-100 md:group-hover:translate-x-0 md:focus-visible:opacity-100 md:focus-visible:translate-x-0 transition"
+            class="w-11 h-11 lg:w-10 lg:h-10 rounded-full border-2 border-dark flex items-center justify-center shadow-offset-xs transition"
             :class="hoveredEditId === room.id ? 'bg-purple text-dark scale-105' : 'bg-white/90 text-dark'"
           >
             <Pencil
@@ -300,7 +300,7 @@ async function handleDeleteConfirm() {
             @mouseleave="hoveredDeleteId = null"
             @focus="hoveredDeleteId = room.id"
             @blur="hoveredDeleteId = null"
-            class="w-10 h-10 rounded-full border-2 border-dark flex items-center justify-center shadow-offset-xs md:opacity-0 md:translate-x-3 md:group-hover:transition-all md:group-hover:duration-200 md:group-hover:opacity-100 md:group-hover:translate-x-0 md:focus-visible:opacity-100 md:focus-visible:translate-x-0 transition"
+            class="w-11 h-11 lg:w-10 lg:h-10 rounded-full border-2 border-dark flex items-center justify-center shadow-offset-xs transition"
             :class="hoveredDeleteId === room.id ? 'bg-danger text-white scale-105' : 'bg-white/90 text-danger-text'"
           >
             <Trash2 :size="15" :stroke-width="2.5" />
@@ -323,7 +323,7 @@ async function handleDeleteConfirm() {
       </button>
     </div>
 
-    <p v-if="filteredClassrooms.length === 0" class="text-center text-gray text-[14px] mt-4">
+    <p v-if="filteredClassrooms.length === 0" class="text-center text-gray text-[14px] mt-4 [overflow-wrap:anywhere]">
       {{
         searchQuery.trim()
           ? `ไม่พบห้องเรียนที่ตรงกับ "${searchQuery.trim()}" — ลองค้นหาด้วยชื่อวิชา ระดับชั้น หรือชื่อครู`
@@ -351,3 +351,12 @@ async function handleDeleteConfirm() {
     />
   </template>
 </template>
+
+<style scoped>
+@media (min-width: 768px) and (hover: hover) and (pointer: fine) {
+  .group:not(:hover):not(:focus-within) .classroom-actions {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+</style>

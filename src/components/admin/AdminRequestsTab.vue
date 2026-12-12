@@ -81,7 +81,7 @@ onMounted(load)
       <button
         type="button"
         @click="load"
-        class="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
+        class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
       >
         <RefreshCw :size="14" :stroke-width="2.5" aria-hidden="true" />
         ลองใหม่
@@ -98,7 +98,7 @@ onMounted(load)
         >
           <div class="w-10 h-10 rounded-full bg-dark/10 shrink-0"></div>
           <div class="flex-1 min-w-0 flex flex-col gap-2">
-            <div class="h-4 w-40 bg-dark/10 rounded"></div>
+            <div class="h-4 w-40 max-w-full bg-dark/10 rounded"></div>
             <div class="h-3 w-56 max-w-full bg-dark/10 rounded"></div>
           </div>
           <div class="hidden sm:flex gap-2">
@@ -127,8 +127,8 @@ onMounted(load)
           </div>
 
           <div class="flex-1 min-w-0">
-            <p class="font-semibold text-[14px] text-dark truncate">{{ fullName(u) }}</p>
-            <p class="text-[12px] text-gray truncate tabular-nums">
+            <p class="font-semibold text-[14px] text-dark [overflow-wrap:anywhere]">{{ fullName(u) }}</p>
+            <p class="text-[12px] text-gray [overflow-wrap:anywhere] tabular-nums">
               {{ u.email }} · ขอเมื่อ {{ u.teacher_requested_at ? fmtDateTime(u.teacher_requested_at) : '-' }}
             </p>
           </div>
@@ -138,7 +138,7 @@ onMounted(load)
           <button
             type="button"
             @click="ask(u, false)"
-            class="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border-2 border-dark bg-white text-danger-text text-[13px] font-bold hover:bg-red-50 active:translate-y-0.5 transition"
+            class="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2 sm:px-4 py-2 rounded-xl border-2 border-dark bg-white text-danger-text text-[13px] font-bold hover:bg-red-50 active:translate-y-0.5 transition"
           >
             <X :size="15" :stroke-width="3" aria-hidden="true" />
             ปฏิเสธ
@@ -146,7 +146,7 @@ onMounted(load)
           <button
             type="button"
             @click="ask(u, true)"
-            class="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl border-2 border-dark bg-green-dark text-white text-[13px] font-bold shadow-offset-xs hover:bg-green-800 hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition"
+            class="min-h-[44px] flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 px-2 sm:px-4 py-2 rounded-xl border-2 border-dark bg-green-dark text-white text-[13px] font-bold shadow-offset-xs hover:bg-green-800 hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none transition"
           >
             <Check :size="15" :stroke-width="3" aria-hidden="true" />
             อนุมัติ

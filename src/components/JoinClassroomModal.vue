@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../composables/useAuth'
+import BaseModal from './BaseModal.vue'
 
 const emit = defineEmits(['close', 'joined'])
 const { profile } = useAuth()
@@ -60,29 +61,29 @@ async function handleJoin() {
 </script>
 
 <template>
-    <div class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-6" @click.self="emit('close')">
-        <div class="bg-white border-3 border-dark rounded-2xl shadow-offset max-w-[420px] w-full p-7">
-            <h2 class="font-mali font-bold text-xl mb-4">เข้าร่วมห้องเรียน</h2>
-
-            <p v-if="errorMsg"
-                class="text-danger text-[13px] mb-3 bg-red-50 border-2 border-danger rounded-lg py-2 px-3">
+    <BaseModal title="เข้าร่วมห้องเรียน" max-width="max-w-[420px]" @close="emit('close')">
+        <form id="join-classroom-form" @submit.prevent="handleJoin">
+            <p v-if="errorMsg" role="alert"
+                class="text-danger-text text-[13px] mb-3 bg-red-50 border-2 border-danger rounded-lg py-2 px-3">
                 {{ errorMsg }}
             </p>
 
-            <label class="text-[13px] font-semibold">รหัสห้องเรียน</label>
-            <input v-model="code" type="text" placeholder="เช่น A3F9K2" maxlength="6"
-                class="w-full mt-1 px-3 py-2.5 rounded-lg border-2 border-dark text-[14px] uppercase tracking-widest font-mono mb-5" />
+            <label for="join-classroom-code" class="text-[13px] font-semibold">รหัสห้องเรียน</label>
+            <input id="join-classroom-code" v-model="code" type="text" placeholder="เช่น A3F9K2" maxlength="6"
+                class="w-full mt-1 px-3 py-2.5 rounded-lg border-2 border-dark text-base sm:text-[14px] uppercase tracking-widest font-mono" />
+        </form>
 
+        <template #footer="{ close }">
             <div class="flex gap-3">
-                <button type="button" @click="emit('close')"
-                    class="flex-1 px-5 py-2.5 rounded-[10px] border-2 border-dark bg-white font-semibold shadow-offset-sm hover:-translate-y-0.5 transition">
+                <button type="button" @click="close"
+                    class="flex-1 min-h-11 px-2 sm:px-5 py-2.5 rounded-[10px] border-2 border-dark bg-white font-semibold shadow-offset-sm hover:-translate-y-0.5 transition">
                     ยกเลิก
                 </button>
-                <button type="button" @click="handleJoin" :disabled="loading"
-                    class="flex-1 px-5 py-2.5 rounded-[10px] border-2 border-dark bg-orange text-dark font-semibold shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-40">
+                <button type="submit" form="join-classroom-form" :disabled="loading"
+                    class="flex-1 min-h-11 px-2 sm:px-5 py-2.5 rounded-[10px] border-2 border-dark bg-orange text-dark font-semibold shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-40">
                     {{ loading ? 'กำลังเข้าร่วม...' : 'เข้าร่วม' }}
                 </button>
             </div>
-        </div>
-    </div>
+        </template>
+    </BaseModal>
 </template>

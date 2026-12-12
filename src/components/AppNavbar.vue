@@ -76,14 +76,14 @@ function goToSettings() {
 
 <template>
   <header class="sticky top-0 z-30 bg-nav border-b-4 border-purple h-[var(--navbar-height)] box-border transition-colors duration-200">
-    <div class="h-full flex items-center gap-1.5 sm:gap-3 md:gap-4 px-2.5 sm:px-4 md:px-6">
+    <div class="h-full flex items-center gap-1 sm:gap-3 md:gap-4 px-2 sm:px-4 md:px-6">
       <!-- Mobile back button when inside nested pages -->
       <router-link
         v-if="previousCrumb"
         :to="previousCrumb.to"
         :aria-label="`กลับไป${previousCrumb.label}`"
         :title="`กลับไป${previousCrumb.label}`"
-        class="md:hidden w-11 h-11 -ml-1 rounded-xl flex items-center justify-center text-white hover:bg-white/10 transition shrink-0"
+        class="lg:hidden w-11 h-11 -ml-1 rounded-xl flex items-center justify-center text-white hover:bg-white/10 transition shrink-0"
       >
         <ArrowLeft :size="20" :stroke-width="2.5" />
       </router-link>
@@ -92,15 +92,17 @@ function goToSettings() {
       <router-link
         :to="homeRoute"
         aria-label="หน้าหลัก ห้องเรียนของฉัน"
-        class="flex items-center gap-2 md:gap-2.5 min-w-0 rounded-xl py-1 pr-1.5 hover:opacity-95 transition shrink-0"
+        class="flex items-center gap-2 md:gap-2.5 min-w-0 rounded-xl py-1 sm:pr-1.5 hover:opacity-95 transition"
+        :class="previousCrumb && 'shrink-0'"
       >
         <img
           src="/img/logo.png"
+          :class="!previousCrumb && 'hidden min-[400px]:block'"
           class="w-9 h-9 md:w-11 md:h-11 object-cover rounded-lg shrink-0 hover:scale-105 transition-transform duration-200"
           alt=""
         />
         <span
-          class="font-mali font-bold text-sm sm:text-base md:text-lg text-white whitespace-nowrap"
+          class="font-mali font-bold text-sm sm:text-base md:text-lg text-white truncate"
           :class="previousCrumb ? 'hidden sm:inline' : 'inline'"
         >
           ห้องเรียนของฉัน
@@ -110,24 +112,27 @@ function goToSettings() {
       <!-- Mobile current page title when deep-linked -->
       <span
         v-if="previousCrumb && currentCrumb?.label"
-        class="sm:hidden text-[13px] font-semibold text-purple-light truncate min-w-0"
+        :title="currentCrumb.label"
+        class="lg:hidden text-[13px] font-semibold text-purple-light truncate min-w-0"
       >
         {{ currentCrumb.label }}
       </span>
 
       <!-- Desktop Breadcrumb -->
-      <nav aria-label="Breadcrumb" class="hidden md:flex items-center gap-1.5 ml-2 min-w-0">
+      <nav aria-label="Breadcrumb" class="hidden lg:flex items-center gap-1.5 ml-2 min-w-0">
         <template v-for="(crumb, i) in breadcrumb" :key="i">
           <router-link
             v-if="crumb.to"
             :to="crumb.to"
-            class="px-3 py-1.5 rounded-lg text-[13px] lg:text-[14px] text-gray-300 font-semibold hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap"
+            :title="crumb.label"
+            class="px-3 py-1.5 rounded-lg text-[13px] lg:text-[14px] text-gray-300 font-semibold hover:bg-white/10 hover:text-white transition-colors truncate"
           >
             {{ crumb.label }}
           </router-link>
           <span
             v-else
             aria-current="page"
+            :title="crumb.label"
             class="px-3 py-1.5 rounded-lg text-[13px] lg:text-[14px] bg-purple text-dark font-semibold truncate max-w-[180px] lg:max-w-[240px]"
           >
             {{ crumb.label }}
@@ -172,7 +177,7 @@ function goToSettings() {
       </div>
 
       <!-- Action cluster -->
-      <div class="flex items-center gap-0.5 sm:gap-1.5 shrink-0">
+      <div class="flex items-center sm:gap-1.5 shrink-0">
         <!-- Mobile / Tablet Search Toggle (< lg) -->
         <button
           v-if="showSearch"

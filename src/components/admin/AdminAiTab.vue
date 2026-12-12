@@ -182,7 +182,7 @@ function onHourKeydown(event, h) {
       <button
         type="button"
         @click="loadAll"
-        class="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
+        class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
       >
         <RefreshCw :size="14" :stroke-width="2.5" aria-hidden="true" />
         ลองใหม่
@@ -198,7 +198,7 @@ function onHourKeydown(event, h) {
       <button
         type="button"
         @click="loadAll"
-        class="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
+        class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
       >
         <RefreshCw :size="14" :stroke-width="2.5" aria-hidden="true" />
         ลองใหม่
@@ -251,7 +251,7 @@ function onHourKeydown(event, h) {
             ></div>
           </div>
 
-          <dl class="grid grid-cols-2 gap-3">
+          <dl class="grid grid-cols-1 min-[400px]:grid-cols-2 gap-3 [overflow-wrap:anywhere]">
             <div class="rounded-xl border-2 border-dark px-3 py-2.5">
               <dt class="flex items-center gap-2 text-[12px] text-gray">
                 <span class="w-3 h-3 rounded-md border-2 border-dark bg-purple" aria-hidden="true"></span>
@@ -328,7 +328,7 @@ function onHourKeydown(event, h) {
           <div
             role="group"
             aria-label="กราฟจำนวนการเรียกใช้ AI แยกตามชั่วโมง 00:00 ถึง 23:00"
-            class="grid gap-[3px] h-[156px] border-b-2 border-dark pt-2"
+            class="grid gap-px sm:gap-[3px] h-[156px] border-b-2 border-dark pt-2"
             style="grid-template-columns: repeat(24, minmax(0, 1fr));"
           >
             <button
@@ -368,7 +368,7 @@ function onHourKeydown(event, h) {
             </button>
           </div>
 
-          <!-- แกน X ใช้ 24 คอลัมน์เดียวกัน (span 3 ต่อป้าย) เพื่อให้ 21:00 ตรงกับแท่งชั่วโมงที่ 21 พอดี -->
+          <!-- เว้นป้ายทุก 6 ชั่วโมงบนมือถือ และทุก 3 ชั่วโมงเมื่อมีพื้นที่พอ -->
           <div
             class="grid text-[11px] font-mono text-gray tabular-nums"
             style="grid-template-columns: repeat(24, minmax(0, 1fr));"
@@ -377,8 +377,8 @@ function onHourKeydown(event, h) {
             <span
               v-for="h in [0, 3, 6, 9, 12, 15, 18, 21]"
               :key="h"
-              class="text-left"
-              style="grid-column: span 3 / span 3;"
+              class="sm:col-span-3"
+              :class="h % 6 === 0 ? 'col-span-6' : 'hidden sm:block'"
             >
               {{ hourText(h) }}
             </span>
@@ -387,10 +387,30 @@ function onHourKeydown(event, h) {
           <div
             v-if="activeHour"
             aria-live="polite"
-            class="px-3.5 py-2.5 rounded-xl border-2 border-dark bg-gray-light text-[13px] text-dark flex flex-wrap items-center justify-between gap-2 tabular-nums"
+            class="px-2 sm:px-3.5 py-2.5 rounded-xl border-2 border-dark bg-gray-light text-[13px] text-dark flex flex-wrap items-center justify-between gap-2 tabular-nums"
           >
-            <span class="font-semibold">ช่วง {{ hourRangeText(activeHour.hour) }} น.</span>
-            <span class="flex items-center gap-3">
+            <span class="w-full sm:w-auto flex items-center justify-between gap-1 font-semibold text-center">
+              <button
+                type="button"
+                class="sm:hidden w-11 h-11 shrink-0 flex items-center justify-center rounded-lg border-2 border-dark bg-white disabled:opacity-40"
+                :disabled="activeHour.hour === 0"
+                aria-label="ชั่วโมงก่อนหน้า"
+                @click="pickedHour = activeHour.hour - 1"
+              >
+                <ChevronLeft :size="16" aria-hidden="true" />
+              </button>
+              ช่วง {{ hourRangeText(activeHour.hour) }} น.
+              <button
+                type="button"
+                class="sm:hidden w-11 h-11 shrink-0 flex items-center justify-center rounded-lg border-2 border-dark bg-white disabled:opacity-40"
+                :disabled="activeHour.hour === 23"
+                aria-label="ชั่วโมงถัดไป"
+                @click="pickedHour = activeHour.hour + 1"
+              >
+                <ChevronRight :size="16" aria-hidden="true" />
+              </button>
+            </span>
+            <span class="flex flex-wrap items-center gap-x-3 gap-y-1">
               <span><strong class="font-mono">{{ fmt(activeHour.calls) }}</strong> ครั้ง</span>
               <span><strong class="font-mono">{{ fmt(activeHour.tokens) }}</strong> token</span>
             </span>
@@ -438,7 +458,7 @@ function onHourKeydown(event, h) {
           เลื่อนซ้าย-ขวาเพื่อดูคอลัมน์ทั้งหมด
         </p>
         <div class="overflow-x-auto -mx-1 px-1">
-          <table class="w-full min-w-[520px] text-[13px]">
+          <table class="w-full min-w-[520px] text-[13px] [overflow-wrap:anywhere]">
             <thead>
               <tr>
                 <th scope="col" :class="th">ผู้ใช้</th>
@@ -490,14 +510,14 @@ function onHourKeydown(event, h) {
             type="text"
             placeholder="ค้นหาห้องเรียน / ครู..."
             aria-label="ค้นหาการใช้ AI ตามห้องเรียน"
-            class="w-full min-h-[44px] pl-9 pr-10 py-2 rounded-lg border-2 border-dark bg-white text-[13.5px] text-dark placeholder:text-gray focus:bg-gray-light transition"
+            class="w-full min-h-[44px] pl-9 pr-11 py-2 rounded-lg border-2 border-dark bg-white text-[13.5px] text-dark placeholder:text-gray focus:bg-gray-light transition"
           />
           <button
             v-if="roomSearch"
             type="button"
             @click="roomSearch = ''"
             aria-label="ล้างคำค้นหา"
-            class="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-dark hover:bg-orange transition"
+            class="absolute right-0 top-0 w-11 h-full rounded-lg flex items-center justify-center text-dark hover:bg-orange transition"
           >
             <X :size="14" :stroke-width="3" aria-hidden="true" />
           </button>
@@ -524,12 +544,12 @@ function onHourKeydown(event, h) {
       </p>
 
       <template v-else>
-        <p class="sm:hidden text-[11.5px] text-gray">
+        <p class="md:hidden text-[11.5px] text-gray">
           เลื่อนซ้าย-ขวาเพื่อดูคอลัมน์ทั้งหมด
         </p>
 
         <div class="overflow-x-auto -mx-1 px-1">
-          <table class="w-full min-w-[640px] text-[13px]">
+          <table class="w-full min-w-[640px] text-[13px] [overflow-wrap:anywhere]">
             <thead>
               <tr>
                 <th scope="col" :class="th">ห้องเรียน</th>

@@ -136,7 +136,7 @@ const urgencyClass = (a) => {
         <div class="grid grid-cols-2 sm:grid-cols-1 gap-4">
           <button
             type="button"
-            class="bg-white border-3 border-dark rounded-2xl px-4 py-3 flex items-center gap-3 text-left
+            class="bg-white border-3 border-dark rounded-2xl px-2.5 sm:px-4 py-3 flex items-center gap-2 sm:gap-3 text-left
                    shadow-offset hover:-translate-y-1 hover:shadow-offset-lg transition"
             @click="emit('go-tab', 'assignments')"
           >
@@ -152,7 +152,7 @@ const urgencyClass = (a) => {
 
           <button
             type="button"
-            class="bg-white border-3 border-dark rounded-2xl px-4 py-3 flex items-center gap-3 text-left
+            class="bg-white border-3 border-dark rounded-2xl px-2.5 sm:px-4 py-3 flex items-center gap-2 sm:gap-3 text-left
                    shadow-offset hover:-translate-y-1 hover:shadow-offset-lg transition"
             @click="emit('go-tab', 'members')"
           >
@@ -221,7 +221,7 @@ const urgencyClass = (a) => {
               <li v-for="a in pagedOverdue" :key="`${a.kind}-${a.id}`">
                 <router-link
                   :to="linkFor(a)"
-                  class="group flex items-center gap-3 border-3 border-dark rounded-2xl px-3.5 py-3
+                  class="group grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex items-center gap-x-3 gap-y-2 border-3 border-dark rounded-2xl px-3.5 py-3
                          shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
                   :class="urgencyClass(a).card"
                 >
@@ -234,26 +234,26 @@ const urgencyClass = (a) => {
                   </div>
 
                   <div class="min-w-0 flex-1">
-                    <p class="font-semibold text-[14px] text-dark truncate">{{ a.title }}</p>
-                    <p class="text-[12px] text-dark/70 mt-0.5 truncate">กำหนดส่ง {{ a.due_date }}</p>
+                    <p class="font-semibold text-[14px] text-dark line-clamp-2 [overflow-wrap:anywhere]">{{ a.title }}</p>
+                    <p class="text-[12px] text-dark/70 mt-0.5">กำหนดส่ง {{ a.due_date }}</p>
                   </div>
 
-                  <span class="shrink-0 inline-flex items-center gap-1 border-2 border-dark rounded-xl px-2 py-1 text-[11px] font-mono font-bold whitespace-nowrap"
+                  <span class="col-start-2 row-start-2 justify-self-start shrink-0 inline-flex items-center gap-1 border-2 border-dark rounded-xl px-2 py-1 text-[11px] font-mono font-bold whitespace-nowrap"
                     :class="urgencyClass(a).chip">
                     {{ timeText(a) }}
                   </span>
-                  <ChevronRight :size="18" :stroke-width="2.5" class="shrink-0 text-dark group-hover:translate-x-0.5 transition" />
+                  <ChevronRight :size="18" :stroke-width="2.5" class="col-start-3 row-start-1 shrink-0 text-dark group-hover:translate-x-0.5 transition" />
                 </router-link>
               </li>
             </ul>
 
             <!-- เปลี่ยนหน้า: เลยกำหนด -->
-            <div v-if="overdueTotalPages > 1" class="mt-4 flex items-center justify-center gap-2">
+            <div v-if="overdueTotalPages > 1" class="mt-4 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 aria-label="หน้าก่อนหน้า (งานเลยกำหนด)"
                 :disabled="overduePage === 1"
-                class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                class="w-11 h-11 sm:w-10 sm:h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
                        hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition"
                 @click="overduePage--"
               >
@@ -265,7 +265,7 @@ const urgencyClass = (a) => {
                 :key="p"
                 type="button"
                 :aria-current="p === overduePage ? 'page' : undefined"
-                class="min-w-[40px] h-10 px-2 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition"
+                class="min-w-11 h-11 sm:min-w-10 sm:h-10 px-2 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition"
                 :class="p === overduePage
                   ? 'bg-orange text-dark shadow-offset-xs'
                   : 'bg-white text-dark hover:bg-gray-light hover:-translate-y-0.5'"
@@ -278,7 +278,7 @@ const urgencyClass = (a) => {
                 type="button"
                 aria-label="หน้าถัดไป (งานเลยกำหนด)"
                 :disabled="overduePage === overdueTotalPages"
-                class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                class="w-11 h-11 sm:w-10 sm:h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
                        hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition"
                 @click="overduePage++"
               >
@@ -311,7 +311,7 @@ const urgencyClass = (a) => {
               <li v-for="a in pagedUpcoming" :key="`${a.kind}-${a.id}`">
                 <router-link
                   :to="linkFor(a)"
-                  class="group flex items-center gap-3 border-3 border-dark rounded-2xl px-3.5 py-3
+                  class="group grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex items-center gap-x-3 gap-y-2 border-3 border-dark rounded-2xl px-3.5 py-3
                          shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
                   :class="urgencyClass(a).card"
                 >
@@ -324,26 +324,26 @@ const urgencyClass = (a) => {
                   </div>
 
                   <div class="min-w-0 flex-1">
-                    <p class="font-semibold text-[14px] text-dark truncate">{{ a.title }}</p>
-                    <p class="text-[12px] text-gray mt-0.5 truncate">กำหนดส่ง {{ a.due_date }}</p>
+                    <p class="font-semibold text-[14px] text-dark line-clamp-2 [overflow-wrap:anywhere]">{{ a.title }}</p>
+                    <p class="text-[12px] text-gray mt-0.5">กำหนดส่ง {{ a.due_date }}</p>
                   </div>
 
-                  <span class="shrink-0 inline-flex items-center gap-1 border-2 border-dark rounded-xl px-2 py-1 text-[11px] font-mono font-bold whitespace-nowrap"
+                  <span class="col-start-2 row-start-2 justify-self-start shrink-0 inline-flex items-center gap-1 border-2 border-dark rounded-xl px-2 py-1 text-[11px] font-mono font-bold whitespace-nowrap"
                     :class="urgencyClass(a).chip">
                     {{ timeText(a) }}
                   </span>
-                  <ChevronRight :size="18" :stroke-width="2.5" class="shrink-0 text-dark group-hover:translate-x-0.5 transition" />
+                  <ChevronRight :size="18" :stroke-width="2.5" class="col-start-3 row-start-1 shrink-0 text-dark group-hover:translate-x-0.5 transition" />
                 </router-link>
               </li>
             </ul>
 
             <!-- เปลี่ยนหน้า: ใกล้กำหนดส่ง -->
-            <div v-if="upcomingTotalPages > 1" class="mt-4 flex items-center justify-center gap-2">
+            <div v-if="upcomingTotalPages > 1" class="mt-4 flex flex-wrap items-center justify-center gap-2">
               <button
                 type="button"
                 aria-label="หน้าก่อนหน้า (งานใกล้กำหนดส่ง)"
                 :disabled="upcomingPage === 1"
-                class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                class="w-11 h-11 sm:w-10 sm:h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
                        hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition"
                 @click="upcomingPage--"
               >
@@ -355,7 +355,7 @@ const urgencyClass = (a) => {
                 :key="p"
                 type="button"
                 :aria-current="p === upcomingPage ? 'page' : undefined"
-                class="min-w-[40px] h-10 px-2 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition"
+                class="min-w-11 h-11 sm:min-w-10 sm:h-10 px-2 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition"
                 :class="p === upcomingPage
                   ? 'bg-orange text-dark shadow-offset-xs'
                   : 'bg-white text-dark hover:bg-gray-light hover:-translate-y-0.5'"
@@ -368,7 +368,7 @@ const urgencyClass = (a) => {
                 type="button"
                 aria-label="หน้าถัดไป (งานใกล้กำหนดส่ง)"
                 :disabled="upcomingPage === upcomingTotalPages"
-                class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                class="w-11 h-11 sm:w-10 sm:h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
                        hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition"
                 @click="upcomingPage++"
               >

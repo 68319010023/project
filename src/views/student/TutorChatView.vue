@@ -33,15 +33,15 @@ watch(classroomId, loadData)
 </script>
 
 <template>
-  <div class="bg-gray-light min-h-screen font-mitr">
+  <div class="bg-gray-light h-dvh flex flex-col [&>header]:shrink-0 font-mitr">
     <AppNavbar :show-search="false" :breadcrumb="[
       { label: 'หน้ารวมห้องเรียน', to: '/student' },
-      { label: classroom?.name ?? '...', to: `/classroom/${classroomId}` },
+      { label: classroom?.name ?? '...', to: { name: 'classroom-detail', params: { id: classroomId }, query: { tab: 'tutor' } } },
       { label: 'AI ติวเตอร์' },
     ]" />
 
     <!-- หัวห้องเรียนแบบกะทัดรัด -->
-    <div class="relative overflow-hidden border-b-3 border-dark px-4 sm:px-6 py-3.5"
+    <div class="relative shrink-0 overflow-hidden border-b-3 border-dark px-3 sm:px-6 py-2 sm:py-3.5 [@media(max-height:420px)]:hidden"
       :style="{ background: `linear-gradient(135deg, ${roomColor.from} 0%, ${roomColor.to} 100%)` }">
       <div class="absolute inset-0 pointer-events-none opacity-[0.12]"
         style="background-image: radial-gradient(#1a1a1a 1.5px, transparent 1.5px); background-size: 18px 18px;" />
@@ -60,7 +60,7 @@ watch(classroomId, loadData)
         </div>
 
         <router-link :to="{ name: 'classroom-detail', params: { id: classroomId }, query: { tab: 'tutor' } }"
-          class="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-full border-2 border-dark bg-white text-[12.5px] font-bold text-dark shrink-0
+          class="inline-flex items-center gap-1.5 h-11 sm:h-9 px-3.5 rounded-full border-2 border-dark bg-white text-[12.5px] font-bold text-dark shrink-0
                  shadow-offset-sm hover:-translate-y-0.5 transition">
           <ArrowLeft :size="14" :stroke-width="3" />
           กลับห้องเรียน
@@ -69,8 +69,8 @@ watch(classroomId, loadData)
     </div>
 
     <!-- Skeleton loading -->
-    <div v-if="loading" class="max-w-[960px] mx-auto px-3 sm:px-6 py-4 animate-pulse">
-      <div class="h-[calc(100dvh-var(--navbar-height)-120px)] min-h-[420px] bg-white border-3 border-dark rounded-2xl flex flex-col overflow-hidden">
+    <div v-if="loading" class="flex-1 min-h-0 w-full max-w-[960px] mx-auto px-3 sm:px-6 py-4 animate-pulse">
+      <div class="h-full bg-white border-3 border-dark rounded-2xl flex flex-col overflow-hidden">
         <div class="h-16 bg-purple-light/40 border-b-3 border-dark" />
         <div class="flex-1 p-6 space-y-4">
           <div class="h-12 w-2/3 bg-gray-100 rounded-2xl" />

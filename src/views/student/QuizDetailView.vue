@@ -434,7 +434,7 @@ onBeforeUnmount(() => {
 
         <div class="max-w-[800px] mx-auto relative">
           <router-link :to="{ name: 'classroom-detail', params: { id: classroomId }, query: { tab: 'assignments' } }"
-            class="inline-flex items-center gap-1.5 mb-4 h-9 px-3.5 rounded-full border-2 border-dark bg-white text-[12.5px] font-bold text-dark
+            class="inline-flex items-center gap-1.5 mb-4 h-11 sm:h-9 px-3.5 rounded-full border-2 border-dark bg-white text-[12.5px] font-bold text-dark
                    shadow-offset-sm hover:-translate-y-0.5 transition">
             <ArrowLeft :size="14" :stroke-width="3" />
             กลับห้องเรียน
@@ -450,8 +450,8 @@ onBeforeUnmount(() => {
 
           <div class="mt-3 flex flex-wrap items-center gap-2.5">
             <span v-if="teacherName"
-              class="inline-flex items-center gap-2 border-2 border-dark rounded-full pl-1 pr-3 py-1 bg-white/85 text-[12px] sm:text-[13px] font-semibold text-dark">
-              <span class="w-6 h-6 rounded-full border-2 border-dark overflow-hidden bg-purple-light flex items-center justify-center
+              class="inline-flex max-w-full [overflow-wrap:anywhere] items-center gap-2 border-2 border-dark rounded-full pl-1 pr-3 py-1 bg-white/85 text-[12px] sm:text-[13px] font-semibold text-dark">
+              <span class="w-6 h-6 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-purple-light flex items-center justify-center
                            text-[10px] font-bold font-mali">
                 <img v-if="teacherProfile?.img" :src="teacherProfile.img" class="w-full h-full object-cover" alt="" />
                 <span v-else>{{ teacherInitials }}</span>
@@ -493,7 +493,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <main class="max-w-[800px] mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
+      <main class="[overflow-wrap:anywhere] max-w-[800px] mx-auto px-4 sm:px-6 py-6 sm:py-8 flex flex-col gap-6">
         <!-- แบนเนอร์แจ้งเตือนเมื่อเลยกำหนดส่ง (ล็อกตั้งแต่ต้น ไม่ให้นักเรียนเสียเวลาทำฟรี) -->
         <div v-if="isOverdueLocked" role="alert"
           class="bg-red-50 border-3 border-danger rounded-2xl shadow-offset-sm p-5 flex items-start gap-3.5">
@@ -581,10 +581,10 @@ onBeforeUnmount(() => {
             </template>
           </div>
           <div
-            class="sticky top-[calc(var(--navbar-height)+12px)] z-10 bg-white border-3 border-dark rounded-2xl shadow-offset-sm px-4 py-3">
+            class="sticky top-[calc(var(--navbar-height)+12px)] z-10 bg-white border-3 border-dark rounded-2xl shadow-offset-sm px-3 py-2 sm:px-4 sm:py-3">
             <div class="flex items-center justify-between gap-2 flex-wrap text-[13px] mb-2">
               <span class="font-semibold text-dark">ตอบแล้ว</span>
-              <div class="flex items-center gap-2 ml-auto">
+              <div class="flex flex-wrap items-center justify-end gap-2 ml-auto">
                 <span v-if="remainingSeconds !== null"
                   class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border-2 border-dark font-mono text-[12px] font-bold tabular-nums transition"
                   :class="remainingSeconds <= 60
@@ -595,7 +595,7 @@ onBeforeUnmount(() => {
                   <Timer :size="13" :stroke-width="2.5" />
                   เหลือ {{ formatCountdown(remainingSeconds) }}
                 </span>
-                <span class="font-mono font-bold text-dark tabular-nums">{{ answeredCount }}/{{ totalQuestions }} ข้อ ({{ progressPercent }}%)</span>
+                <span class="font-mono font-bold text-dark tabular-nums">{{ answeredCount }}/{{ totalQuestions }} ข้อ<span class="hidden sm:inline"> ({{ progressPercent }}%)</span></span>
               </div>
             </div>
             <div class="h-3 border-2 border-dark rounded-full bg-white overflow-hidden"
@@ -610,7 +610,7 @@ onBeforeUnmount(() => {
             <div class="flex flex-wrap gap-2">
               <button v-for="(q, i) in displayQuestions" :key="q.id" type="button" @click="goToQuestion(i)"
                 :title="isAnswered(q) ? `ข้อ ${i + 1} ตอบแล้ว` : `ข้อ ${i + 1} ยังไม่ตอบ`"
-                class="w-10 h-10 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition hover:-translate-y-0.5"
+                class="w-11 h-11 sm:w-10 sm:h-10 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition hover:-translate-y-0.5"
                 :class="[
                   isAnswered(q) ? 'bg-[#c8e6c9]' : 'bg-[#ffd699]',
                   isOnCurrentPage(i) ? 'ring-2 ring-purple-dark ring-offset-1' : '',
@@ -628,7 +628,7 @@ onBeforeUnmount(() => {
         <!-- ============================================================ -->
         <!-- รายการคำถาม (หน้าละ 5 ข้อ) -->
         <!-- ============================================================ -->
-        <div ref="questionsTop" class="scroll-mt-[calc(var(--navbar-height)+96px)] flex flex-col gap-6">
+        <div ref="questionsTop" class="scroll-mt-24 flex flex-col gap-6">
           <div v-if="quizQuestionsLoading" class="flex flex-col gap-4 animate-pulse">
             <div v-for="n in 2" :key="n" class="h-[180px] bg-white border-3 border-dark rounded-2xl p-6 space-y-3">
               <div class="h-5 w-3/4 bg-gray-200 rounded" />
@@ -645,9 +645,9 @@ onBeforeUnmount(() => {
           <template v-else>
             <!-- ---------- โหมดทำข้อสอบ (ปิดการโต้ตอบถ้าเลยกำหนดส่ง) ---------- -->
             <template v-if="!hasSubmitted">
-              <fieldset :disabled="answersLocked" class="flex flex-col gap-6" :class="answersLocked ? 'opacity-60' : ''">
+              <fieldset :disabled="answersLocked" class="min-w-0 flex flex-col gap-6" :class="answersLocked ? 'opacity-60' : ''">
                 <div v-for="(q, i) in pagedQuestions" :key="q.id" :id="`q-${q.id}`"
-                  class="scroll-mt-[calc(var(--navbar-height)+96px)] bg-white border-3 border-dark rounded-2xl shadow-offset p-5 sm:p-6 flex flex-col gap-4">
+                  class="scroll-mt-24 bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-6 flex flex-col gap-4">
                   <div class="flex items-start gap-3">
                     <span
                       class="w-10 h-10 shrink-0 rounded-full border-3 border-dark flex items-center justify-center font-mali font-bold text-[16px] tabular-nums transition"
@@ -656,7 +656,7 @@ onBeforeUnmount(() => {
                     </span>
 
                     <div class="flex-1 min-w-0">
-                      <div class="flex items-center gap-2 mb-1.5">
+                      <div class="flex flex-wrap items-center gap-2 mb-1.5">
                         <span
                           class="border-2 border-dark rounded-2xl px-2.5 py-0.5 font-mono text-[11px] font-bold text-dark"
                           :class="q.type === 'essay' ? 'bg-orange' : 'bg-purple-light'">
@@ -709,7 +709,7 @@ onBeforeUnmount(() => {
                           <button v-if="choiceContent(c.raw).imagePath && imageSrc(choiceContent(c.raw).imagePath)"
                             type="button" @click.prevent.stop="lightboxSrc = imageSrc(choiceContent(c.raw).imagePath)"
                             title="ขยายรูปตัวเลือก" aria-label="ขยายรูปตัวเลือก"
-                            class="ml-auto shrink-0 w-7 h-7 rounded-lg border-2 border-dark bg-white text-dark flex items-center justify-center hover:bg-orange/30 transition">
+                            class="ml-auto shrink-0 w-11 h-11 sm:w-7 sm:h-7 rounded-lg border-2 border-dark bg-white text-dark flex items-center justify-center hover:bg-orange/30 transition">
                             <ZoomIn :size="13" :stroke-width="2.5" />
                           </button>
                         </div>
@@ -761,7 +761,7 @@ onBeforeUnmount(() => {
                     </p>
                     <button v-if="questionContent(q).imagePath && imageSrc(questionContent(q).imagePath)"
                       type="button" @click="lightboxSrc = imageSrc(questionContent(q).imagePath)"
-                      class="mt-2 inline-block rounded-lg border-2 border-dark/40 bg-gray-light/40 p-1 hover:border-dark transition">
+                      class="mt-2 inline-block max-w-full rounded-lg border-2 border-dark/40 bg-gray-light/40 p-1 hover:border-dark transition">
                       <img :src="imageSrc(questionContent(q).imagePath)" :alt="`ภาพประกอบข้อที่ ${startIndex + i + 1}`"
                         class="max-h-40 max-w-full object-contain rounded bg-white" />
                     </button>
@@ -790,9 +790,9 @@ onBeforeUnmount(() => {
                     </p>
                     <button v-if="submittedMcAnswer(q).imagePath && imageSrc(submittedMcAnswer(q).imagePath)"
                       type="button" @click="lightboxSrc = imageSrc(submittedMcAnswer(q).imagePath)"
-                      class="self-start rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
+                      class="self-start max-w-full rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
                       <img :src="imageSrc(submittedMcAnswer(q).imagePath)" alt="รูปคำตอบของคุณ"
-                        class="max-h-28 max-w-[220px] object-contain rounded" />
+                        class="max-h-28 max-w-[min(100%,220px)] object-contain rounded" />
                     </button>
                   </div>
                 </template>
@@ -813,17 +813,17 @@ onBeforeUnmount(() => {
 
             <!-- เปลี่ยนหน้า -->
             <div v-if="totalPages > 1" class="flex flex-col items-center gap-2">
-              <div class="flex items-center justify-center gap-2">
+              <div class="flex flex-wrap max-w-full items-center justify-center gap-2">
                 <button type="button" aria-label="หน้าก่อนหน้า" :disabled="currentPage === 1"
                   @click="setPage(currentPage - 1)"
-                  class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                  class="w-11 h-11 sm:w-10 sm:h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
                          hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition">
                   <ChevronLeft :size="16" :stroke-width="3" />
                 </button>
 
                 <button v-for="p in totalPages" :key="p" type="button" @click="setPage(p)"
                   :aria-current="p === currentPage ? 'page' : undefined"
-                  class="min-w-[40px] h-10 px-2 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition"
+                  class="min-w-11 h-11 sm:min-w-10 sm:h-10 px-2 rounded-lg border-2 border-dark text-[13px] font-bold tabular-nums transition"
                   :class="p === currentPage
                     ? 'bg-orange text-dark shadow-offset-xs'
                     : 'bg-white text-dark hover:bg-gray-light hover:-translate-y-0.5'">
@@ -831,7 +831,7 @@ onBeforeUnmount(() => {
                 </button>
 
                 <button type="button" aria-label="หน้าถัดไป" :disabled="isLastPage" @click="setPage(currentPage + 1)"
-                  class="w-10 h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
+                  class="w-11 h-11 sm:w-10 sm:h-10 rounded-lg border-2 border-dark bg-white flex items-center justify-center
                          hover:bg-gray-light hover:-translate-y-0.5 disabled:opacity-40 disabled:pointer-events-none transition">
                   <ChevronRight :size="16" :stroke-width="3" />
                 </button>

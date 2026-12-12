@@ -52,7 +52,7 @@ function resetFilters() {
 </script>
 
 <template>
-  <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
+  <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8 [overflow-wrap:anywhere]">
     <div class="flex items-center justify-between gap-3 mb-4 flex-wrap">
       <h2 class="font-mali text-xl font-bold text-dark flex items-center gap-2">
         <ClipboardList :size="20" :stroke-width="2.5" />
@@ -65,10 +65,10 @@ function resetFilters() {
       <div v-if="allItems.length > 0" class="relative w-full sm:w-[240px]">
         <Search :size="15" :stroke-width="2.5" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray pointer-events-none" />
         <input v-model="searchQuery" type="text" placeholder="ค้นหาชื่องาน..." aria-label="ค้นหาชื่องาน"
-          class="w-full pl-9 pr-9 py-2 rounded-xl border-3 border-dark bg-white text-dark text-[13px]
+          class="w-full pl-9 pr-11 py-2 rounded-xl border-3 border-dark bg-white text-dark text-[13px]
                  placeholder-gray focus:outline-none focus:bg-purple-light/20 transition" />
         <button v-if="searchQuery" type="button" @click="searchQuery = ''" aria-label="ล้างคำค้นหา"
-          class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-dark hover:bg-orange transition">
+          class="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:right-2 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-dark hover:bg-orange transition">
           <X :size="13" :stroke-width="3" />
         </button>
       </div>
@@ -76,9 +76,9 @@ function resetFilters() {
 
     <!-- แถบกรองประเภท -->
     <div v-if="allItems.length > 0" class="flex flex-wrap items-center gap-2.5 mb-5">
-      <div class="inline-flex items-center gap-0.5 p-1 bg-white border-2 border-dark rounded-xl shadow-offset-xs">
+      <div class="inline-flex w-full sm:w-auto items-center gap-0.5 p-1 bg-white border-2 border-dark rounded-xl shadow-offset-xs">
         <button v-for="f in KIND_FILTERS" :key="f.id" type="button" @click="filterKind = f.id"
-          class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12.5px] font-bold transition"
+          class="inline-flex grow items-center justify-center gap-1.5 min-h-11 sm:min-h-0 px-2 sm:px-3 py-1.5 rounded-lg text-[12.5px] font-bold transition"
           :class="filterKind === f.id ? 'bg-dark text-white' : 'text-gray hover:bg-gray-light hover:text-dark'">
           <component :is="f.icon" v-if="f.icon" :size="13" :stroke-width="2.5" />
           {{ f.label }}
@@ -123,12 +123,12 @@ function resetFilters() {
             <ClipboardList :size="18" :stroke-width="2.5" class="text-dark" />
           </div>
           <div class="flex-1 min-w-0 flex flex-col sm:flex-row items-start justify-between gap-3 sm:gap-4">
-            <div class="min-w-0">
-              <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark break-words">{{ item.title }}</p>
+            <div class="min-w-0 max-w-full">
+              <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark">{{ item.title }}</p>
               <p v-if="item.description" class="text-[12.5px] sm:text-[13px] text-gray mt-1.5 line-clamp-1">
                 {{ item.description }}
               </p>
-              <div class="flex items-center gap-4 mt-2.5 flex-wrap">
+              <div class="flex items-center gap-x-4 gap-y-1 mt-2.5 flex-wrap">
                 <span v-if="item.due_date" class="inline-flex items-center gap-1.5 text-[11.5px] sm:text-[12px] text-gray font-mono">
                   <Calendar :size="13" :stroke-width="2.5" />
                   ส่งภายใน {{ formatDate(item.due_date) }}
@@ -174,9 +174,9 @@ function resetFilters() {
             <FileQuestion :size="18" :stroke-width="2.5" class="text-dark" />
           </div>
           <div class="flex-1 min-w-0 flex flex-col sm:flex-row items-start justify-between gap-3 sm:gap-4">
-            <div class="min-w-0">
-              <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark break-words">{{ item.title }}</p>
-              <div class="flex items-center gap-4 mt-2.5 flex-wrap">
+            <div class="min-w-0 max-w-full">
+              <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark">{{ item.title }}</p>
+              <div class="flex items-center gap-x-4 gap-y-1 mt-2.5 flex-wrap">
                 <span v-if="item.due_date" class="inline-flex items-center gap-1.5 text-[11.5px] sm:text-[12px] text-gray font-mono">
                   <Calendar :size="13" :stroke-width="2.5" />
                   ส่งภายใน {{ formatDate(item.due_date) }}

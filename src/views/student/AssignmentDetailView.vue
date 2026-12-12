@@ -420,7 +420,7 @@ onBeforeUnmount(() => {
           </div>
         </div>
       </div>
-      <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6">
+      <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6">
         <div class="h-[260px] bg-white border-3 border-dark rounded-2xl p-6 space-y-3">
           <div class="h-5 w-32 bg-gray-200 rounded" />
           <div class="h-4 w-full bg-gray-100 rounded" />
@@ -455,7 +455,7 @@ onBeforeUnmount(() => {
 
         <div class="max-w-[1000px] mx-auto relative">
           <router-link :to="{ name: 'classroom-detail', params: { id: classroomId }, query: { tab: 'assignments' } }"
-            class="inline-flex items-center gap-1.5 mb-4 h-9 px-3.5 rounded-full border-2 border-dark bg-white text-[12.5px] font-bold text-dark
+            class="inline-flex items-center gap-1.5 mb-4 h-11 sm:h-9 px-3.5 rounded-full border-2 border-dark bg-white text-[12.5px] font-bold text-dark
                    shadow-offset-sm hover:-translate-y-0.5 transition">
             <ArrowLeft :size="14" :stroke-width="3" />
             กลับห้องเรียน
@@ -465,8 +465,8 @@ onBeforeUnmount(() => {
 
           <div class="mt-3 flex flex-wrap items-center gap-2.5">
             <span v-if="teacherName"
-              class="inline-flex items-center gap-2 border-2 border-dark rounded-full pl-1 pr-3 py-1 bg-white/85 text-[12px] sm:text-[13px] font-semibold text-dark">
-              <span class="w-6 h-6 rounded-full border-2 border-dark overflow-hidden bg-purple-light flex items-center justify-center
+              class="inline-flex max-w-full [overflow-wrap:anywhere] items-center gap-2 border-2 border-dark rounded-full pl-1 pr-3 py-1 bg-white/85 text-[12px] sm:text-[13px] font-semibold text-dark">
+              <span class="w-6 h-6 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-purple-light flex items-center justify-center
                            text-[10px] font-bold font-mali">
                 <img v-if="teacherProfile?.img" :src="teacherProfile.img" class="w-full h-full object-cover" alt="" />
                 <span v-else>{{ teacherInitials }}</span>
@@ -496,7 +496,7 @@ onBeforeUnmount(() => {
         </div>
       </div>
 
-      <main class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-[1fr_360px] gap-6 items-start">
+      <main class="[overflow-wrap:anywhere] max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8 grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-6 items-start">
         <!-- ซ้าย: เนื้อหางาน -->
         <div class="bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-6">
           <h2 class="font-mali font-bold text-[16px] text-dark mb-3">รายละเอียดงาน</h2>
@@ -554,7 +554,7 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- ขวา: งานของคุณ -->
-        <div class="bg-white border-3 border-dark rounded-2xl shadow-offset p-5 flex flex-col gap-4
+        <div class="bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5 flex flex-col gap-4
                     lg:sticky lg:top-[calc(var(--navbar-height)+20px)]">
           <div class="flex items-center justify-between">
             <h2 class="font-mali font-bold text-[16px] text-dark">งานของคุณ</h2>
@@ -706,7 +706,7 @@ onBeforeUnmount(() => {
                 <span class="flex-1 min-w-0 text-[13px] text-dark truncate">{{ pending.file ? pending.file.name : pending.label }}</span>
                 <span v-if="pending.existingUrl" class="shrink-0 text-[10px] text-gray font-mono">เดิม</span>
                 <button type="button" @click="removePendingFile(pending.tempId)" :disabled="stagingLocked" aria-label="เอาไฟล์นี้ออก"
-                  class="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-danger-text hover:bg-red-50">
+                  class="shrink-0 w-11 h-11 -my-1.5 -mr-2 sm:w-7 sm:h-7 sm:m-0 rounded-full flex items-center justify-center text-danger-text hover:bg-red-50">
                   <X :size="14" :stroke-width="2.5" />
                 </button>
               </li>
@@ -715,7 +715,7 @@ onBeforeUnmount(() => {
                 <Link2 :size="14" :stroke-width="2.5" class="shrink-0 text-purple-dark" />
                 <span class="flex-1 min-w-0 text-[13px] text-dark truncate">{{ pending.label }}</span>
                 <button type="button" @click="removePendingLink(pending.tempId)" :disabled="stagingLocked" aria-label="เอาลิงก์นี้ออก"
-                  class="shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-danger-text hover:bg-red-50">
+                  class="shrink-0 w-11 h-11 -my-1.5 -mr-2 sm:w-7 sm:h-7 sm:m-0 rounded-full flex items-center justify-center text-danger-text hover:bg-red-50">
                   <X :size="14" :stroke-width="2.5" />
                 </button>
               </li>
@@ -724,13 +724,13 @@ onBeforeUnmount(() => {
             <!-- ฟอร์มแนบ -->
             <div class="flex flex-col gap-2.5 pt-3 border-t-3 border-dashed border-dark/20">
               <div class="flex flex-col gap-1.5">
-                <div class="flex gap-2">
+                <div class="flex flex-col min-[390px]:flex-row gap-2">
                   <input v-model="linkUrlInput" type="url" :disabled="stagingLocked" placeholder="วางลิงก์ https://..." aria-label="วางลิงก์ส่งงาน"
-                    class="flex-1 min-w-0 px-3 py-2 rounded-lg border-2 text-[13px] outline-none focus:bg-gray-light transition"
+                    class="flex-1 min-w-0 min-h-11 sm:min-h-0 px-3 py-2 rounded-lg border-2 text-base sm:text-[13px] outline-none focus:bg-gray-light transition"
                     :class="linkError ? 'border-danger' : 'border-dark'"
                     @keyup.enter="handleAddLinkToPending" />
                   <button type="button" @click="handleAddLinkToPending" :disabled="stagingLocked || !linkUrlInput.trim()"
-                    class="shrink-0 inline-flex items-center gap-1 px-3 py-2 rounded-lg border-2 border-dark bg-purple-light text-dark font-bold text-[12.5px]
+                    class="shrink-0 inline-flex items-center justify-center min-h-11 sm:min-h-0 gap-1 px-3 py-2 rounded-lg border-2 border-dark bg-purple-light text-dark font-bold text-[12.5px]
                            shadow-offset-xs hover:-translate-y-0.5 transition disabled:opacity-40 disabled:pointer-events-none">
                     <Plus :size="14" :stroke-width="3" />
                     เพิ่มลิงก์

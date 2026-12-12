@@ -1,5 +1,5 @@
 <script setup>
-import { ref } from 'vue'
+import { ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { Sparkles } from 'lucide-vue-next'
 
 const props = defineProps({
@@ -16,12 +16,25 @@ const props = defineProps({
 
 const emit = defineEmits(['update:activeTab'])
 
+const tabList = ref(null)
 const tabRefs = ref([])
+let resizeObserver
 
-function selectTab(id, el) {
-  emit('update:activeTab', id)
-  el?.scrollIntoView?.({ block: 'nearest', inline: 'center', behavior: 'smooth' })
+// Keep deep-linked tabs visible without scrolling the classroom page vertically.
+function revealActiveTab() {
+  const list = tabList.value
+  const active = tabRefs.value[props.tabs.findIndex(tab => tab.id === props.activeTab)]
+  if (!list || !active || list.scrollWidth <= list.clientWidth) return
+  list.scrollLeft = active.offsetLeft - (list.clientWidth - active.offsetWidth) / 2
 }
+
+onMounted(() => {
+  resizeObserver = new ResizeObserver(revealActiveTab)
+  resizeObserver.observe(tabList.value)
+  for (const tab of tabRefs.value) resizeObserver.observe(tab)
+})
+onBeforeUnmount(() => resizeObserver?.disconnect())
+watch(() => props.activeTab, revealActiveTab, { flush: 'post' })
 
 function onKeydown(event, index) {
   const count = props.tabs.length
@@ -38,8 +51,8 @@ function onKeydown(event, index) {
   const nextTab = props.tabs[nextIndex]
   const nextEl = tabRefs.value[nextIndex]
   if (nextTab) {
-    selectTab(nextTab.id, nextEl)
-    nextEl?.focus()
+    emit('update:activeTab', nextTab.id)
+    nextEl?.focus({ preventScroll: true })
   }
 }
 </script>
@@ -47,13 +60,14 @@ function onKeydown(event, index) {
 <template>
   <nav
     aria-label="เมนูภายในห้องเรียน"
-    class="theme-tabnav border-b-3 border-dark bg-nav sticky top-[var(--navbar-height)] z-20 transition-colors duration-200"
+    class="theme-tabnav border-b-3 border-dark bg-nav sticky top-[var(--navbar-height)] [@media(max-height:420px)]:static z-20 transition-colors duration-200"
   >
     <div class="relative max-w-[1000px] mx-auto">
       <div
+        ref="tabList"
         role="tablist"
         aria-orientation="horizontal"
-        class="no-scrollbar px-3 sm:px-6 flex gap-1.5 overflow-x-auto overflow-y-hidden scroll-smooth"
+        class="no-scrollbar relative px-3 sm:px-6 flex gap-1.5 overflow-x-auto overflow-y-hidden overscroll-x-contain"
       >
         <button
           v-for="(tab, index) in tabs"
@@ -63,9 +77,9 @@ function onKeydown(event, index) {
           role="tab"
           :aria-selected="activeTab === tab.id"
           :tabindex="activeTab === tab.id ? 0 : -1"
-          @click="selectTab(tab.id, $event.currentTarget)"
+          @click="emit('update:activeTab', tab.id)"
           @keydown="onKeydown($event, index)"
-          class="inline-flex items-center gap-1.5 min-h-[40px] px-3.5 sm:px-4 py-2 my-2 text-[13px] sm:text-[14px] font-bold whitespace-nowrap rounded-lg transition shrink-0"
+          class="inline-flex items-center gap-1.5 min-h-[44px] px-2 min-[440px]:px-3 sm:px-4 py-2 my-1.5 text-[13px] sm:text-[14px] font-bold whitespace-nowrap rounded-lg transition shrink-0"
           :class="activeTab === tab.id
             ? (tab.accent
               ? 'bg-orange text-dark border-2 border-white shadow-[3px_3px_0_rgba(255,255,255,0.3)]'

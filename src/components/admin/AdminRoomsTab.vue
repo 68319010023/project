@@ -141,7 +141,7 @@ async function runConfirm() {
       <button
         type="button"
         @click="loadRooms"
-        class="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
+        class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
       >
         <RefreshCw :size="14" :stroke-width="2.5" aria-hidden="true" />
         ลองใหม่
@@ -158,7 +158,7 @@ async function runConfirm() {
         type="button"
         @click="actionError = ''"
         aria-label="ปิดข้อความแจ้งเตือน"
-        class="w-8 h-8 shrink-0 rounded-lg flex items-center justify-center hover:bg-red-100 transition"
+        class="w-11 h-11 shrink-0 rounded-lg flex items-center justify-center hover:bg-red-100 transition"
       >
         <X :size="15" :stroke-width="2.5" aria-hidden="true" />
       </button>
@@ -174,7 +174,7 @@ async function runConfirm() {
             type="button"
             @click="gradeFilter = g"
             :aria-pressed="gradeFilter === g"
-            class="min-h-[40px] px-3.5 py-1.5 rounded-lg border-2 border-dark text-[12.5px] font-bold transition"
+            class="min-h-[44px] px-3.5 py-1.5 rounded-lg border-2 border-dark text-[12.5px] font-bold transition"
             :class="gradeFilter === g ? 'bg-orange text-dark' : 'bg-white text-dark hover:bg-gray-light'"
           >
             {{ g === 'all' ? 'ทุกระดับชั้น' : g }}
@@ -193,27 +193,23 @@ async function runConfirm() {
             type="text"
             placeholder="ค้นหาชื่อห้อง / ครู / ระดับชั้น..."
             aria-label="ค้นหาห้องเรียน"
-            class="w-full min-h-[44px] pl-9 pr-10 py-2 rounded-lg border-2 border-dark bg-white text-[13.5px] text-dark placeholder:text-gray focus:bg-gray-light transition"
+            class="w-full min-h-[44px] pl-9 pr-11 py-2 rounded-lg border-2 border-dark bg-white text-[13.5px] text-dark placeholder:text-gray focus:bg-gray-light transition"
           />
           <button
             v-if="search"
             type="button"
             @click="search = ''"
             aria-label="ล้างคำค้นหา"
-            class="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-dark hover:bg-orange transition"
+            class="absolute right-0 top-0 w-11 h-full rounded-lg flex items-center justify-center text-dark hover:bg-orange transition"
           >
             <X :size="14" :stroke-width="3" aria-hidden="true" />
           </button>
         </div>
       </div>
 
-      <p v-if="pagedRooms.length > 0" class="sm:hidden text-[11.5px] text-gray">
-        เลื่อนซ้าย-ขวาเพื่อดูคอลัมน์ทั้งหมด
-      </p>
-
       <div class="overflow-x-auto -mx-1 px-1">
-        <table class="w-full min-w-[560px] text-[13px]">
-          <thead>
+        <table class="block md:table w-full text-[13px] [overflow-wrap:anywhere]">
+          <thead class="sr-only md:not-sr-only">
             <tr>
               <th scope="col" :class="th">ห้องเรียน</th>
               <th scope="col" :class="th">ระดับชั้น</th>
@@ -222,26 +218,28 @@ async function runConfirm() {
               <th scope="col" class="py-2.5 w-[64px] text-right"><span class="sr-only">จัดการ</span></th>
             </tr>
           </thead>
-          <tbody v-if="loadingRooms && rooms.length === 0">
-            <tr v-for="n in 5" :key="n" class="border-t-2 border-dark/10 animate-pulse">
+          <tbody v-if="loadingRooms && rooms.length === 0" class="block md:table-row-group">
+            <tr v-for="n in 5" :key="n" class="grid grid-cols-[minmax(0,1fr)_auto] md:table-row border-t-2 border-dark/10 animate-pulse">
               <td class="py-3 pr-3"><div class="h-4 w-40 bg-dark/10 rounded"></div></td>
-              <td class="py-3 pr-3"><div class="h-4 w-16 bg-dark/10 rounded"></div></td>
-              <td class="py-3 pr-3"><div class="h-4 w-28 bg-dark/10 rounded"></div></td>
-              <td class="py-3 pr-3"><div class="h-4 w-10 bg-dark/10 rounded ml-auto"></div></td>
-              <td class="py-3"><div class="h-9 w-9 bg-dark/10 rounded-lg ml-auto"></div></td>
+              <td class="pb-2 md:py-3 pr-3"><div class="h-4 w-16 bg-dark/10 rounded"></div></td>
+              <td class="pb-2 md:py-3 pr-3"><div class="h-4 w-28 bg-dark/10 rounded"></div></td>
+              <td class="pb-3 md:py-3 pr-3"><div class="h-4 w-10 bg-dark/10 rounded md:ml-auto"></div></td>
+              <td class="row-start-1 row-span-4 col-start-2 self-center py-3"><div class="h-9 w-9 bg-dark/10 rounded-lg ml-auto"></div></td>
             </tr>
           </tbody>
-          <tbody v-else>
+          <tbody v-else class="block md:table-row-group">
             <tr
               v-for="r in pagedRooms"
               :key="r.id"
-              class="border-t-2 border-dark/10 hover:bg-gray-light/60 transition-colors"
+              class="grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 py-3 md:table-row border-t-2 border-dark/10 hover:bg-gray-light/60 transition-colors"
             >
-              <td class="py-2.5 pr-3 font-semibold text-dark">{{ r.name }}</td>
-              <td class="py-2.5 pr-3 text-gray whitespace-nowrap">{{ r.grade_level ?? '-' }}</td>
-              <td class="py-2.5 pr-3 text-gray">{{ r.teacher_name ?? '-' }}</td>
-              <td class="py-2.5 pr-3 text-right font-mono tabular-nums">{{ fmt(r.member_count) }}</td>
-              <td class="py-2.5 text-right">
+              <td class="md:py-2.5 md:pr-3 font-semibold text-dark">{{ r.name }}</td>
+              <td class="md:py-2.5 md:pr-3 text-gray"><span class="md:hidden">ระดับชั้น </span>{{ r.grade_level ?? '-' }}</td>
+              <td class="md:py-2.5 md:pr-3 text-gray"><span class="md:hidden">ครู </span>{{ r.teacher_name ?? '-' }}</td>
+              <td class="md:py-2.5 md:pr-3 md:text-right md:font-mono tabular-nums">
+                <span class="md:hidden">สมาชิก </span>{{ fmt(r.member_count) }}<span class="md:hidden"> คน</span>
+              </td>
+              <td class="row-start-1 row-span-4 col-start-2 self-center md:py-2.5 text-right">
                 <button
                   type="button"
                   @click="askDeleteRoom(r)"

@@ -981,6 +981,21 @@ html[data-font-scale] .text-h3 { font-size: calc(18px * var(--text-scale, 1)); }
 html[data-font-scale] .text-h2 { font-size: calc(26px * var(--text-scale, 1)); }
 html[data-font-scale] .text-h1 { font-size: calc(32px * var(--text-scale, 1)); }
 
+/* Avoid focus zoom on phones while respecting the larger reading preference. */
+@media (pointer: coarse) {
+  :root body :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), select, textarea) {
+    font-size: max(16px, 1rem);
+  }
+
+  button[role="switch"]::after {
+    content: "";
+    position: absolute;
+    inset: 50% 0 auto;
+    height: 44px;
+    transform: translateY(-50%);
+  }
+}
+
 /* ============ การตั้งค่าการแสดงผล: โหมดลดแอนิเมชัน ============ */
 html[data-reduce-motion="true"] {
   scroll-behavior: auto !important;

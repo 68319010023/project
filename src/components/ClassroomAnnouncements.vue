@@ -383,7 +383,7 @@ watch(() => props.classroomId, loadAnnouncements)
 </script>
 
 <template>
-  <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
+  <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8 [overflow-wrap:anywhere]">
     <div class="flex items-center justify-between gap-3 mb-5 flex-wrap">
       <div>
         <h2 class="font-mali text-xl font-bold text-dark flex items-center gap-2">
@@ -396,19 +396,19 @@ watch(() => props.classroomId, loadAnnouncements)
       </div>
 
       <div class="flex items-center gap-2.5 ml-auto flex-wrap sm:flex-nowrap w-full sm:w-auto">
-        <div v-if="announcements.length > 0" class="relative flex-1 sm:flex-none sm:w-[220px]">
+        <div v-if="announcements.length > 0" class="relative w-full sm:w-[220px]">
           <Search :size="15" :stroke-width="2.5" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray pointer-events-none" />
           <input v-model="searchQuery" type="text" placeholder="ค้นหาประกาศ/สื่อ..." aria-label="ค้นหาประกาศและสื่อการสอน"
-            class="pl-9 pr-9 py-2 rounded-xl border-3 border-dark bg-white text-dark text-[13px]
+            class="pl-9 pr-11 py-2 rounded-xl border-3 border-dark bg-white text-dark text-[13px]
                    placeholder-gray focus:outline-none focus:bg-purple-light/20 transition w-full" />
           <button v-if="searchQuery" type="button" @click="searchQuery = ''" aria-label="ล้างคำค้นหา"
-            class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-dark hover:bg-orange transition">
+            class="absolute right-0 top-1/2 -translate-y-1/2 w-11 h-11 sm:right-2 sm:w-6 sm:h-6 rounded-full flex items-center justify-center text-dark hover:bg-orange transition">
             <X :size="13" :stroke-width="3" />
           </button>
         </div>
 
         <button v-if="canManage && !tableMissing" type="button" @click="openCreateModal"
-          class="inline-flex items-center gap-1.5 border-2 border-dark rounded-xl px-4 py-2
+          class="inline-flex w-full sm:w-auto min-h-11 sm:min-h-0 justify-center items-center gap-1.5 border-2 border-dark rounded-xl px-4 py-2
                  font-bold text-[13px] bg-orange text-dark shadow-offset-sm hover:-translate-y-0.5 transition shrink-0">
           <Plus :size="15" :stroke-width="3" />
           โพสต์ประกาศ / สื่อ
@@ -452,7 +452,7 @@ watch(() => props.classroomId, loadAnnouncements)
       <li v-for="ann in filteredAnnouncements" :key="ann.id"
         class="border-3 border-dark rounded-2xl shadow-offset-sm p-4 sm:p-5 flex flex-col gap-3 transition"
         :class="ann.is_pinned ? 'bg-[#fff9eb]' : 'bg-white'">
-        <div class="flex items-start justify-between gap-3">
+        <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
           <div class="flex items-start gap-3 min-w-0 flex-1">
             <div class="w-10 h-10 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-purple-light flex items-center justify-center font-mali font-bold text-[12px]">
               <img v-if="ann.profiles?.img" :src="ann.profiles.img" class="w-full h-full object-cover" alt="" />
@@ -460,7 +460,7 @@ watch(() => props.classroomId, loadAnnouncements)
             </div>
             <div class="min-w-0 flex-1">
               <div class="flex items-center gap-2 flex-wrap">
-                <h3 class="font-mali font-bold text-[16px] sm:text-[17px] text-dark break-words">{{ ann.title }}</h3>
+                <h3 class="font-mali font-bold text-[16px] sm:text-[17px] text-dark">{{ ann.title }}</h3>
                 <span v-if="ann.is_pinned"
                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border-2 border-dark bg-orange text-dark text-[10.5px] font-bold">
                   <Pin :size="10" :stroke-width="2.5" />
@@ -473,19 +473,19 @@ watch(() => props.classroomId, loadAnnouncements)
             </div>
           </div>
 
-          <div v-if="canManage" class="flex items-center gap-1.5 shrink-0">
+          <div v-if="canManage" class="flex self-end sm:self-start items-center gap-1.5 shrink-0">
             <button type="button" @click="togglePin(ann)" :title="ann.is_pinned ? 'เลิกปักหมุด' : 'ปักหมุดไว้บนสุด'"
               :aria-label="ann.is_pinned ? 'เลิกปักหมุด' : 'ปักหมุดประกาศ'"
-              class="w-8 h-8 rounded-lg border-2 border-dark flex items-center justify-center transition"
+              class="w-11 h-11 lg:w-8 lg:h-8 rounded-lg border-2 border-dark flex items-center justify-center transition"
               :class="ann.is_pinned ? 'bg-orange text-dark' : 'bg-white text-dark hover:bg-purple-light'">
               <Pin :size="14" :stroke-width="2.5" />
             </button>
             <button type="button" @click="openEditModal(ann)" title="แก้ไข" aria-label="แก้ไขประกาศ"
-              class="w-8 h-8 rounded-lg border-2 border-dark bg-white flex items-center justify-center hover:bg-purple-light transition">
+              class="w-11 h-11 lg:w-8 lg:h-8 rounded-lg border-2 border-dark bg-white flex items-center justify-center hover:bg-purple-light transition">
               <Pencil :size="14" :stroke-width="2.5" />
             </button>
             <button type="button" @click="deleteTarget = ann" title="ลบ" aria-label="ลบประกาศ"
-              class="w-8 h-8 rounded-lg border-2 border-dark bg-white text-danger-text flex items-center justify-center hover:bg-danger hover:text-white transition">
+              class="w-11 h-11 lg:w-8 lg:h-8 rounded-lg border-2 border-dark bg-white text-danger-text flex items-center justify-center hover:bg-danger hover:text-white transition">
               <Trash2 :size="14" :stroke-width="2.5" />
             </button>
           </div>
@@ -502,9 +502,9 @@ watch(() => props.classroomId, loadAnnouncements)
             class="flex flex-wrap gap-2.5">
             <button v-for="(att, idx) in ann.attachments.filter((a) => a.type === 'file' && previewUrls[a.url])"
               :key="`img-${idx}`" type="button" @click="lightboxSrc = previewUrls[att.url]"
-              class="group relative rounded-xl border-2 border-dark bg-white p-1.5 shadow-offset-xs hover:-translate-y-0.5 transition">
+              class="group relative max-w-full rounded-xl border-2 border-dark bg-white p-1.5 shadow-offset-xs hover:-translate-y-0.5 transition">
               <img :src="previewUrls[att.url]" :alt="att.label || 'ภาพประกอบ'"
-                class="max-h-44 max-w-[260px] object-contain rounded-lg" />
+                class="max-h-44 max-w-[min(100%,260px)] object-contain rounded-lg" />
               <span class="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full border-2 border-dark bg-white/95 text-dark flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
                 <ZoomIn :size="13" :stroke-width="2.5" />
               </span>
@@ -529,7 +529,7 @@ watch(() => props.classroomId, loadAnnouncements)
     <!-- Modal สร้าง / แก้ไขประกาศ -->
     <BaseModal v-model="showComposer" :title="editingId ? 'แก้ไขประกาศ / สื่อการสอน' : 'โพสต์ประกาศ / สื่อการสอน'"
       :busy="saving" max-width="max-w-xl" header-bg="bg-purple-light">
-      <form id="announcement-form" @submit.prevent="saveAnnouncement" class="flex flex-col gap-4">
+      <form id="announcement-form" @submit.prevent="saveAnnouncement" class="flex flex-col gap-4 [overflow-wrap:anywhere]">
         <div>
           <label for="ann-title" class="block text-[13px] font-bold mb-1.5">หัวข้อ *</label>
           <input id="ann-title" data-autofocus v-model="formTitle" type="text"
@@ -559,7 +559,7 @@ watch(() => props.classroomId, loadAnnouncements)
               <component :is="item.type === 'link' ? Link2 : Paperclip" :size="14" :stroke-width="2.5" class="shrink-0 text-gray" />
               <span class="flex-1 min-w-0 text-[13px] truncate">{{ item.label }}</span>
               <button type="button" @click="removeFormItem(item.key)" aria-label="เอาไฟล์ออก"
-                class="shrink-0 w-7 h-7 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-danger hover:text-white transition">
+                class="shrink-0 w-11 h-11 sm:w-7 sm:h-7 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-danger hover:text-white transition">
                 <X :size="12" :stroke-width="2.5" />
               </button>
             </li>
@@ -580,7 +580,7 @@ watch(() => props.classroomId, loadAnnouncements)
             </button>
           </div>
 
-          <div v-if="showLinkInput" class="mt-2.5 flex gap-2">
+          <div v-if="showLinkInput" class="mt-2.5 flex flex-col min-[390px]:flex-row gap-2">
             <input v-model="linkDraft" type="url" placeholder="https://..." @keydown.enter.prevent="addLink"
               class="flex-1 min-w-0 border-2 border-dark rounded-lg px-3 py-2 text-[13.5px] focus:outline-none focus:bg-purple-light/20" />
             <button type="button" @click="addLink"
@@ -604,7 +604,7 @@ watch(() => props.classroomId, loadAnnouncements)
             ยกเลิก
           </button>
           <button type="submit" form="announcement-form" :disabled="saving"
-            class="border-2 border-dark rounded-xl px-5 py-2 font-bold text-[13.5px] bg-orange text-dark shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50">
+            class="border-2 border-dark rounded-xl px-3 sm:px-5 py-2 font-bold text-[13.5px] bg-orange text-dark shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50">
             {{ saving ? 'กำลังบันทึก...' : (editingId ? 'บันทึกการแก้ไข' : 'โพสต์เลย') }}
           </button>
         </div>
@@ -613,7 +613,7 @@ watch(() => props.classroomId, loadAnnouncements)
 
     <!-- Modal ยืนยันลบประกาศ -->
     <BaseModal v-model="showDeleteModal" title="ลบประกาศนี้?" :busy="deleting" header-bg="bg-red-50" max-width="max-w-sm">
-      <p v-if="deleteTarget" class="text-[13.5px] text-dark leading-relaxed">
+      <p v-if="deleteTarget" class="text-[13.5px] text-dark leading-relaxed [overflow-wrap:anywhere]">
         ต้องการลบประกาศ <b>"{{ deleteTarget.title }}"</b> และไฟล์แนบทั้งหมดใช่ไหม? การลบนี้กู้คืนไม่ได้
       </p>
       <template #footer>

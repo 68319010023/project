@@ -257,7 +257,7 @@ watch([classroomId, studentId], initPage)
             <img v-if="student.img" :src="student.img" class="w-full h-full object-cover" alt="นักเรียน" />
             <span v-else>{{ getNameInitials(student.name, student.lastname) }}</span>
           </div>
-          <div class="min-w-0">
+          <div class="min-w-0 [overflow-wrap:anywhere]">
             <h1 class="font-mali font-bold text-[24px] sm:text-3xl text-dark break-words">{{ studentName }}</h1>
             <p class="text-[12.5px] font-semibold text-dark/75 mt-0.5">ภาพรวมผลการเรียนในห้อง {{ classroom?.name }}</p>
           </div>
@@ -324,7 +324,7 @@ watch([classroomId, studentId], initPage)
         <!-- ===== วิเคราะห์สถิติทันที (Hybrid Rule-Based Engine — 0ms ไม่ต้องรอ AI) ===== -->
         <div v-if="counted.length > 0" class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-8">
           <div class="bg-white border-3 border-dark rounded-2xl p-4 shadow-offset-sm flex flex-col gap-1.5">
-            <div class="flex items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center justify-between gap-2">
               <span class="inline-flex items-center gap-1.5 text-[12px] font-bold text-gray">
                 <ShieldAlert :size="14" :stroke-width="2.5" aria-hidden="true" />
                 ระดับความเสี่ยง
@@ -371,14 +371,14 @@ watch([classroomId, studentId], initPage)
         </div>
 
         <!-- ===== AI วิเคราะห์รายบุคคล (Opt-in) ===== -->
-        <div class="mb-8">
+        <div class="mb-8 [overflow-wrap:anywhere]">
           <div class="flex items-center justify-between gap-2 mb-3 flex-wrap">
             <h2 class="font-mali font-bold text-[17px] inline-flex items-center gap-2">
               <Sparkles :size="17" :stroke-width="2.5" />
               AI วิเคราะห์รายบุคคล
             </h2>
             <button v-if="analysis" type="button" @click="runAnalysis" :disabled="analyzing || counted.length === 0"
-              class="inline-flex items-center gap-1.5 text-[12.5px] font-bold border-2 border-dark rounded-xl px-3 py-1.5 bg-white
+              class="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 text-[12.5px] font-bold border-2 border-dark rounded-xl px-3 py-1.5 bg-white
                      shadow-offset-xs hover:-translate-y-0.5 transition disabled:opacity-50 disabled:pointer-events-none">
               <RefreshCw :size="13" :stroke-width="2.5" :class="analyzing ? 'animate-spin' : ''" />
               วิเคราะห์ใหม่
@@ -493,15 +493,15 @@ watch([classroomId, studentId], initPage)
                 </div>
 
                 <div class="min-w-0 flex-1">
-                  <p class="text-[13.5px] font-bold text-dark truncate">{{ r.title }}</p>
-                  <p class="text-[11.5px] text-gray font-mono truncate">
+                  <p class="text-[13.5px] font-bold text-dark line-clamp-2 [overflow-wrap:anywhere]">{{ r.title }}</p>
+                  <p class="text-[11.5px] text-gray font-mono">
                     <template v-if="r.due">กำหนด {{ formatDate(r.due) }}</template>
                     <template v-if="r.submittedAt"> · ส่ง {{ formatDate(r.submittedAt) }}</template>
                   </p>
                 </div>
               </div>
 
-              <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap sm:shrink-0 pl-12 sm:pl-0">
+              <div class="flex items-center gap-2 flex-wrap sm:flex-nowrap sm:shrink-0 min-[420px]:pl-12 sm:pl-0">
                 <span v-if="r.late" class="text-[11px] font-bold text-danger-text whitespace-nowrap">ส่งล่าช้า</span>
                 <span v-if="r.score !== null"
                   class="font-mono text-[11px] font-bold border-2 border-dark rounded-lg px-2 py-0.5 bg-white tabular-nums whitespace-nowrap">

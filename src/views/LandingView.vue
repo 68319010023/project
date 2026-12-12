@@ -234,6 +234,7 @@ function handleKeydown(e) {
     }
 }
 function scrollToTop() {
+    mobileMenuOpen.value = false
     window.scrollTo({ top: 0, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
 }
 
@@ -269,7 +270,7 @@ onUnmounted(() => {
 </script>
 
 <template>
-    <div id="top" class="bg-gray-light text-dark font-mitr overflow-x-hidden">
+    <div id="top" class="bg-gray-light text-dark font-mitr overflow-x-clip">
 
         <!-- ========== 1. NAVBAR ========== -->
         <header class="sticky top-0 z-30" style="overflow-anchor: none;">
@@ -285,7 +286,7 @@ onUnmounted(() => {
                     </span>
                 </a>
 
-                <nav aria-label="เมนูหลัก" class="hidden md:flex gap-1 absolute left-1/2 -translate-x-1/2">
+                <nav aria-label="เมนูหลัก" class="hidden lg:flex gap-1 absolute left-1/2 -translate-x-1/2">
                     <a href="#features"
                         class="nav-link-bounce px-3.5 py-2 rounded-lg text-[15px] text-gray-200 hover:bg-white/10 hover:text-white transition-colors whitespace-nowrap">ฟีเจอร์</a>
                     <a href="#problem"
@@ -298,7 +299,7 @@ onUnmounted(() => {
 
                 <div class="flex-1"></div>
 
-                <div class="hidden md:flex items-center gap-2 shrink-0">
+                <div class="hidden lg:flex items-center gap-2 shrink-0">
                     <router-link to="/login"
                         class="px-[18px] py-2 rounded-xl border-2 border-gray-400 text-white text-[13.5px] font-semibold whitespace-nowrap hover:border-white hover:bg-white/10 transition">
                         เข้าสู่ระบบ
@@ -313,7 +314,7 @@ onUnmounted(() => {
                     :aria-expanded="mobileMenuOpen"
                     aria-controls="landing-mobile-menu"
                     :aria-label="mobileMenuOpen ? 'ปิดเมนูนำทาง' : 'เปิดเมนูนำทาง'"
-                    class="md:hidden ml-1 w-11 h-11 flex items-center justify-center rounded-xl border-2 border-gray-400 text-white hover:bg-white/10 shrink-0 transition">
+                    class="lg:hidden ml-1 w-11 h-11 flex items-center justify-center rounded-xl border-2 border-gray-400 text-white hover:bg-white/10 shrink-0 transition">
                     <X v-if="mobileMenuOpen" :size="20" :stroke-width="2.5" aria-hidden="true" />
                     <Menu v-else :size="20" :stroke-width="2.5" aria-hidden="true" />
                 </button>
@@ -321,7 +322,7 @@ onUnmounted(() => {
 
             <Transition name="slide-down">
                 <nav v-if="mobileMenuOpen" id="landing-mobile-menu" aria-label="เมนูนำทางมือถือ"
-                    class="absolute top-[var(--navbar-height)] left-0 right-0 md:hidden bg-nav border-b-4 border-purple px-4 py-3 flex flex-col gap-1 z-40 shadow-navbar">
+                    class="absolute top-[var(--navbar-height)] left-0 right-0 lg:hidden max-h-[calc(100dvh-var(--navbar-height))] overflow-y-auto overscroll-contain bg-nav border-b-4 border-purple px-4 py-3 flex flex-col gap-1 z-40 shadow-navbar">
                     <a href="#features" @click="mobileMenuOpen = false"
                         class="px-3.5 py-2.5 min-h-[44px] flex items-center rounded-lg text-base text-gray-200 hover:bg-white/10 hover:text-white">ฟีเจอร์</a>
                     <a href="#problem" @click="mobileMenuOpen = false"
@@ -462,16 +463,16 @@ onUnmounted(() => {
                             </span>
                         </h2>
 
-                        <div class="grid grid-cols-3 mt-6">
+                        <div class="grid min-[480px]:grid-cols-3 mt-6">
                             <div v-for="(stat, i) in stats" :key="stat.label"
-                                class="py-4 px-1 sm:px-2 text-center border-dark border-dashed border-l-2 first:border-l-0"
+                                class="flex items-center justify-between gap-2 min-[480px]:block py-4 px-1 sm:px-2 text-center border-dark border-dashed border-t-2 first:border-t-0 min-[480px]:border-t-0 min-[480px]:border-l-2 first:border-l-0"
                                 :class="i % 2 ? 'rotate-1' : '-rotate-1'">
-                                <div class="font-mali font-bold text-3xl sm:text-5xl leading-none tabular-nums"
+                                <div class="font-mali font-bold text-3xl md:text-5xl leading-none tabular-nums [overflow-wrap:anywhere]"
                                     :class="i === 2 ? 'text-orange-dark' : 'text-purple-dark'">
                                     {{ stat.value.toLocaleString('th-TH') }}
                                 </div>
                                 <div
-                                    class="inline-block mt-3 text-[12px] sm:text-[13px] font-semibold text-dark px-2 py-0.5 bg-white border-2 border-dark rounded-md">
+                                    class="inline-block shrink-0 min-[480px]:mt-3 text-[12px] sm:text-[13px] font-semibold text-dark px-2 py-0.5 bg-white border-2 border-dark rounded-md">
                                     {{ stat.label }}
                                 </div>
                             </div>
@@ -782,7 +783,7 @@ onUnmounted(() => {
         <!-- ปุ่มเลื่อนขึ้นบนสุด -->
         <Transition name="fade-scale">
             <button v-if="showScrollTop" @click="scrollToTop" type="button" aria-label="เลื่อนขึ้นบนสุด"
-                class="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-40 w-12 h-12 sm:w-14 sm:h-14 rounded-full border-3 border-dark bg-orange text-dark flex items-center justify-center shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition-all">
+                class="fixed bottom-5 right-5 sm:bottom-6 sm:right-6 z-20 w-12 h-12 sm:w-14 sm:h-14 rounded-full border-3 border-dark bg-orange text-dark flex items-center justify-center shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition-all">
                 <ArrowUp :size="24" :stroke-width="2.5" class="animate-arrow-float" aria-hidden="true" />
             </button>
         </Transition>

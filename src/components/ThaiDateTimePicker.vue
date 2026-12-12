@@ -213,7 +213,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="rootRef" class="w-full">
+  <div ref="rootRef" class="date-picker w-full min-w-0">
     <!-- ปุ่ม Trigger Dropdown (โทนม่วง-ดำ ไม่ชนกับปุ่มส้มสร้างงาน) -->
     <div class="relative flex items-center">
       <button
@@ -251,7 +251,7 @@ onBeforeUnmount(() => {
               </span>
             </span>
           </template>
-          <span v-else class="text-gray font-normal text-[13.5px] truncate">
+          <span v-else class="text-gray font-normal text-[13.5px]">
             เลือกวัน/เดือน/ปี · เวลา 24 ชม.
           </span>
         </span>
@@ -288,33 +288,33 @@ onBeforeUnmount(() => {
       >
         <!-- แถบบน: สรุปวันที่เลือก + ปุ่ม "ล้าง" / "วันนี้" / "ตกลง" -->
         <div class="flex items-center justify-between gap-2 flex-wrap px-3.5 py-2.5 bg-purple-light/45 border-b-2 border-dark/15">
-          <p class="text-[12.5px] text-dark truncate min-w-0">
+          <p class="text-[12.5px] text-dark min-w-0">
             <template v-if="date">
               <span class="font-bold">{{ summaryDateText }}</span>
               <span class="font-mono font-bold tabular-nums text-purple-dark ml-1.5">{{ formattedTime }}</span>
             </template>
             <span v-else class="text-dark/70 font-medium">เลือกวันและเวลา</span>
           </p>
-          <div class="flex items-center gap-1.5 shrink-0 ml-auto">
+          <div class="picker-actions flex flex-wrap items-center gap-1.5 ml-auto">
             <button
               v-if="date"
               type="button"
               @click="clearAll"
-              class="inline-flex items-center px-3 h-8 rounded-lg border-2 border-dark bg-white text-[12.5px] font-bold text-danger-text shadow-[2px_2px_0_#1a1a1a] hover:bg-danger hover:text-white active:translate-y-0.5 active:shadow-none transition"
+              class="inline-flex items-center px-3 min-h-[40px] rounded-lg border-2 border-dark bg-white text-[12.5px] font-bold text-danger-text shadow-[2px_2px_0_#1a1a1a] hover:bg-danger hover:text-white active:translate-y-0.5 active:shadow-none transition"
             >
               ล้าง
             </button>
             <button
               type="button"
               @click="selectToday"
-              class="inline-flex items-center px-3.5 h-8 rounded-lg border-2 border-dark bg-white text-[12.5px] font-bold text-dark shadow-[2px_2px_0_#1a1a1a] hover:bg-purple-light active:translate-y-0.5 active:shadow-none transition"
+              class="inline-flex items-center px-3.5 min-h-[40px] rounded-lg border-2 border-dark bg-white text-[12.5px] font-bold text-dark shadow-[2px_2px_0_#1a1a1a] hover:bg-purple-light active:translate-y-0.5 active:shadow-none transition"
             >
               วันนี้
             </button>
             <button
               type="button"
               @click="open = false"
-              class="inline-flex items-center px-4 h-8 rounded-lg border-2 border-dark bg-dark text-white text-[12.5px] font-bold shadow-[2px_2px_0_#1a1a1a] hover:bg-purple-dark active:translate-y-0.5 active:shadow-none transition"
+              class="inline-flex items-center px-4 min-h-[40px] rounded-lg border-2 border-dark bg-dark text-white text-[12.5px] font-bold shadow-[2px_2px_0_#1a1a1a] hover:bg-purple-dark active:translate-y-0.5 active:shadow-none transition"
             >
               ตกลง
             </button>
@@ -322,9 +322,9 @@ onBeforeUnmount(() => {
         </div>
 
         <!-- เนื้อหาหลัก: ปฏิทินซ้าย (ช่องวันใหญ่กดง่าย h-10) + แถบเลือกเวลา 24 ชม. ขวา -->
-        <div class="flex flex-col sm:flex-row">
+        <div class="picker-layout flex flex-col">
           <!-- ฝั่งซ้าย: ปฏิทินภาษาไทย -->
-          <div class="p-3 sm:p-3.5 sm:flex-1 min-w-0">
+          <div class="p-2 sm:p-3.5 grow min-w-0">
             <header class="flex items-center justify-between gap-1.5 pb-2.5 mb-1.5">
               <button
                 type="button"
@@ -338,7 +338,7 @@ onBeforeUnmount(() => {
               <button
                 type="button"
                 @click="pickingMonth = !pickingMonth"
-                class="inline-flex items-center gap-1.5 px-3 h-9 rounded-lg border-2 text-[13.5px] font-bold text-dark transition"
+                class="inline-flex items-center gap-1.5 px-1.5 min-h-[40px] rounded-lg border-2 text-[13.5px] font-bold text-dark transition"
                 :class="
                   pickingMonth
                     ? 'bg-dark text-white border-dark'
@@ -422,17 +422,17 @@ onBeforeUnmount(() => {
           <!-- ฝั่งขวา: แถบเลื่อนเลือกเวลา 24 ชั่วโมง -->
           <div
             ref="timeListRef"
-            class="time-scroll border-t-2 sm:border-t-0 sm:border-l-2 border-dark/15 bg-gray-light/40 p-3 sm:w-[136px] sm:shrink-0 max-h-44 sm:max-h-[308px] overflow-y-auto"
+            class="time-scroll relative border-t-2 border-dark/15 bg-gray-light/40 p-2.5 shrink-0 max-h-44 overflow-y-auto"
           >
             <p class="text-[11.5px] font-bold text-gray mb-2 text-center">เวลา (24 ชม.)</p>
-            <div class="grid grid-cols-3 sm:grid-cols-1 gap-1.5">
+            <div class="grid grid-cols-3 gap-1.5">
               <button
                 v-for="slot in timeSlots"
                 :key="slot"
                 type="button"
                 :data-active="formattedTime === slot"
                 @click="selectTime(slot)"
-                class="w-full h-9 rounded-xl border-2 text-[13px] font-mono tabular-nums transition"
+                class="w-full h-10 rounded-xl border-2 text-[13px] font-mono tabular-nums transition"
                 :class="
                   formattedTime === slot
                     ? 'bg-dark text-white border-dark font-bold'
@@ -450,6 +450,34 @@ onBeforeUnmount(() => {
 </template>
 
 <style scoped>
+.date-picker {
+  container-type: inline-size;
+}
+
+@container (max-width: 320px) {
+  .picker-actions button {
+    padding-inline: 0.5rem;
+  }
+}
+
+/* A picker may occupy only one column of a wide dialog. */
+@container (min-width: 460px) {
+  .picker-layout {
+    flex-direction: row;
+  }
+
+  .time-scroll {
+    width: 136px;
+    max-height: 308px;
+    border-top-width: 0;
+    border-left-width: 2px;
+  }
+
+  .time-scroll > .grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 .picker-drop-enter-active,
 .picker-drop-leave-active {
   transition:

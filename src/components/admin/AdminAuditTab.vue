@@ -104,7 +104,7 @@ watch(totalPages, (tp) => {
       <button
         type="button"
         @click="loadAudit"
-        class="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
+        class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
       >
         <RefreshCw :size="14" :stroke-width="2.5" aria-hidden="true" />
         ลองใหม่
@@ -121,7 +121,7 @@ watch(totalPages, (tp) => {
             type="button"
             @click="actionFilter = f.key"
             :aria-pressed="actionFilter === f.key"
-            class="min-h-[40px] px-3.5 py-1.5 rounded-lg border-2 border-dark text-[12.5px] font-bold transition"
+            class="min-h-[44px] px-3.5 py-1.5 rounded-lg border-2 border-dark text-[12.5px] font-bold transition"
             :class="actionFilter === f.key ? 'bg-orange text-dark' : 'bg-white text-dark hover:bg-gray-light'"
           >
             {{ f.label }}
@@ -140,14 +140,14 @@ watch(totalPages, (tp) => {
             type="text"
             placeholder="ค้นหารายละเอียด / ผู้ดูแล..."
             aria-label="ค้นหาบันทึกการทำงาน"
-            class="w-full min-h-[44px] pl-9 pr-10 py-2 rounded-lg border-2 border-dark bg-white text-[13.5px] text-dark placeholder:text-gray focus:bg-gray-light transition"
+            class="w-full min-h-[44px] pl-9 pr-11 py-2 rounded-lg border-2 border-dark bg-white text-[13.5px] text-dark placeholder:text-gray focus:bg-gray-light transition"
           />
           <button
             v-if="search"
             type="button"
             @click="search = ''"
             aria-label="ล้างคำค้นหา"
-            class="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-dark hover:bg-orange transition"
+            class="absolute right-0 top-0 w-11 h-full rounded-lg flex items-center justify-center text-dark hover:bg-orange transition"
           >
             <X :size="14" :stroke-width="3" aria-hidden="true" />
           </button>
@@ -158,9 +158,9 @@ watch(totalPages, (tp) => {
       <div v-if="loadingAudit && auditLog.length === 0" class="divide-y-2 divide-dark/10">
         <div v-for="n in 5" :key="n" class="py-3.5 flex items-start gap-3 animate-pulse">
           <div class="h-6 w-24 rounded-lg bg-dark/10 shrink-0"></div>
-          <div class="flex-1 flex flex-col gap-2">
+          <div class="flex-1 min-w-0 flex flex-col gap-2">
             <div class="h-4 w-64 max-w-full bg-dark/10 rounded"></div>
-            <div class="h-3 w-44 bg-dark/10 rounded"></div>
+            <div class="h-3 w-44 max-w-full bg-dark/10 rounded"></div>
           </div>
         </div>
       </div>
@@ -188,7 +188,7 @@ watch(totalPages, (tp) => {
 
           <div class="min-w-0 flex-1">
             <p class="text-[13.5px] font-semibold text-dark break-words">{{ auditText(a) }}</p>
-            <p class="text-[12px] text-gray tabular-nums mt-0.5">
+            <p class="text-[12px] text-gray tabular-nums mt-0.5 [overflow-wrap:anywhere]">
               โดย {{ a.admin_name || 'ผู้ดูแลระบบ' }} · {{ fmtDateTime(a.created_at) }}
             </p>
           </div>

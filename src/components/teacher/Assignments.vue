@@ -237,10 +237,10 @@ async function confirmDelete() {
       <h2 class="font-mali text-xl font-bold text-dark">งานทั้งหมด</h2>
 
       <div class="flex items-center gap-2.5 ml-auto flex-wrap sm:flex-nowrap w-full sm:w-auto">
-        <div class="relative flex-1 sm:flex-none sm:w-[220px]">
+        <div class="relative min-w-0 flex-1 sm:flex-none sm:w-[220px]">
           <Search :size="15" :stroke-width="2.5" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray pointer-events-none" />
           <input v-model="searchQuery" type="text" placeholder="ค้นหาชื่องาน..." aria-label="ค้นหาชื่องาน"
-            class="pl-9 pr-9 py-2 rounded-xl border-3 border-dark bg-white text-dark text-[13px]
+            class="min-h-[44px] sm:min-h-0 pl-9 pr-9 py-2 rounded-xl border-3 border-dark bg-white text-dark text-[13px]
                    placeholder-gray focus:outline-none focus:bg-purple-light/20 transition w-full" />
           <button v-if="searchQuery" type="button" @click="searchQuery = ''" aria-label="ล้างคำค้นหา"
             class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-dark hover:bg-orange transition">
@@ -249,7 +249,7 @@ async function confirmDelete() {
         </div>
 
         <button type="button" @click="showCreateModal = true"
-          class="inline-flex items-center gap-1.5 border-2 border-dark rounded-xl px-4 py-2
+          class="inline-flex items-center gap-1.5 border-2 border-dark rounded-xl min-h-[44px] sm:min-h-0 px-3 sm:px-4 py-2
                  font-bold text-[13px] bg-orange text-dark shadow-offset-sm hover:-translate-y-0.5 transition shrink-0">
           <Plus :size="15" :stroke-width="3" />
           สร้างงาน
@@ -258,10 +258,10 @@ async function confirmDelete() {
     </div>
 
     <!-- Segmented filter เดียว (ตัด dropdown ซ้ำซ้อนออกแล้ว) -->
-    <div class="inline-flex items-center gap-0.5 p-1 mb-5 bg-white border-2 border-dark rounded-xl shadow-offset-xs">
+    <div class="grid w-full grid-cols-3 sm:inline-flex sm:w-auto items-center gap-0.5 p-1 mb-5 bg-white border-2 border-dark rounded-xl shadow-offset-xs">
       <button v-for="f in filters" :key="f.id" type="button" @click="filterKind = f.id"
-        class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12.5px] font-bold transition"
-        :class="filterKind === f.id ? 'bg-dark text-white' : 'text-gray hover:bg-gray-light hover:text-dark'">
+        class="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-3.5 py-1.5 min-h-[44px] sm:min-h-0 rounded-lg text-[12.5px] font-bold transition"
+        :class="[f.id === 'unpublished' && 'col-span-3', filterKind === f.id ? 'bg-dark text-white' : 'text-gray hover:bg-gray-light hover:text-dark']">
         <component :is="f.icon" v-if="f.icon" :size="13" :stroke-width="2.5" />
         {{ f.label }}
       </button>
@@ -280,7 +280,7 @@ async function confirmDelete() {
     </div>
 
     <div v-else-if="combinedItems.length === 0"
-      class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px]">
+      class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px] [overflow-wrap:anywhere]">
       <template v-if="searchQuery.trim()">ไม่พบงานที่ตรงกับ "{{ searchQuery }}"</template>
       <template v-else-if="filterKind === 'unpublished'">ไม่มีฉบับร่างหรืองานที่ตั้งเวลาปล่อย</template>
       <template v-else-if="filterKind !== 'all'">ไม่มี{{ filterKind === 'quiz' ? ' Quiz ' : 'การบ้าน' }}ในห้องนี้</template>
@@ -292,7 +292,7 @@ async function confirmDelete() {
         <!-- การ์ดการบ้าน -->
         <router-link v-if="item.kind === 'assignment'"
           :to="{ name: 'teacher-assignment-detail', params: { id: classroomId, assignmentId: item.id } }"
-          class="flex items-start gap-3 border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5
+          class="flex items-start gap-2 sm:gap-3 border-3 border-dark rounded-2xl shadow-offset p-3 sm:p-5
                  hover:-translate-y-1 hover:shadow-offset-lg transition"
           :class="item.publishStatus !== 'published' ? 'bg-[#faf6ee] border-dashed' : 'bg-white'">
           <div class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark flex items-center justify-center"
@@ -300,10 +300,10 @@ async function confirmDelete() {
             <ClipboardList :size="18" :stroke-width="2.5" class="text-dark" />
           </div>
           <div class="flex-1 min-w-0">
-            <div class="flex items-start justify-between gap-3 sm:gap-4 flex-col sm:flex-row">
+            <div class="flex md:items-start justify-between gap-3 md:gap-4 flex-col md:flex-row">
               <div class="min-w-0">
                 <div class="flex items-center gap-2 flex-wrap">
-                  <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark break-words">{{ item.title }}</p>
+                  <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark [overflow-wrap:anywhere]">{{ item.title }}</p>
                   <span v-if="item.publishStatus === 'draft'"
                     class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border-2 border-dark bg-gray-200 text-dark text-[10.5px] font-bold">
                     <FileEdit :size="10" :stroke-width="2.5" />
@@ -323,7 +323,7 @@ async function confirmDelete() {
                 <template v-if="item.publishStatus !== 'published'">
                   <button type="button" @click.prevent.stop="publishNow(item)"
                     :disabled="publishingKey === `${item.kind}-${item.id}`"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-dark bg-[#c8e6c9] text-dark text-[11.5px] font-bold
+                    class="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-dark bg-[#c8e6c9] text-dark text-[11.5px] font-bold
                            hover:bg-green-300 transition disabled:opacity-50 whitespace-nowrap">
                     <Send :size="12" :stroke-width="2.5" />
                     {{ publishingKey === `${item.kind}-${item.id}` ? 'กำลังเผยแพร่...' : 'เผยแพร่เลย' }}
@@ -339,16 +339,18 @@ async function confirmDelete() {
                     ส่งแล้ว {{ submissionsFor(item.id).length }}/{{ memberCount }}
                   </span>
                 </template>
-                <button type="button" title="แก้ไข" :aria-label="`แก้ไขการบ้าน ${item.title}`"
-                  @click.prevent.stop="startEdit(item)"
-                  class="w-9 h-9 inline-flex items-center justify-center rounded-lg border-2 border-dark bg-white hover:bg-purple-light transition">
-                  <Pencil :size="15" :stroke-width="2.5" />
-                </button>
-                <button type="button" title="ลบ" :aria-label="`ลบการบ้าน ${item.title}`"
-                  @click.prevent.stop="askDelete(item)"
-                  class="w-9 h-9 inline-flex items-center justify-center rounded-lg border-2 border-dark bg-white text-danger-text hover:bg-danger hover:text-white transition">
-                  <Trash2 :size="15" :stroke-width="2.5" />
-                </button>
+                <div class="flex items-center gap-2">
+                  <button type="button" title="แก้ไข" :aria-label="`แก้ไขการบ้าน ${item.title}`"
+                    @click.prevent.stop="startEdit(item)"
+                    class="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border-2 border-dark bg-white hover:bg-purple-light transition">
+                    <Pencil :size="15" :stroke-width="2.5" />
+                  </button>
+                  <button type="button" title="ลบ" :aria-label="`ลบการบ้าน ${item.title}`"
+                    @click.prevent.stop="askDelete(item)"
+                    class="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border-2 border-dark bg-white text-danger-text hover:bg-danger hover:text-white transition">
+                    <Trash2 :size="15" :stroke-width="2.5" />
+                  </button>
+                </div>
               </div>
             </div>
             <div class="flex items-center gap-4 mt-3 flex-wrap">
@@ -368,7 +370,7 @@ async function confirmDelete() {
         <!-- การ์ด Quiz -->
         <router-link v-else
           :to="{ name: 'teacher-quiz-detail', params: { id: classroomId, quizId: item.id } }"
-          class="flex items-start gap-3 border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5
+          class="flex items-start gap-2 sm:gap-3 border-3 border-dark rounded-2xl shadow-offset p-3 sm:p-5
                  hover:-translate-y-1 hover:shadow-offset-lg transition"
           :class="item.publishStatus !== 'published' ? 'bg-[#faf6ee] border-dashed' : 'bg-white'">
           <div class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark flex items-center justify-center"
@@ -376,9 +378,9 @@ async function confirmDelete() {
             <FileQuestion :size="18" :stroke-width="2.5" class="text-dark" />
           </div>
           <div class="flex-1 min-w-0">
-            <div class="flex items-start justify-between gap-3 sm:gap-4 flex-col sm:flex-row">
+            <div class="flex md:items-start justify-between gap-3 md:gap-4 flex-col md:flex-row">
               <div class="flex items-center gap-2 flex-wrap min-w-0">
-                <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark break-words">{{ item.title }}</p>
+                <p class="font-mali font-bold text-[16px] sm:text-[17px] text-dark [overflow-wrap:anywhere]">{{ item.title }}</p>
                 <span v-if="item.publishStatus === 'draft'"
                   class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border-2 border-dark bg-gray-200 text-dark text-[10.5px] font-bold">
                   <FileEdit :size="10" :stroke-width="2.5" />
@@ -394,7 +396,7 @@ async function confirmDelete() {
                 <template v-if="item.publishStatus !== 'published'">
                   <button type="button" @click.prevent.stop="publishNow(item)"
                     :disabled="publishingKey === `${item.kind}-${item.id}`"
-                    class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-dark bg-[#c8e6c9] text-dark text-[11.5px] font-bold
+                    class="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-dark bg-[#c8e6c9] text-dark text-[11.5px] font-bold
                            hover:bg-green-300 transition disabled:opacity-50 whitespace-nowrap">
                     <Send :size="12" :stroke-width="2.5" />
                     {{ publishingKey === `${item.kind}-${item.id}` ? 'กำลังเผยแพร่...' : 'เผยแพร่เลย' }}
@@ -410,16 +412,18 @@ async function confirmDelete() {
                     ส่งแล้ว {{ quizSubmissionsFor(item.id).length }}/{{ memberCount }}
                   </span>
                 </template>
-                <button type="button" title="แก้ไข" :aria-label="`แก้ไขแบบทดสอบ ${item.title}`"
-                  @click.prevent.stop="startEdit(item)"
-                  class="w-9 h-9 inline-flex items-center justify-center rounded-lg border-2 border-dark bg-white hover:bg-purple-light transition">
-                  <Pencil :size="15" :stroke-width="2.5" />
-                </button>
-                <button type="button" title="ลบ" :aria-label="`ลบแบบทดสอบ ${item.title}`"
-                  @click.prevent.stop="askDelete(item)"
-                  class="w-9 h-9 inline-flex items-center justify-center rounded-lg border-2 border-dark bg-white text-danger-text hover:bg-danger hover:text-white transition">
-                  <Trash2 :size="15" :stroke-width="2.5" />
-                </button>
+                <div class="flex items-center gap-2">
+                  <button type="button" title="แก้ไข" :aria-label="`แก้ไขแบบทดสอบ ${item.title}`"
+                    @click.prevent.stop="startEdit(item)"
+                    class="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border-2 border-dark bg-white hover:bg-purple-light transition">
+                    <Pencil :size="15" :stroke-width="2.5" />
+                  </button>
+                  <button type="button" title="ลบ" :aria-label="`ลบแบบทดสอบ ${item.title}`"
+                    @click.prevent.stop="askDelete(item)"
+                    class="w-11 h-11 sm:w-9 sm:h-9 inline-flex items-center justify-center rounded-lg border-2 border-dark bg-white text-danger-text hover:bg-danger hover:text-white transition">
+                    <Trash2 :size="15" :stroke-width="2.5" />
+                  </button>
+                </div>
               </div>
             </div>
             <div class="flex items-center gap-4 mt-3 flex-wrap">

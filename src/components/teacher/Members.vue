@@ -137,7 +137,7 @@ async function confirmRemoveMember() {
       <div class="relative w-full sm:w-auto">
         <Search :size="15" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray pointer-events-none" />
         <input v-model="search" type="text" placeholder="ค้นหาชื่อนักเรียน..." aria-label="ค้นหาชื่อนักเรียน"
-          class="pl-9 pr-9 py-2 text-[13.5px] border-3 border-dark rounded-xl
+          class="min-h-[44px] sm:min-h-0 pl-9 pr-9 py-2 text-[13.5px] border-3 border-dark rounded-xl
                  bg-white focus:outline-none focus:bg-purple-light/30 transition w-full sm:w-[230px]" />
         <button v-if="search" type="button" @click="search = ''" aria-label="ล้างคำค้นหา"
           class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center text-dark hover:bg-orange transition">
@@ -147,7 +147,7 @@ async function confirmRemoveMember() {
     </div>
 
     <!-- Grid สมาชิก -->
-    <div v-if="membersLoading" class="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+    <div v-if="membersLoading" class="grid grid-cols-1 min-[500px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
       <div v-for="n in 8" :key="n" class="h-[68px] border-3 border-dark rounded-xl bg-white animate-pulse" />
     </div>
 
@@ -157,11 +157,11 @@ async function confirmRemoveMember() {
     </p>
 
     <p v-else-if="filteredMembers.length === 0"
-      class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-gray text-[13.5px] text-center">
+      class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 [overflow-wrap:anywhere] text-gray text-[13.5px] text-center">
       ไม่พบชื่อ "{{ search }}"
     </p>
 
-    <div v-else class="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
+    <div v-else class="grid grid-cols-1 min-[500px]:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
       <div v-for="member in filteredMembers" :key="member.student_id"
         role="link" tabindex="0"
         :aria-label="`ดูภาพรวมของ ${formatFullName(member.profiles?.name, member.profiles?.lastname)}`"
@@ -178,7 +178,7 @@ async function confirmRemoveMember() {
           <template v-else>{{ initials(member) }}</template>
         </div>
         <div class="flex-1 min-w-0">
-          <p class="text-[13px] sm:text-[13.5px] font-medium text-dark truncate">
+          <p class="text-[13px] sm:text-[13.5px] font-medium text-dark line-clamp-2 [overflow-wrap:anywhere]">
             {{ formatFullName(member.profiles?.name, member.profiles?.lastname) }}
           </p>
           <span class="inline-flex items-center gap-0.5 text-[11px] text-purple-dark font-semibold">
@@ -190,7 +190,7 @@ async function confirmRemoveMember() {
           :aria-label="`ลบ ${formatFullName(member.profiles?.name, member.profiles?.lastname)} ออกจากห้อง`"
           title="ลบออกจากห้อง"
           @click.stop="requestRemoveMember(member.student_id, formatFullName(member.profiles?.name, member.profiles?.lastname))"
-          class="shrink-0 w-9 h-9 rounded-full border-2 border-dark flex items-center justify-center
+          class="shrink-0 w-11 h-11 sm:w-9 sm:h-9 rounded-full border-2 border-dark flex items-center justify-center
                  text-danger-text bg-white hover:bg-danger hover:text-white transition">
           <UserX :size="15" :stroke-width="2.5" />
         </button>
@@ -205,7 +205,7 @@ async function confirmRemoveMember() {
         </div>
       </template>
 
-      <div class="flex flex-col gap-3">
+      <div class="flex flex-col gap-3 [overflow-wrap:anywhere]">
         <p class="text-[13.5px] text-dark leading-relaxed">
           ต้องการลบ <span class="font-bold">"{{ memberToRemove?.studentName }}"</span>
           ออกจากห้องเรียนใช่ไหม?
@@ -217,13 +217,13 @@ async function confirmRemoveMember() {
       </div>
 
       <template #footer>
-        <div class="flex gap-3">
+        <div class="flex gap-2 sm:gap-3">
           <button type="button" @click="cancelRemoveMember" :disabled="removing"
-            class="flex-1 px-4 py-2.5 rounded-xl border-2 border-dark bg-white font-semibold text-[13px] shadow-offset-xs hover:-translate-y-0.5 transition disabled:opacity-50">
+            class="flex-1 px-2 sm:px-4 py-2.5 rounded-xl border-2 border-dark bg-white font-semibold text-[13px] shadow-offset-xs hover:-translate-y-0.5 transition disabled:opacity-50">
             ยกเลิก
           </button>
           <button type="button" @click="confirmRemoveMember" :disabled="removing"
-            class="flex-1 px-4 py-2.5 rounded-xl border-2 border-dark bg-danger text-white font-bold text-[13px] shadow-offset-xs hover:bg-red-700 hover:-translate-y-0.5 transition disabled:opacity-50">
+            class="flex-1 px-2 sm:px-4 py-2.5 rounded-xl border-2 border-dark bg-danger text-white font-bold text-[13px] shadow-offset-xs hover:bg-red-700 hover:-translate-y-0.5 transition disabled:opacity-50">
             {{ removing ? 'กำลังลบ...' : 'ลบออกจากห้อง' }}
           </button>
         </div>

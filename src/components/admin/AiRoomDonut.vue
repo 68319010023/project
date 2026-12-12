@@ -83,7 +83,7 @@ function toggleSlice(key) {
       <button
         type="button"
         @click="emit('see-all')"
-        class="shrink-0 min-h-[40px] px-2.5 -mr-2.5 rounded-lg text-[12.5px] font-semibold text-purple-dark underline underline-offset-2 hover:bg-purple-light/40 transition"
+        class="shrink-0 min-h-[44px] px-2.5 -mr-2.5 rounded-lg text-[12.5px] font-semibold text-purple-dark underline underline-offset-2 hover:bg-purple-light/40 transition"
       >
         ดูทั้งหมด
       </button>
@@ -97,7 +97,7 @@ function toggleSlice(key) {
     </p>
 
     <template v-else>
-      <div class="relative w-[216px] h-[216px] mx-auto mt-5" @mouseleave="activeKey = null">
+      <div class="relative w-full max-w-[216px] aspect-square mx-auto mt-5" @mouseleave="activeKey = null">
         <svg
           viewBox="0 0 42 42"
           class="w-full h-full"
@@ -155,7 +155,7 @@ function toggleSlice(key) {
             @click="toggleSlice(s.key)"
             :aria-pressed="activeKey === s.key"
             :aria-label="`${s.label}: ${fmt(s.tokens)} token (${pctLabel(s.pct)})`"
-            class="w-full min-h-[40px] px-2.5 py-1.5 rounded-xl border-2 flex items-center gap-2.5 text-left transition"
+            class="w-full min-h-[44px] px-2.5 py-1.5 rounded-xl border-2 grid grid-cols-[auto_minmax(0,1fr)_auto] min-[480px]:flex items-center gap-x-2.5 text-left transition"
             :class="
               activeKey === s.key
                 ? 'border-dark bg-gray-light'
@@ -163,8 +163,8 @@ function toggleSlice(key) {
             "
           >
             <span class="w-3.5 h-3.5 shrink-0 rounded-md border-2 border-dark" :class="s.bg" aria-hidden="true"></span>
-            <span class="flex-1 min-w-0 text-[13.5px] font-semibold text-dark truncate">{{ s.label }}</span>
-            <span class="font-mono text-[12.5px] text-gray shrink-0 tabular-nums">{{ fmt(s.tokens) }}</span>
+            <span class="flex-1 min-w-0 text-[13.5px] font-semibold text-dark col-span-2 truncate">{{ s.label }}</span>
+            <span class="col-start-2 font-mono text-[12.5px] text-gray shrink-0 tabular-nums">{{ fmt(s.tokens) }}</span>
             <span class="font-mono text-[12.5px] font-bold text-dark w-[44px] text-right shrink-0 tabular-nums">
               {{ pctLabel(s.pct) }}
             </span>

@@ -92,7 +92,7 @@ async function handleLogin() {
 </script>
 
 <template>
-    <div class="font-mitr min-h-screen flex flex-col">
+    <div class="font-mitr min-h-screen supports-[height:100dvh]:min-h-dvh flex flex-col">
 
         <!-- ========== NAVBAR ========== -->
         <header class="sticky top-0 z-30 bg-dark border-b-4 border-purple h-[var(--navbar-height)] box-border">
@@ -109,16 +109,16 @@ async function handleLogin() {
                 <div class="flex-1"></div>
 
                 <router-link to="/" aria-label="กลับหน้าแรก"
-                    class="inline-flex items-center gap-1.5 px-3 sm:px-3.5 min-h-[40px] rounded-xl text-[13px] sm:text-[14px] text-gray-200 font-semibold border-2 border-gray-500 hover:bg-white/10 hover:border-white hover:text-white transition-colors whitespace-nowrap shrink-0">
+                    class="inline-flex items-center justify-center gap-1.5 min-w-11 min-h-11 px-2 min-[360px]:px-3 sm:px-3.5 rounded-xl text-[13px] sm:text-[14px] text-gray-200 font-semibold border-2 border-gray-500 hover:bg-white/10 hover:border-white hover:text-white transition-colors whitespace-nowrap shrink-0">
                     <ArrowLeft :size="16" :stroke-width="2.5" aria-hidden="true" />
-                    <span>กลับหน้าแรก</span>
+                    <span class="hidden min-[360px]:inline">กลับหน้าแรก</span>
                 </router-link>
             </div>
         </header>
 
         <!-- ========== เนื้อหา ========== -->
         <main
-            class="auth-page flex-1 min-h-[calc(100vh-var(--navbar-height))] flex items-start sm:items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
+            class="auth-page flex-auto flex items-start sm:items-center justify-center px-4 sm:px-6 py-8 sm:py-10">
             <AuthDecor />
             <div
                 class="relative z-10 bg-white border-3 border-dark rounded-2xl shadow-offset max-w-[380px] w-full p-5 sm:p-8">
@@ -154,7 +154,7 @@ async function handleLogin() {
                             <button type="button" @click="showPw = !showPw"
                                 :aria-label="showPw ? 'ซ่อนรหัสผ่าน' : 'แสดงรหัสผ่าน'"
                                 :aria-pressed="showPw"
-                                class="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-lg flex items-center justify-center text-gray hover:text-dark hover:bg-gray-light transition">
+                                class="absolute right-0 top-0 w-11 h-full rounded-xl flex items-center justify-center text-gray hover:text-dark hover:bg-gray-light transition">
                                 <EyeOff v-if="showPw" :size="16" :stroke-width="2.5" aria-hidden="true" />
                                 <Eye v-else :size="16" :stroke-width="2.5" aria-hidden="true" />
                             </button>

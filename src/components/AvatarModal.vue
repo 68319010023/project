@@ -149,7 +149,7 @@ async function save() {
     title="เปลี่ยนรูปโปรไฟล์"
     max-width="max-w-[460px]"
     :busy="saving"
-    body-class="p-5 sm:p-6 flex flex-col gap-5"
+    body-class="p-4 sm:p-6 flex flex-col gap-5"
   >
     <template #icon>
       <div class="w-9 h-9 shrink-0 rounded-xl border-2 border-dark bg-white flex items-center justify-center">
@@ -210,7 +210,7 @@ async function save() {
         <Upload :size="18" :stroke-width="2.5" class="text-dark" />
       </div>
       <div class="min-w-0 flex-1">
-        <p class="text-[13.5px] font-semibold text-dark">
+        <p class="text-[13.5px] font-semibold text-dark [overflow-wrap:anywhere]">
           {{ pendingPreview ? 'เลือกไฟล์อื่น' : 'อัปโหลดรูปของฉัน' }}
         </p>
       </div>
@@ -238,7 +238,7 @@ async function save() {
           type="button"
           @click="close"
           :disabled="saving"
-          class="flex-1 px-5 py-2.5 rounded-xl border-2 border-dark bg-white text-dark text-[13.5px] font-bold shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50 disabled:pointer-events-none transition"
+          class="flex-1 px-3 sm:px-5 py-2.5 rounded-xl border-2 border-dark bg-white text-dark text-[13.5px] font-bold shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50 disabled:pointer-events-none transition"
         >
           ยกเลิก
         </button>
@@ -246,7 +246,7 @@ async function save() {
           type="button"
           @click="save"
           :disabled="!canSave"
-          class="flex-1 px-5 py-2.5 rounded-xl border-2 border-dark bg-purple text-dark text-[13.5px] font-bold shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-40 disabled:shadow-none disabled:pointer-events-none transition"
+          class="flex-1 px-3 sm:px-5 py-2.5 rounded-xl border-2 border-dark bg-purple text-dark text-[13.5px] font-bold shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-40 disabled:shadow-none disabled:pointer-events-none transition"
         >
           {{ saving ? 'กำลังบันทึก...' : 'บันทึกรูป' }}
         </button>

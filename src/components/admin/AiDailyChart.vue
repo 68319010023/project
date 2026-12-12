@@ -160,7 +160,7 @@ function onBandKeydown(event, idx) {
           type="button"
           @click="metric = m.key"
           :aria-pressed="metric === m.key"
-          class="min-h-[40px] px-3.5 py-1.5 rounded-lg border-2 border-dark text-[12.5px] font-bold transition"
+          class="min-h-[44px] px-3.5 py-1.5 rounded-lg border-2 border-dark text-[12.5px] font-bold transition"
           :class="metric === m.key ? 'bg-orange text-dark' : 'bg-white text-dark hover:bg-gray-light'"
         >
           {{ m.label }}
@@ -177,7 +177,7 @@ function onBandKeydown(event, idx) {
       <button
         type="button"
         @click="emit('retry')"
-        class="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
+        class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
       >
         <RefreshCw :size="14" :stroke-width="2.5" aria-hidden="true" />
         ลองใหม่
@@ -193,7 +193,7 @@ function onBandKeydown(event, idx) {
 
     <template v-else>
       <!-- ตัวเลขสรุป -->
-      <dl class="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-4">
+      <dl class="grid grid-cols-1 min-[400px]:grid-cols-2 sm:grid-cols-4 gap-3 mt-4 [overflow-wrap:anywhere]">
         <div class="rounded-xl border-2 border-dark px-3 py-2.5">
           <dt class="text-[12px] text-gray">รวมเดือนนี้</dt>
           <dd class="font-mali font-bold text-[18px] text-dark leading-tight tabular-nums">

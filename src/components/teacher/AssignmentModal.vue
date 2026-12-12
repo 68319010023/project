@@ -450,17 +450,17 @@ function confirmScoreReduction() {
   <BaseModal :model-value="true" :busy="saving" :close-on-backdrop="!isDirty" max-width="max-w-xl"
     @close="handleRequestClose">
     <template #header="{ titleId }">
-      <div class="shrink-0 flex items-center gap-2.5 px-5 sm:px-6 py-4 border-b-3 border-dark bg-purple-light">
+      <div class="shrink-0 flex items-center gap-2 sm:gap-2.5 px-3 sm:px-6 py-3 sm:py-4 border-b-3 border-dark bg-purple-light">
         <button v-if="showBack && !isEdit" type="button" @click="emit('back')" :disabled="saving"
           aria-label="กลับไปเลือกประเภทงาน"
-          class="w-9 h-9 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-orange transition shrink-0 disabled:opacity-40">
+          class="w-11 h-11 sm:w-9 sm:h-9 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-orange transition shrink-0 disabled:opacity-40">
           <ChevronLeft :size="16" :stroke-width="3" />
         </button>
-        <h2 :id="titleId" class="font-mali text-[18px] sm:text-xl font-bold text-dark flex-1 truncate">
+        <h2 :id="titleId" class="font-mali text-[18px] sm:text-xl font-bold text-dark flex-1 min-w-0 leading-snug [overflow-wrap:anywhere]">
           {{ isEdit ? 'แก้ไขการบ้าน' : 'สร้างการบ้าน' }}
         </h2>
         <button type="button" @click="handleRequestClose" :disabled="saving" aria-label="ปิดหน้าต่าง"
-          class="w-10 h-10 -mr-1 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-orange transition shrink-0 disabled:opacity-40">
+          class="w-11 h-11 sm:w-10 sm:h-10 -mr-1 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-orange transition shrink-0 disabled:opacity-40">
           <X :size="16" :stroke-width="3" />
         </button>
       </div>
@@ -470,13 +470,13 @@ function confirmScoreReduction() {
     <div v-if="confirmDiscard"
       class="mb-4 rounded-xl border-2 border-dark bg-[#fff0d6] p-3.5 flex flex-col gap-2.5">
       <p class="text-[13px] font-bold text-dark">คุณมีข้อมูลที่ยังไม่ได้บันทึก ต้องการปิดหน้าต่างนี้ไหม?</p>
-      <div class="flex items-center justify-end gap-2">
+      <div class="flex flex-wrap items-center justify-end gap-2">
         <button type="button" @click="confirmDiscard = false"
-          class="px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-[12.5px] font-semibold hover:bg-gray-light transition">
+          class="min-h-[44px] sm:min-h-0 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-[12.5px] font-semibold hover:bg-gray-light transition">
           แก้ไขต่อ
         </button>
         <button type="button" @click="emit('close')"
-          class="px-3.5 py-1.5 rounded-lg border-2 border-dark bg-danger text-white text-[12.5px] font-bold hover:bg-red-700 transition">
+          class="min-h-[44px] sm:min-h-0 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-danger text-white text-[12.5px] font-bold hover:bg-red-700 transition">
           ปิดโดยไม่บันทึก
         </button>
       </div>
@@ -511,23 +511,23 @@ function confirmScoreReduction() {
       </div>
 
       <!-- การเผยแพร่: เผยแพร่ทันที / ฉบับร่าง / ตั้งเวลาปล่อย -->
-      <div class="rounded-xl border-2 border-dark bg-gray-light/40 p-3.5 flex flex-col gap-3">
+      <div class="rounded-xl border-2 border-dark bg-gray-light/40 p-2.5 sm:p-3.5 flex flex-col gap-3">
         <span class="block text-[13px] font-bold text-dark">การเผยแพร่</span>
-        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl border-2 border-dark bg-white">
+        <div class="grid grid-cols-1 min-[480px]:grid-cols-3 gap-1.5 p-1 rounded-xl border-2 border-dark bg-white">
           <button type="button" @click="publishMode = 'now'" :disabled="saving"
-            class="inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[12.5px] font-bold transition"
+            class="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[12.5px] font-bold transition"
             :class="publishMode === 'now' ? 'bg-dark text-white' : 'text-dark hover:bg-gray-light'">
             <Send :size="13" :stroke-width="2.5" />
             เผยแพร่ทันที
           </button>
           <button type="button" @click="publishMode = 'draft'" :disabled="saving"
-            class="inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[12.5px] font-bold transition"
+            class="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[12.5px] font-bold transition"
             :class="publishMode === 'draft' ? 'bg-dark text-white' : 'text-dark hover:bg-gray-light'">
             <FileEdit :size="13" :stroke-width="2.5" />
             ฉบับร่าง
           </button>
           <button type="button" @click="publishMode = 'schedule'" :disabled="saving"
-            class="inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[12.5px] font-bold transition"
+            class="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[12.5px] font-bold transition"
             :class="publishMode === 'schedule' ? 'bg-dark text-white' : 'text-dark hover:bg-gray-light'">
             <Clock :size="13" :stroke-width="2.5" />
             ตั้งเวลาปล่อย
@@ -583,11 +583,11 @@ function confirmScoreReduction() {
             class="flex items-center gap-2 border-2 border-dark rounded-lg px-3 py-2 bg-gray-light">
             <component :is="item.kind === 'link' || item.type === 'link' ? Link2 : Paperclip" :size="14"
               :stroke-width="2.5" class="shrink-0 text-gray" />
-            <span class="flex-1 min-w-0 text-[13px] truncate">{{ item.label }}</span>
+            <span class="flex-1 min-w-0 text-[13px] line-clamp-2 [overflow-wrap:anywhere]">{{ item.label }}</span>
             <span v-if="item.kind !== 'existing'"
               class="shrink-0 text-[10.5px] font-bold px-1.5 py-0.5 rounded border border-dark bg-purple-light">ใหม่</span>
             <button type="button" @click="removeItem(item.key)" title="เอาออก" aria-label="เอาเอกสารนี้ออก"
-              class="shrink-0 w-7 h-7 rounded-full border-2 border-dark flex items-center justify-center hover:bg-white transition">
+              class="shrink-0 w-11 h-11 sm:w-7 sm:h-7 rounded-full border-2 border-dark flex items-center justify-center hover:bg-white transition">
               <X :size="12" :stroke-width="2.5" />
             </button>
           </li>
@@ -609,18 +609,18 @@ function confirmScoreReduction() {
           </button>
         </div>
 
-        <div v-if="showLinkInput" class="mt-2.5 flex gap-2">
+        <div v-if="showLinkInput" class="mt-2.5 grid grid-cols-2 sm:flex gap-2">
           <input v-model="linkDraft" type="url" placeholder="https://..." @keydown.enter.prevent="addLink"
             aria-label="วางลิงก์เอกสารประกอบ"
-            class="flex-1 min-w-0 border-2 rounded-lg px-3 py-2 text-[13.5px] focus:outline-none focus:bg-purple-light/20 transition"
+            class="col-span-2 w-full sm:w-auto flex-1 min-w-0 border-2 rounded-lg px-3 py-2 text-[13.5px] focus:outline-none focus:bg-purple-light/20 transition"
             :class="linkError ? 'border-danger bg-red-50' : 'border-dark'" />
           <button type="button" @click="addLink"
-            class="shrink-0 inline-flex items-center gap-1 border-2 border-dark rounded-lg px-3 py-2 text-[13px] font-bold bg-orange hover:bg-white transition">
+            class="min-h-[44px] sm:min-h-0 shrink-0 inline-flex items-center justify-center gap-1 border-2 border-dark rounded-lg px-3 py-2 text-[13px] font-bold bg-orange hover:bg-white transition">
             <Plus :size="13" :stroke-width="3" />
             เพิ่ม
           </button>
           <button type="button" @click="cancelLink"
-            class="shrink-0 border-2 border-dark rounded-lg px-3 py-2 text-[13px] font-semibold hover:bg-gray-light transition">
+            class="min-h-[44px] sm:min-h-0 shrink-0 border-2 border-dark rounded-lg px-3 py-2 text-[13px] font-semibold hover:bg-gray-light transition">
             ยกเลิก
           </button>
         </div>
@@ -637,20 +637,20 @@ function confirmScoreReduction() {
             <b>{{ scoreReductionWarning.newMaxScore }}</b> ที่คุณกำลังตั้งเป็นคะแนนเต็มใหม่ ต้องการบันทึกต่อหรือไม่?
           </span>
         </p>
-        <div class="flex justify-end gap-2">
+        <div class="flex flex-col min-[480px]:flex-row justify-end gap-2">
           <button type="button" @click="scoreReductionWarning = null"
-            class="px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-[12.5px] font-semibold hover:bg-gray-light transition">
+            class="min-h-[44px] sm:min-h-0 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-[12.5px] font-semibold hover:bg-gray-light transition">
             กลับไปแก้ไข
           </button>
           <button type="button" @click="confirmScoreReduction" :disabled="saving"
-            class="px-3.5 py-1.5 rounded-lg border-2 border-dark bg-orange text-dark text-[12.5px] font-bold shadow-offset-xs hover:-translate-y-0.5 transition">
+            class="min-h-[44px] sm:min-h-0 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-orange text-dark text-[12.5px] font-bold shadow-offset-xs hover:-translate-y-0.5 transition">
             ยืนยันบันทึกคะแนนเต็มใหม่
           </button>
         </div>
       </div>
 
       <p v-if="errorMsg" role="alert"
-        class="text-danger-text text-[13px] font-medium bg-red-50 border-2 border-danger rounded-xl px-3.5 py-2">
+        class="[overflow-wrap:anywhere] text-danger-text text-[13px] font-medium bg-red-50 border-2 border-danger rounded-xl px-3.5 py-2">
         {{ errorMsg }}
       </p>
     </form>
@@ -658,11 +658,11 @@ function confirmScoreReduction() {
     <template v-if="!loading && !loadFailed" #footer>
       <div class="flex justify-end gap-2">
         <button type="button" @click="handleRequestClose" :disabled="saving"
-          class="border-2 border-dark rounded-xl px-4 py-2.5 font-semibold text-[13.5px] bg-white hover:bg-gray-light transition disabled:opacity-50">
+          class="border-2 border-dark rounded-xl shrink-0 min-h-[44px] sm:min-h-0 px-2.5 sm:px-4 py-2.5 font-semibold text-[13.5px] bg-white hover:bg-gray-light transition disabled:opacity-50">
           ยกเลิก
         </button>
         <button type="submit" form="assignment-modal-form" :disabled="saving"
-          class="border-2 border-dark rounded-xl px-5 py-2.5 font-bold text-[13.5px] bg-orange text-dark shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50 disabled:hover:translate-y-0">
+          class="border-2 border-dark rounded-xl flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 px-2.5 sm:px-5 py-2.5 font-bold text-[13.5px] bg-orange text-dark shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50 disabled:hover:translate-y-0">
           {{ submitButtonText }}
         </button>
       </div>

@@ -68,7 +68,7 @@ onBeforeUnmount(() => clearTimeout(timer))
       <button
         type="button"
         @click="loadUsers"
-        class="min-h-[40px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
+        class="min-h-[44px] inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:bg-gray-light transition"
       >
         <RefreshCw :size="14" :stroke-width="2.5" aria-hidden="true" />
         ลองใหม่
@@ -84,7 +84,7 @@ onBeforeUnmount(() => clearTimeout(timer))
             type="button"
             @click="roleFilter = f.key"
             :aria-pressed="roleFilter === f.key"
-            class="min-h-[40px] px-3.5 py-1.5 rounded-lg border-2 border-dark text-[12.5px] font-bold transition"
+            class="min-h-[44px] px-3.5 py-1.5 rounded-lg border-2 border-dark text-[12.5px] font-bold transition"
             :class="roleFilter === f.key ? 'bg-orange text-dark' : 'bg-white text-dark hover:bg-gray-light'"
           >
             {{ f.label }}
@@ -99,7 +99,7 @@ onBeforeUnmount(() => clearTimeout(timer))
           >
             กำลังอัปเดต...
           </span>
-          <div class="relative flex-1 sm:flex-none sm:w-[250px]">
+          <div class="relative min-w-0 flex-1 sm:flex-none sm:w-[250px]">
             <Search
               :size="15"
               :stroke-width="2.5"
@@ -111,14 +111,14 @@ onBeforeUnmount(() => clearTimeout(timer))
               type="text"
               placeholder="ค้นหาชื่อ / อีเมล..."
               aria-label="ค้นหาผู้ใช้"
-              class="w-full min-h-[44px] pl-9 pr-10 py-2 rounded-lg border-2 border-dark bg-white text-[13.5px] text-dark placeholder:text-gray focus:bg-gray-light transition"
+              class="w-full min-h-[44px] pl-9 pr-11 py-2 rounded-lg border-2 border-dark bg-white text-[13.5px] text-dark placeholder:text-gray focus:bg-gray-light transition"
             />
             <button
               v-if="search"
               type="button"
               @click="search = ''"
               aria-label="ล้างคำค้นหา"
-              class="absolute right-1 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full flex items-center justify-center text-dark hover:bg-orange transition"
+              class="absolute right-0 top-0 w-11 h-full rounded-lg flex items-center justify-center text-dark hover:bg-orange transition"
             >
               <X :size="14" :stroke-width="3" aria-hidden="true" />
             </button>
@@ -126,13 +126,9 @@ onBeforeUnmount(() => clearTimeout(timer))
         </div>
       </div>
 
-      <p v-if="pagedUsers.length > 0" class="sm:hidden text-[11.5px] text-gray">
-        เลื่อนซ้าย-ขวาเพื่อดูคอลัมน์ทั้งหมด
-      </p>
-
       <div class="overflow-x-auto -mx-1 px-1">
-        <table class="w-full min-w-[580px] text-[13px]">
-          <thead>
+        <table class="block md:table w-full text-[13px] [overflow-wrap:anywhere]">
+          <thead class="sr-only md:not-sr-only">
             <tr>
               <th scope="col" :class="th">ชื่อ</th>
               <th scope="col" :class="th">อีเมล</th>
@@ -140,24 +136,26 @@ onBeforeUnmount(() => clearTimeout(timer))
               <th scope="col" :class="th">บทบาท</th>
             </tr>
           </thead>
-          <tbody v-if="loadingUsers && users.length === 0">
-            <tr v-for="n in 6" :key="n" class="border-t-2 border-dark/10 animate-pulse">
-              <td class="py-3 pr-3"><div class="h-4 w-36 bg-dark/10 rounded"></div></td>
-              <td class="py-3 pr-3"><div class="h-4 w-48 bg-dark/10 rounded"></div></td>
-              <td class="py-3 pr-3"><div class="h-4 w-24 bg-dark/10 rounded"></div></td>
-              <td class="py-3"><div class="h-6 w-20 bg-dark/10 rounded-lg"></div></td>
+          <tbody v-if="loadingUsers && users.length === 0" class="block md:table-row-group">
+            <tr v-for="n in 6" :key="n" class="grid grid-cols-[minmax(0,1fr)_auto] md:table-row border-t-2 border-dark/10 animate-pulse">
+              <td class="py-3 pr-3"><div class="h-4 w-36 max-w-full bg-dark/10 rounded"></div></td>
+              <td class="col-span-2 pb-3 md:py-3 pr-3"><div class="h-4 w-48 max-w-full bg-dark/10 rounded"></div></td>
+              <td class="col-span-2 pb-3 md:py-3 pr-3"><div class="h-4 w-24 bg-dark/10 rounded"></div></td>
+              <td class="row-start-1 col-start-2 py-3"><div class="h-6 w-20 bg-dark/10 rounded-lg"></div></td>
             </tr>
           </tbody>
-          <tbody v-else :class="{ 'opacity-60 transition-opacity': loadingUsers }">
+          <tbody v-else class="block md:table-row-group" :class="{ 'opacity-60 transition-opacity': loadingUsers }">
             <tr
               v-for="u in pagedUsers"
               :key="u.id"
-              class="border-t-2 border-dark/10 hover:bg-gray-light/60 transition-colors"
+              class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-1.5 py-3 md:table-row border-t-2 border-dark/10 hover:bg-gray-light/60 transition-colors"
             >
-              <td class="py-2.5 pr-3 font-semibold text-dark">{{ fullName(u) }}</td>
-              <td class="py-2.5 pr-3 text-gray">{{ u.email }}</td>
-              <td class="py-2.5 pr-3 text-gray whitespace-nowrap tabular-nums">{{ fmtDate(u.created_at) }}</td>
-              <td class="py-2.5">
+              <td class="md:py-2.5 md:pr-3 font-semibold text-dark">{{ fullName(u) }}</td>
+              <td class="col-span-2 md:py-2.5 md:pr-3 text-gray">{{ u.email }}</td>
+              <td class="col-span-2 md:py-2.5 md:pr-3 text-gray md:whitespace-nowrap tabular-nums">
+                <span class="md:hidden">สมัครเมื่อ </span>{{ fmtDate(u.created_at) }}
+              </td>
+              <td class="row-start-1 col-start-2 md:py-2.5">
                 <span
                   class="inline-block border-2 border-dark rounded-lg px-2.5 py-0.5 text-[11.5px] font-bold whitespace-nowrap"
                   :class="roleBadge(u.role)"

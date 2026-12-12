@@ -385,13 +385,13 @@ watch(
         v-if="isOpen"
         role="dialog"
         aria-label="รายการแจ้งเตือน"
-        class="fixed inset-x-3 top-[calc(var(--navbar-height)+8px)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-[50px] sm:w-[360px] max-h-[70vh] sm:max-h-[440px] flex flex-col overflow-hidden bg-white border-3 border-dark rounded-2xl shadow-offset z-40 text-dark"
+        class="fixed inset-x-3 top-[calc(var(--navbar-height)+8px)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-[50px] sm:w-[360px] max-h-[min(440px,calc(100dvh-var(--navbar-height)-24px))] flex flex-col overflow-hidden bg-white border-3 border-dark rounded-2xl shadow-offset z-40 text-dark"
       >
         <!-- Sticky Header -->
         <div
-          class="shrink-0 flex items-center justify-between gap-2 px-4 py-2.5 border-b-2 border-dark bg-purple-light/50"
+          class="shrink-0 flex flex-wrap items-center justify-between gap-2 px-3 py-2.5 border-b-2 border-dark bg-purple-light/50"
         >
-          <div class="flex items-center gap-2 min-w-0">
+          <div class="flex items-center gap-2 whitespace-nowrap">
             <span class="font-mali font-bold text-[14px] text-dark">การแจ้งเตือน</span>
             <span
               v-if="unreadCount > 0"
@@ -401,13 +401,13 @@ watch(
             </span>
           </div>
 
-          <div v-if="notifications.length > 0" class="flex items-center gap-1.5 shrink-0">
+          <div v-if="notifications.length > 0" class="flex flex-wrap items-center gap-1.5 ml-auto">
             <button
               v-if="unreadCount > 0"
               type="button"
               @click="markAllAsRead"
               :disabled="markingAll"
-              class="inline-flex items-center gap-1 text-[11.5px] font-semibold text-purple-dark border-2 border-purple-dark/40 bg-white rounded-lg px-2 py-1 hover:bg-purple-light/60 transition disabled:opacity-50"
+              class="inline-flex items-center min-h-[40px] gap-1 text-[11.5px] font-semibold text-purple-dark border-2 border-purple-dark/40 bg-white rounded-lg px-2 py-1 hover:bg-purple-light/60 transition disabled:opacity-50"
             >
               <CheckCheck :size="13" :stroke-width="2.5" />
               อ่านทั้งหมด
@@ -415,7 +415,7 @@ watch(
             <button
               type="button"
               @click="requestDeleteAll"
-              class="inline-flex items-center gap-1 text-[11.5px] font-semibold text-danger-text border-2 border-danger bg-white rounded-lg px-2 py-1 hover:bg-red-50 transition"
+              class="inline-flex items-center min-h-[40px] gap-1 text-[11.5px] font-semibold text-danger-text border-2 border-danger bg-white rounded-lg px-2 py-1 hover:bg-red-50 transition"
             >
               <Trash2 :size="12" :stroke-width="2.5" />
               ลบทั้งหมด
@@ -424,7 +424,7 @@ watch(
         </div>
 
         <!-- Body -->
-        <div class="overflow-y-auto flex-1">
+        <div class="overflow-y-auto overscroll-contain min-h-0 flex-1">
           <div v-if="loading" class="p-6 text-center text-gray text-[13px]">
             กำลังโหลดการแจ้งเตือน...
           </div>
@@ -473,7 +473,7 @@ watch(
                   class="shrink-0 mt-0.5"
                   :class="n.is_read ? 'text-gray-600' : (n.type === 'quiz_focus_alert' ? 'text-danger-text' : 'text-purple-dark')"
                 />
-                <div class="flex-1 min-w-0">
+                <div class="flex-1 min-w-0 [overflow-wrap:anywhere]">
                   <p
                     class="text-[13px] font-semibold line-clamp-2 leading-snug"
                     :class="n.is_read ? 'text-gray-700' : 'text-dark'"
@@ -504,7 +504,7 @@ watch(
                   @click="deleteNotification($event, n)"
                   aria-label="ลบการแจ้งเตือนนี้"
                   title="ลบการแจ้งเตือนนี้"
-                  class="w-9 h-9 rounded-full border-2 border-danger/80 bg-white flex items-center justify-center text-danger-text hover:bg-danger hover:text-white hover:border-dark transition opacity-100 sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+                  class="w-11 h-11 rounded-full border-2 border-danger/80 bg-white flex items-center justify-center text-danger-text hover:bg-danger hover:text-white hover:border-dark transition [@media(hover:hover)]:opacity-0 group-hover:opacity-100 focus-visible:opacity-100"
                 >
                   <Trash2 :size="14" :stroke-width="2.5" />
                 </button>

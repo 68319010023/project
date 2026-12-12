@@ -976,19 +976,19 @@ async function handleSubmit() {
 
 <template>
   <BaseModal :model-value="true" :busy="saving || importing" :close-on-backdrop="!isDirty && !importing"
-    max-width="max-w-4xl" body-class="p-5 sm:p-7" @close="handleRequestClose">
+    max-width="max-w-4xl" body-class="p-3 sm:p-7" @close="handleRequestClose">
     <template #header="{ titleId }">
-      <div class="shrink-0 flex items-center gap-2.5 px-5 sm:px-6 py-4 border-b-3 border-dark bg-purple-light">
+      <div class="shrink-0 flex items-center gap-2 sm:gap-2.5 px-3 sm:px-6 py-3 sm:py-4 border-b-3 border-dark bg-purple-light">
         <button v-if="!isEdit" type="button" @click="emit('back')" :disabled="saving || importing"
           aria-label="กลับไปเลือกประเภทงาน"
-          class="w-9 h-9 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-orange transition shrink-0 disabled:opacity-40">
+          class="w-11 h-11 sm:w-9 sm:h-9 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-orange transition shrink-0 disabled:opacity-40">
           <ChevronLeft :size="16" :stroke-width="3" />
         </button>
-        <h2 :id="titleId" class="font-mali text-[18px] sm:text-xl font-bold text-dark flex-1 truncate">
+        <h2 :id="titleId" class="font-mali text-[18px] sm:text-xl font-bold text-dark flex-1 min-w-0 leading-snug [overflow-wrap:anywhere]">
           {{ isEdit ? 'แก้ไขแบบทดสอบ' : 'สร้างแบบทดสอบ' }}
         </h2>
         <button type="button" @click="handleRequestClose" :disabled="saving || importing" aria-label="ปิดหน้าต่าง"
-          class="w-10 h-10 -mr-1 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-orange transition shrink-0 disabled:opacity-40">
+          class="w-11 h-11 sm:w-10 sm:h-10 -mr-1 rounded-full border-2 border-dark bg-white flex items-center justify-center hover:bg-orange transition shrink-0 disabled:opacity-40">
           <X :size="16" :stroke-width="3" />
         </button>
       </div>
@@ -1001,13 +1001,13 @@ async function handleSubmit() {
     <div v-if="confirmDiscard"
       class="mb-4 rounded-xl border-2 border-dark bg-[#fff0d6] p-3.5 flex flex-col gap-2.5">
       <p class="text-[13px] font-bold text-dark">คุณมีคำถามหรือข้อมูลที่ยังไม่ได้บันทึก ต้องการปิดหน้าต่างนี้ไหม?</p>
-      <div class="flex items-center justify-end gap-2">
+      <div class="flex flex-wrap items-center justify-end gap-2">
         <button type="button" @click="confirmDiscard = false"
-          class="px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-[12.5px] font-semibold hover:bg-gray-light transition">
+          class="min-h-[44px] sm:min-h-0 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-white text-[12.5px] font-semibold hover:bg-gray-light transition">
           แก้ไขต่อ
         </button>
         <button type="button" @click="emit('close')"
-          class="px-3.5 py-1.5 rounded-lg border-2 border-dark bg-danger text-white text-[12.5px] font-bold hover:bg-red-700 transition">
+          class="min-h-[44px] sm:min-h-0 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-danger text-white text-[12.5px] font-bold hover:bg-red-700 transition">
           ปิดโดยไม่บันทึก
         </button>
       </div>
@@ -1036,23 +1036,23 @@ async function handleSubmit() {
 
       <!-- การเผยแพร่: เผยแพร่ทันที / ฉบับร่าง / ตั้งเวลาปล่อย (ซ่อนเมื่อมีคนส่งแล้ว) -->
       <div v-if="!questionsLocked" id="quiz-publish-section"
-        class="rounded-xl border-2 border-dark bg-gray-light/40 p-3.5 sm:p-4 flex flex-col gap-3">
+        class="rounded-xl border-2 border-dark bg-gray-light/40 p-2.5 sm:p-4 flex flex-col gap-3">
         <span class="block text-[13px] font-bold text-dark">การเผยแพร่</span>
-        <div class="grid grid-cols-3 gap-1.5 p-1 rounded-xl border-2 border-dark bg-white">
+        <div class="grid grid-cols-1 min-[480px]:grid-cols-3 gap-1.5 p-1 rounded-xl border-2 border-dark bg-white">
           <button type="button" @click="publishMode = 'now'" :disabled="saving || importing"
-            class="inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[13px] font-bold transition"
+            class="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[13px] font-bold transition"
             :class="publishMode === 'now' ? 'bg-dark text-white' : 'text-dark hover:bg-gray-light'">
             <Send :size="13" :stroke-width="2.5" />
             เผยแพร่ทันที
           </button>
           <button type="button" @click="publishMode = 'draft'" :disabled="saving || importing"
-            class="inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[13px] font-bold transition"
+            class="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[13px] font-bold transition"
             :class="publishMode === 'draft' ? 'bg-dark text-white' : 'text-dark hover:bg-gray-light'">
             <FileEdit :size="13" :stroke-width="2.5" />
             ฉบับร่าง
           </button>
           <button type="button" @click="publishMode = 'schedule'" :disabled="saving || importing"
-            class="inline-flex items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[13px] font-bold transition"
+            class="inline-flex min-h-[44px] sm:min-h-0 items-center justify-center gap-1.5 py-2 px-2 rounded-lg text-[12px] sm:text-[13px] font-bold transition"
             :class="publishMode === 'schedule' ? 'bg-dark text-white' : 'text-dark hover:bg-gray-light'">
             <Clock :size="13" :stroke-width="2.5" />
             ตั้งเวลาปล่อย
@@ -1078,7 +1078,7 @@ async function handleSubmit() {
       </div>
 
       <!-- กำหนดส่ง + คะแนนเต็ม -->
-      <div class="grid grid-cols-1 md:grid-cols-[1fr_220px] gap-4 items-start">
+      <div class="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_220px] gap-4 items-start">
         <div>
           <label for="quiz-due-date" class="block text-[13px] font-bold mb-1.5">กำหนดส่ง</label>
           <ThaiDateTimePicker
@@ -1107,12 +1107,12 @@ async function handleSubmit() {
         <div class="flex flex-wrap items-center gap-2">
           <span class="text-[12.5px] font-semibold text-gray mr-1">จำกัดเวลาทำ:</span>
           <button type="button" @click="timeLimitMinutes = null" :disabled="saving"
-            class="px-2.5 py-1 rounded-lg border-2 border-dark text-[12px] font-bold transition"
+            class="min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg border-2 border-dark text-[12px] font-bold transition"
             :class="!normalizedTimeLimit() ? 'bg-dark text-white' : 'bg-white text-dark hover:bg-gray-light'">
             ไม่จำกัด
           </button>
           <button v-for="min in TIME_LIMIT_PRESETS" :key="min" type="button" @click="timeLimitMinutes = min" :disabled="saving"
-            class="px-2.5 py-1 rounded-lg border-2 border-dark text-[12px] font-bold font-mono tabular-nums transition"
+            class="min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg border-2 border-dark text-[12px] font-bold font-mono tabular-nums transition"
             :class="normalizedTimeLimit() === min ? 'bg-dark text-white' : 'bg-white text-dark hover:bg-gray-light'">
             {{ min }} นาที
           </button>
@@ -1152,7 +1152,7 @@ async function handleSubmit() {
         </div>
 
         <div v-for="(q, qIndex) in questions" :key="q.tempId"
-          class="border-2 border-dark rounded-xl p-4 sm:p-5 flex flex-col gap-3 bg-gray-light/40">
+          class="border-2 border-dark rounded-xl p-2.5 sm:p-5 flex flex-col gap-3 bg-gray-light/40">
           <div class="flex items-center justify-between">
             <span class="font-mali font-bold text-[14px]">ข้อที่ {{ qIndex + 1 }}
               <span class="text-[11.5px] text-gray font-normal">({{ q.type === 'mc' ? 'ปรนัย' : 'อัตนัย' }})</span>
@@ -1161,7 +1161,7 @@ async function handleSubmit() {
           </div>
           <p v-if="q.question" class="text-[13.5px] whitespace-pre-wrap break-words">{{ q.question }}</p>
           <button v-if="q.previewUrl" type="button" @click="lightboxSrc = q.previewUrl"
-            class="self-start rounded-xl border-2 border-dark bg-white p-1.5 hover:shadow-offset-xs transition">
+            class="max-w-full self-start rounded-xl border-2 border-dark bg-white p-1.5 hover:shadow-offset-xs transition">
             <img :src="q.previewUrl" :alt="`ภาพประกอบข้อที่ ${qIndex + 1}`" class="max-h-40 max-w-full object-contain rounded-lg" />
           </button>
           <ul v-if="q.type === 'mc'" class="flex flex-col gap-1.5">
@@ -1169,10 +1169,10 @@ async function handleSubmit() {
               :class="q.correctIndex === ci ? 'font-bold text-green-dark' : 'text-gray'">
               <CircleCheck :size="14" :stroke-width="2.5" class="shrink-0 mt-0.5" :class="q.correctIndex === ci ? '' : 'opacity-0'" />
               <div class="flex flex-col gap-1 min-w-0">
-                <span v-if="c.text">{{ c.text }}</span>
+                <span v-if="c.text" class="[overflow-wrap:anywhere]">{{ c.text }}</span>
                 <button v-if="c.previewUrl" type="button" @click="lightboxSrc = c.previewUrl"
-                  class="self-start rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
-                  <img :src="c.previewUrl" :alt="`รูปตัวเลือกที่ ${ci + 1}`" class="max-h-24 max-w-[200px] object-contain rounded" />
+                  class="max-w-full self-start rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
+                  <img :src="c.previewUrl" :alt="`รูปตัวเลือกที่ ${ci + 1}`" class="max-h-24 max-w-full sm:max-w-[200px] object-contain rounded" />
                 </button>
               </div>
             </li>
@@ -1187,7 +1187,7 @@ async function handleSubmit() {
           @dragover.prevent="isDragging = true"
           @dragleave.prevent="isDragging = false"
           @drop.prevent="handleDrop"
-          class="rounded-2xl border-2 border-dashed border-dark p-4 sm:p-5 flex flex-col gap-3.5 transition"
+          class="rounded-2xl border-2 border-dashed border-dark p-2.5 sm:p-5 flex flex-col gap-3.5 transition"
           :class="isDragging ? 'bg-orange/20 border-solid' : 'bg-purple-light/30'">
 
           <div class="flex items-start justify-between gap-3 flex-wrap">
@@ -1204,7 +1204,7 @@ async function handleSubmit() {
             </div>
 
             <!-- โหมดการนำเข้า (แสดงเมื่อมีคำถามที่พิมพ์ไว้แล้ว) -->
-            <div v-if="hasTypedQuestions" class="flex border-2 border-dark rounded-lg overflow-hidden text-[11.5px] font-semibold shrink-0">
+            <div v-if="hasTypedQuestions" class="flex border-2 border-dark rounded-lg overflow-hidden text-[11.5px] font-semibold max-w-full min-h-[44px] sm:min-h-0">
               <button type="button" @click="importMode = 'replace'" :disabled="importing"
                 class="px-2.5 py-1 transition"
                 :class="importMode === 'replace' ? 'bg-dark text-white font-bold' : 'bg-white text-dark hover:bg-gray-light'">
@@ -1237,7 +1237,7 @@ async function handleSubmit() {
           <!-- ปุ่มเลือกไฟล์ -->
           <div v-else class="flex flex-wrap items-center gap-2">
             <button type="button" @click="triggerImportPicker" :disabled="saving"
-              class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-dark bg-white text-dark font-bold text-[12.5px]
+              class="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border-2 border-dark bg-white text-dark font-bold text-[12.5px]
                      shadow-offset-xs hover:-translate-y-0.5 hover:bg-orange/20 transition disabled:opacity-40">
               <Upload :size="14" :stroke-width="2.5" />
               เลือกไฟล์ PDF / CSV / TXT
@@ -1249,10 +1249,10 @@ async function handleSubmit() {
             class="flex flex-col gap-2 text-[12.5px] font-semibold text-danger-text bg-red-50 border-2 border-danger rounded-xl px-3 py-2.5">
             <div class="flex items-start gap-1.5">
               <AlertTriangle :size="14" :stroke-width="2.5" class="shrink-0 mt-0.5" />
-              <span>{{ importError }}</span>
+              <span class="[overflow-wrap:anywhere]">{{ importError }}</span>
             </div>
             <button v-if="canOfferAiFallback && !importing" type="button" @click="runAiFallbackImport"
-              class="self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-dark bg-orange text-dark text-[12px] font-bold
+              class="min-h-[44px] sm:min-h-0 self-start inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-dark bg-orange text-dark text-[12px] font-bold
                      shadow-offset-xs hover:-translate-y-0.5 transition">
               <Sparkles :size="13" :stroke-width="2.5" />
               ลองใช้ AI อ่านไฟล์นี้แทน (สำหรับไฟล์สแกน/จัดหน้าซับซ้อน)
@@ -1261,7 +1261,7 @@ async function handleSubmit() {
 
           <!-- สรุปผลการนำเข้า -->
           <div v-if="importSummary && !importing"
-            class="rounded-xl border-2 border-dark px-3.5 py-2.5 flex flex-col gap-1.5 text-[12.5px]"
+            class="[overflow-wrap:anywhere] rounded-xl border-2 border-dark px-3.5 py-2.5 flex flex-col gap-1.5 text-[12.5px]"
             :class="missingAnswerQuestions.length > 0 ? 'bg-[#fff0d6]' : 'bg-[#c8e6c9]'">
             <div class="flex items-center justify-between gap-2 flex-wrap">
               <p class="font-bold text-dark">
@@ -1270,11 +1270,11 @@ async function handleSubmit() {
               </p>
               <div class="flex items-center gap-1.5 flex-wrap">
                 <button v-if="missingAnswerQuestions.length > 0" type="button" @click="scrollToFirstMissingAnswer"
-                  class="px-2.5 py-1 rounded-lg border-2 border-dark bg-white text-[11.5px] font-bold text-dark hover:bg-orange transition">
+                  class="min-h-[44px] sm:min-h-0 px-2.5 py-1 rounded-lg border-2 border-dark bg-white text-[11.5px] font-bold text-dark hover:bg-orange transition">
                   ไปยังข้อที่ยังไม่มีเฉลย ({{ missingAnswerQuestions.length }})
                 </button>
                 <button v-if="canOfferAiFallback" type="button" @click="runAiFallbackImport"
-                  class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-dark bg-white text-[11.5px] font-bold text-purple-dark hover:bg-purple-light transition">
+                  class="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border-2 border-dark bg-white text-[11.5px] font-bold text-purple-dark hover:bg-purple-light transition">
                   <Sparkles :size="12" :stroke-width="2.5" />
                   แกะใหม่ด้วย AI
                 </button>
@@ -1296,7 +1296,7 @@ async function handleSubmit() {
             <span class="text-[12.5px] text-gray font-mitr font-normal tabular-nums">({{ questions.length }} ข้อ)</span>
           </p>
           <button v-if="canClearAll" type="button" @click="confirmClearAll = true" :disabled="saving || importing"
-            class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-dark bg-white text-danger-text text-[12px] font-bold
+            class="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border-2 border-dark bg-white text-danger-text text-[12px] font-bold
                    hover:bg-danger hover:text-white transition disabled:opacity-40">
             <Trash2 :size="13" :stroke-width="2.5" />
             ล้างข้อทั้งหมด
@@ -1311,20 +1311,20 @@ async function handleSubmit() {
           </p>
           <div class="flex items-center gap-2 ml-auto">
             <button type="button" @click="confirmClearAll = false"
-              class="px-3 py-1.5 rounded-lg border-2 border-dark bg-white text-[12px] font-semibold hover:bg-gray-light transition">
+              class="min-h-[44px] sm:min-h-0 px-3 py-1.5 rounded-lg border-2 border-dark bg-white text-[12px] font-semibold hover:bg-gray-light transition">
               ยกเลิก
             </button>
             <button type="button" @click="clearAllQuestions"
-              class="px-3.5 py-1.5 rounded-lg border-2 border-dark bg-danger text-white text-[12px] font-bold hover:bg-red-700 transition">
+              class="min-h-[44px] sm:min-h-0 px-3.5 py-1.5 rounded-lg border-2 border-dark bg-danger text-white text-[12px] font-bold hover:bg-red-700 transition">
               ล้างเลย
             </button>
           </div>
         </div>
 
         <div v-for="(q, qIndex) in questions" :key="q.tempId" :id="`quiz-q-${q.tempId}`"
-          class="border-2 rounded-xl p-4 sm:p-5 flex flex-col gap-4 bg-gray-light/40"
+          class="border-2 rounded-xl p-2.5 sm:p-5 flex flex-col gap-4 bg-gray-light/40"
           :class="fieldErrors[q.tempId] ? 'border-danger bg-red-50/40' : 'border-dark'">
-          <div class="flex items-center justify-between gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
             <div class="flex items-center gap-2 flex-wrap">
               <span class="font-mali font-bold text-[14px]">ข้อที่ {{ qIndex + 1 }}</span>
               <span v-if="importSummary && q.type === 'mc' && (q.correctIndex === null || !hasChoiceContent(q.choices[q.correctIndex]))"
@@ -1332,8 +1332,8 @@ async function handleSubmit() {
                 ยังไม่ได้เลือกเฉลย
               </span>
             </div>
-            <div class="flex items-center gap-2">
-              <div class="flex border-2 border-dark rounded-lg overflow-hidden text-[11.5px] font-semibold">
+            <div class="flex w-full min-[480px]:w-auto items-center justify-between gap-2">
+              <div class="flex min-h-[44px] sm:min-h-0 border-2 border-dark rounded-lg overflow-hidden text-[11.5px] font-semibold">
                 <button type="button" @click="q.type = 'mc'"
                   class="px-2.5 py-1.5 transition" :class="q.type === 'mc' ? 'bg-purple-light font-bold' : 'bg-white hover:bg-gray-light'">
                   ปรนัย
@@ -1345,7 +1345,7 @@ async function handleSubmit() {
               </div>
               <button type="button" @click="removeQuestion(q.tempId)" :disabled="questions.length <= 1"
                 :aria-label="`ลบคำถามข้อที่ ${qIndex + 1}`" title="ลบข้อนี้"
-                class="w-8 h-8 rounded-full border-2 border-danger flex items-center justify-center text-danger-text bg-white
+                class="shrink-0 w-11 h-11 sm:w-8 sm:h-8 rounded-full border-2 border-danger flex items-center justify-center text-danger-text bg-white
                        hover:border-dark hover:bg-danger hover:text-white transition disabled:opacity-30 disabled:pointer-events-none">
                 <Trash2 :size="14" :stroke-width="2.5" />
               </button>
@@ -1359,18 +1359,18 @@ async function handleSubmit() {
 
           <!-- รูปภาพประกอบโจทย์ -->
           <div class="flex flex-col gap-2">
-            <div v-if="q.previewUrl" class="relative self-start group">
+            <div v-if="q.previewUrl" class="relative max-w-full self-start group">
               <button type="button" @click="lightboxSrc = q.previewUrl" title="คลิกเพื่อดูรูปขนาดใหญ่"
-                class="block rounded-xl border-2 border-dark bg-white p-1.5 shadow-offset-xs hover:-translate-y-0.5 transition">
+                class="block max-w-full rounded-xl border-2 border-dark bg-white p-1.5 shadow-offset-xs hover:-translate-y-0.5 transition">
                 <img :src="q.previewUrl" :alt="`ภาพประกอบข้อที่ ${qIndex + 1}`"
                   class="max-h-44 max-w-full object-contain rounded-lg" />
                 <span class="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full border-2 border-dark bg-white/95 text-dark
-                             flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
+                             flex items-center justify-center sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100 transition">
                   <ZoomIn :size="13" :stroke-width="2.5" />
                 </span>
               </button>
               <button type="button" @click="removeImageFromTarget(q)" aria-label="ลบรูปประกอบโจทย์" title="ลบรูปประกอบ"
-                class="absolute -top-2 -right-2 w-7 h-7 rounded-full border-2 border-dark bg-white text-danger-text
+                class="absolute -top-2 -right-2 w-11 h-11 sm:w-7 sm:h-7 rounded-full border-2 border-dark bg-white text-danger-text
                        flex items-center justify-center shadow-offset-xs hover:bg-danger hover:text-white transition">
                 <X :size="13" :stroke-width="3" />
               </button>
@@ -1378,7 +1378,7 @@ async function handleSubmit() {
 
             <div class="flex items-center gap-2 flex-wrap">
               <button type="button" @click="openQuestionImagePicker(q)" :disabled="saving || importing"
-                class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 border-dark bg-white text-dark text-[12px] font-bold
+                class="min-h-[44px] sm:min-h-0 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg border-2 border-dark bg-white text-dark text-[12px] font-bold
                        hover:bg-purple-light/60 transition disabled:opacity-40">
                 <ImagePlus :size="14" :stroke-width="2.5" />
                 {{ q.previewUrl ? 'เปลี่ยนรูปประกอบโจทย์' : 'เพิ่มรูปประกอบโจทย์' }}
@@ -1391,44 +1391,44 @@ async function handleSubmit() {
 
           <!-- ตัวเลือกปรนัย -->
           <div v-if="q.type === 'mc'" class="flex flex-col gap-3">
-            <div v-for="(choice, cIndex) in q.choices" :key="choice.id" class="flex flex-col gap-2">
-              <div class="flex items-center gap-2.5">
+            <div v-for="(choice, cIndex) in q.choices" :key="choice.id" class="flex flex-col gap-2 border-b border-dark/20 pb-3 min-[480px]:border-0 min-[480px]:pb-0">
+              <div class="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] gap-2 min-[480px]:flex min-[480px]:gap-2.5 items-center">
                 <button type="button" @click="q.correctIndex = cIndex" title="เลือกเป็นคำตอบที่ถูก"
                   :aria-label="`เลือกตัวเลือกที่ ${cIndex + 1} เป็นคำตอบที่ถูก`"
-                  class="shrink-0 w-9 h-9 rounded-full border-2 flex items-center justify-center transition"
+                  class="shrink-0 w-11 h-11 sm:w-9 sm:h-9 rounded-full border-2 flex items-center justify-center transition"
                   :class="q.correctIndex === cIndex ? 'border-green-dark bg-green-100 text-green-dark' : 'border-dark bg-white text-gray hover:bg-gray-light'">
                   <CircleCheck :size="17" :stroke-width="2.5" />
                 </button>
                 <input v-model="choice.text" type="text"
                   @paste="handlePasteImage($event, choice, { isChoice: true })"
-                  class="flex-1 min-w-0 border-2 border-dark rounded-lg px-3.5 py-2 text-[13.5px] bg-white focus:outline-none focus:bg-purple-light/20 transition"
+                  class="col-span-3 flex-1 min-w-0 border-2 border-dark rounded-lg px-3.5 py-2 text-[13.5px] bg-white focus:outline-none focus:bg-purple-light/20 transition"
                   :placeholder="choice.previewUrl ? 'คำอธิบายตัวเลือก' : `ตัวเลือกที่ ${cIndex + 1}`" />
                 <button type="button" @click="openChoiceImagePicker(q, choice)" :disabled="saving || importing"
                   :title="choice.previewUrl ? 'เปลี่ยนรูปตัวเลือก' : 'แนบรูปภาพให้ตัวเลือกนี้ (หรือวางด้วย Ctrl+V)'"
                   :aria-label="`แนบรูปภาพตัวเลือกที่ ${cIndex + 1}`"
-                  class="shrink-0 w-9 h-9 rounded-lg border-2 border-dark flex items-center justify-center text-dark transition disabled:opacity-40"
+                  class="col-start-3 shrink-0 w-11 h-11 sm:w-9 sm:h-9 rounded-lg border-2 border-dark flex items-center justify-center text-dark transition disabled:opacity-40"
                   :class="choice.previewUrl ? 'bg-purple-light hover:bg-purple' : 'bg-white hover:bg-purple-light/60'">
                   <ImagePlus :size="16" :stroke-width="2.5" />
                 </button>
                 <button type="button" @click="removeChoice(q, cIndex)" :disabled="q.choices.length <= 2"
                   :aria-label="`ลบตัวเลือกที่ ${cIndex + 1}`" title="ลบตัวเลือกนี้"
-                  class="shrink-0 w-9 h-9 rounded-full border-2 border-transparent flex items-center justify-center text-gray
+                  class="shrink-0 w-11 h-11 sm:w-9 sm:h-9 rounded-full border-2 border-transparent flex items-center justify-center text-gray
                          hover:border-dark hover:bg-danger hover:text-white transition disabled:opacity-30 disabled:pointer-events-none">
                   <X :size="15" :stroke-width="2.5" />
                 </button>
               </div>
 
               <!-- พรีวิวรูปภาพตัวเลือก -->
-              <div v-if="choice.previewUrl" class="pl-11 flex items-start gap-2">
-                <div class="relative group">
+              <div v-if="choice.previewUrl" class="sm:pl-11 flex items-start gap-2">
+                <div class="relative min-w-0 max-w-full group">
                   <button type="button" @click="lightboxSrc = choice.previewUrl" title="คลิกเพื่อดูรูปขนาดใหญ่"
-                    class="block rounded-lg border-2 border-dark bg-white p-1 shadow-offset-xs hover:-translate-y-0.5 transition">
+                    class="block max-w-full rounded-lg border-2 border-dark bg-white p-1 shadow-offset-xs hover:-translate-y-0.5 transition">
                     <img :src="choice.previewUrl" :alt="`รูปตัวเลือกที่ ${cIndex + 1}`"
-                      class="max-h-24 max-w-[220px] object-contain rounded" />
+                      class="max-h-24 max-w-full sm:max-w-[220px] object-contain rounded" />
                   </button>
                   <button type="button" @click="removeImageFromTarget(choice)"
                     :aria-label="`ลบรูปตัวเลือกที่ ${cIndex + 1}`" title="ลบรูปตัวเลือก"
-                    class="absolute -top-2 -right-2 w-6 h-6 rounded-full border-2 border-dark bg-white text-danger-text
+                    class="absolute -top-2 -right-2 w-11 h-11 sm:w-6 sm:h-6 rounded-full border-2 border-dark bg-white text-danger-text
                            flex items-center justify-center hover:bg-danger hover:text-white transition">
                     <X :size="11" :stroke-width="3" />
                   </button>
@@ -1436,7 +1436,7 @@ async function handleSubmit() {
               </div>
             </div>
             <button type="button" @click="addChoice(q)" :disabled="q.choices.length >= 6"
-              class="self-start inline-flex items-center gap-1 text-[12.5px] font-bold text-purple-dark hover:underline transition disabled:opacity-40">
+              class="min-h-[44px] sm:min-h-0 self-start inline-flex items-center gap-1 text-[12.5px] font-bold text-purple-dark hover:underline transition disabled:opacity-40">
               <Plus :size="14" :stroke-width="2.5" />
               เพิ่มตัวเลือก
             </button>
@@ -1473,20 +1473,20 @@ async function handleSubmit() {
     <template v-if="!loading && !loadFailed" #footer>
       <div class="flex flex-col gap-2.5">
         <p v-if="errorMsg" role="alert"
-          class="text-danger-text text-[12.5px] font-semibold bg-red-50 border-2 border-danger rounded-lg px-3 py-2">
+          class="[overflow-wrap:anywhere] text-danger-text text-[12.5px] font-semibold bg-red-50 border-2 border-danger rounded-lg px-3 py-2">
           {{ errorMsg }}
         </p>
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <span class="text-[12.5px] font-mono font-bold text-dark tabular-nums">
             รวม {{ questions.length }} ข้อ · {{ maxScore }} คะแนน
           </span>
-          <div class="flex items-center gap-2 ml-auto">
+          <div class="flex w-full gap-2 sm:w-auto sm:ml-auto">
             <button type="button" @click="handleRequestClose" :disabled="saving || importing"
-              class="border-2 border-dark rounded-xl px-4 py-2 font-semibold text-[13.5px] bg-white hover:bg-gray-light transition disabled:opacity-50">
+              class="border-2 border-dark rounded-xl shrink-0 min-h-[44px] sm:min-h-0 px-2.5 sm:px-4 py-2 font-semibold text-[13.5px] bg-white hover:bg-gray-light transition disabled:opacity-50">
               ยกเลิก
             </button>
             <button type="submit" form="quiz-modal-form" :disabled="saving || importing"
-              class="border-2 border-dark rounded-xl px-5 py-2 font-bold text-[13.5px] bg-orange text-dark shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50 disabled:hover:translate-y-0">
+              class="border-2 border-dark rounded-xl flex-1 sm:flex-initial min-h-[44px] sm:min-h-0 px-2.5 sm:px-5 py-2 font-bold text-[13.5px] bg-orange text-dark shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50 disabled:hover:translate-y-0">
               {{ submitButtonText }}
             </button>
           </div>

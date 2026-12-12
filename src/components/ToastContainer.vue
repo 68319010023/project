@@ -63,7 +63,7 @@ function configFor(type) {
             <component :is="configFor(item.type).icon" :size="15" :stroke-width="2.5" />
           </span>
 
-          <p class="flex-1 text-[13.5px] font-medium leading-snug break-words pt-0.5">
+          <p class="flex-1 min-w-0 text-[13.5px] font-medium leading-snug break-words pt-0.5">
             {{ item.message }}
           </p>
 
@@ -71,7 +71,7 @@ function configFor(type) {
             type="button"
             @click="dismissToast(item.id)"
             aria-label="ปิดการแจ้งเตือน"
-            class="w-8 h-8 -mr-1 -mt-0.5 rounded-lg border-2 border-transparent hover:border-dark hover:bg-dark/5 flex items-center justify-center shrink-0 text-dark/70 hover:text-dark transition"
+            class="w-11 h-11 -mr-2 -my-1.5 rounded-lg border-2 border-transparent hover:border-dark hover:bg-dark/5 flex items-center justify-center shrink-0 text-dark/70 hover:text-dark transition"
           >
             <X :size="15" :stroke-width="2.75" />
           </button>

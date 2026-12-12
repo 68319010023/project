@@ -127,7 +127,7 @@ async function handleCreate() {
           type="button"
           @click="close"
           :disabled="loading"
-          class="flex-1 px-5 py-2.5 rounded-xl border-2 border-dark bg-white text-dark font-bold text-[13.5px] shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50 transition"
+          class="flex-1 min-h-11 px-2 sm:px-5 py-2.5 rounded-xl border-2 border-dark bg-white text-dark font-bold text-[13.5px] shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-50 transition"
         >
           ยกเลิก
         </button>
@@ -135,7 +135,7 @@ async function handleCreate() {
           type="submit"
           form="create-classroom-form"
           :disabled="loading"
-          class="flex-1 px-5 py-2.5 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[13.5px] shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-40 transition"
+          class="flex-1 min-h-11 px-2 sm:px-5 py-2.5 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[13.5px] shadow-offset-sm hover:-translate-y-0.5 active:translate-y-0.5 active:shadow-none disabled:opacity-40 transition"
         >
           {{ loading ? 'กำลังสร้าง...' : 'สร้างห้อง' }}
         </button>

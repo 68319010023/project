@@ -99,7 +99,7 @@ function handleExportCsv() {
       </div>
 
       <button type="button" @click="handleExportCsv" :disabled="loading || gradebook.rows.length === 0"
-        class="inline-flex items-center gap-2 border-2 border-dark rounded-xl px-4 py-2 font-bold text-[13px]
+        class="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 border-2 border-dark rounded-xl px-4 py-2 font-bold text-[13px]
                bg-[#c8e6c9] text-dark shadow-offset-sm hover:-translate-y-0.5 hover:bg-green-200 transition disabled:opacity-40 disabled:pointer-events-none">
         <Download :size="15" :stroke-width="2.5" />
         ส่งออก CSV (Excel)
@@ -147,9 +147,9 @@ function handleExportCsv() {
 
     <!-- แถบค้นหา + กรองประเภท -->
     <div class="flex items-center justify-between gap-3 flex-wrap">
-      <div class="inline-flex items-center gap-0.5 p-1 bg-white border-2 border-dark rounded-xl shadow-offset-xs">
+      <div class="grid w-full grid-cols-3 sm:inline-flex sm:w-auto items-center gap-0.5 p-1 bg-white border-2 border-dark rounded-xl shadow-offset-xs">
         <button v-for="f in FILTERS" :key="f.id" type="button" @click="kindFilter = f.id"
-          class="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-[12.5px] font-bold transition"
+          class="inline-flex items-center justify-center gap-1 sm:gap-1.5 px-1 sm:px-3.5 py-1.5 min-h-[44px] sm:min-h-0 rounded-lg text-[12.5px] font-bold transition"
           :class="kindFilter === f.id ? 'bg-dark text-white' : 'text-gray hover:bg-gray-light hover:text-dark'">
           <component :is="f.icon" v-if="f.icon" :size="13" :stroke-width="2.5" />
           {{ f.label }}
@@ -159,7 +159,7 @@ function handleExportCsv() {
       <div class="relative w-full sm:w-[240px]">
         <Search :size="15" :stroke-width="2.5" class="absolute left-3 top-1/2 -translate-y-1/2 text-gray pointer-events-none" />
         <input v-model="searchQuery" type="text" placeholder="ค้นหาชื่อนักเรียน..." aria-label="ค้นหาชื่อนักเรียนในสมุดคะแนน"
-          class="w-full pl-9 pr-9 py-2 rounded-xl border-2 border-dark bg-white text-[13px] text-dark
+          class="w-full min-h-[44px] sm:min-h-0 pl-9 pr-9 py-2 rounded-xl border-2 border-dark bg-white text-[13px] text-dark
                  placeholder:text-gray outline-none focus:bg-purple-light/20 transition" />
         <button v-if="searchQuery" type="button" @click="searchQuery = ''" aria-label="ล้างคำค้นหา"
           class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center hover:bg-orange transition">
@@ -173,28 +173,32 @@ function handleExportCsv() {
 
     <!-- Empty states -->
     <div v-else-if="gradebook.rows.length === 0"
-      class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px]">
+      class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px] [overflow-wrap:anywhere]">
       ยังไม่มีนักเรียนในห้องนี้
     </div>
 
     <div v-else-if="gradebook.columns.length === 0"
-      class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px]">
+      class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px] [overflow-wrap:anywhere]">
       ยังไม่มีงานหรือแบบทดสอบที่เผยแพร่แล้วในหมวดหมู่นี้
     </div>
 
     <div v-else-if="filteredRows.length === 0"
-      class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px]">
+      class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px] [overflow-wrap:anywhere]">
       ไม่พบนักเรียนที่ตรงกับ "{{ searchQuery }}"
     </div>
 
     <!-- ตารางสมุดคะแนน -->
     <div v-else class="bg-white border-3 border-dark rounded-2xl shadow-offset overflow-hidden">
-      <div class="overflow-x-auto">
+      <p class="sm:hidden text-[12px] text-gray px-3 py-2 border-b-2 border-dark">
+        เลื่อนตารางซ้ายขวาเพื่อดูคะแนนแต่ละงาน
+      </p>
+      <div class="overflow-x-auto overscroll-x-contain scroll-pl-[112px] sm:scroll-pl-[180px] sm:scroll-pr-[115px]"
+        tabindex="0" role="region" aria-label="ตารางคะแนนของนักเรียน">
         <table class="w-full border-collapse text-[12.5px]">
           <thead>
             <tr class="bg-purple-light/50 border-b-3 border-dark text-dark">
               <th scope="col"
-                class="sticky left-0 z-10 bg-[#efe2f7] text-left px-3.5 py-3 font-mali font-bold text-[13px] min-w-[180px] border-r-2 border-dark">
+                class="sticky left-0 z-10 bg-[#efe2f7] text-left px-2 sm:px-3.5 py-3 font-mali font-bold text-[13px] min-w-[112px] sm:min-w-[180px] border-r-2 border-dark">
                 นักเรียน ({{ filteredRows.length }})
               </th>
               <th v-for="col in gradebook.columns" :key="col.key" scope="col"
@@ -204,7 +208,7 @@ function handleExportCsv() {
                     :class="col.kind === 'quiz' ? 'bg-purple-light' : 'bg-[#fff0d6]'">
                     {{ col.kind === 'quiz' ? 'Quiz' : 'การบ้าน' }}
                   </span>
-                  <span class="block font-bold text-[12px] leading-snug line-clamp-2 group-hover:underline" :title="col.title">
+                  <span class="block font-bold text-[12px] leading-snug line-clamp-2 [overflow-wrap:anywhere] group-hover:underline" :title="col.title">
                     {{ col.title }}
                   </span>
                   <span class="block text-[10.5px] font-mono text-gray mt-0.5 tabular-nums">
@@ -213,7 +217,7 @@ function handleExportCsv() {
                 </router-link>
               </th>
               <th scope="col"
-                class="sticky right-0 z-10 bg-[#efe2f7] text-center px-3.5 py-3 font-mali font-bold text-[13px] min-w-[115px] border-l-2 border-dark">
+                class="sm:sticky sm:right-0 sm:z-10 bg-[#efe2f7] text-center px-1 sm:px-3.5 py-3 font-mali font-bold text-[12px] sm:text-[13px] min-w-[76px] sm:min-w-[115px] border-l-2 border-dark">
                 คะแนนรวม
               </th>
             </tr>
@@ -222,14 +226,14 @@ function handleExportCsv() {
           <tbody class="divide-y divide-dark/15">
             <tr v-for="row in filteredRows" :key="row.studentId" class="hover:bg-gray-light/40 transition">
               <!-- คอลัมน์ชื่อนักเรียน (Sticky Left) -->
-              <td class="sticky left-0 z-10 bg-white px-3.5 py-2.5 border-r-2 border-dark">
+              <td class="sticky left-0 z-10 bg-white px-2 sm:px-3.5 py-2.5 border-r-2 border-dark">
                 <router-link :to="{ name: 'teacher-student-overview', params: { id: classroomId, studentId: row.studentId } }"
-                  class="flex items-center gap-2.5 group min-w-0">
-                  <span class="w-8 h-8 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-purple-light flex items-center justify-center font-mali font-bold text-[11px]">
+                  class="flex items-center gap-2.5 group min-h-[44px] sm:min-h-0 max-w-[94px] sm:max-w-[220px]">
+                  <span class="w-8 h-8 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-purple-light hidden sm:flex items-center justify-center font-mali font-bold text-[11px]">
                     <img v-if="row.img" :src="row.img" class="w-full h-full object-cover" alt="" />
                     <span v-else>{{ row.initials }}</span>
                   </span>
-                  <span class="font-semibold text-[13px] text-dark truncate group-hover:text-purple-dark group-hover:underline">
+                  <span class="font-semibold text-[13px] text-dark line-clamp-3 sm:line-clamp-2 [overflow-wrap:anywhere] group-hover:text-purple-dark group-hover:underline">
                     {{ row.fullName }}
                   </span>
                 </router-link>
@@ -239,7 +243,7 @@ function handleExportCsv() {
               <td v-for="(cell, ci) in row.cells" :key="gradebook.columns[ci].key"
                 class="px-2.5 py-2.5 text-center border-r border-dark/15 font-mono tabular-nums"
                 :class="cellToneClass(cell)">
-                <router-link :to="workRouteFor(gradebook.columns[ci])" class="block hover:underline">
+                <router-link :to="workRouteFor(gradebook.columns[ci])" class="flex min-h-[44px] sm:min-h-0 items-center justify-center hover:underline">
                   <template v-if="cell.status === 'graded'">
                     <span>{{ cell.score }}</span>
                     <span class="text-[10.5px] opacity-60">/{{ cell.maxScore }}</span>
@@ -257,7 +261,7 @@ function handleExportCsv() {
               </td>
 
               <!-- คอลัมน์รวม (Sticky Right) -->
-              <td class="sticky right-0 z-10 bg-white px-3 py-2.5 text-center border-l-2 border-dark tabular-nums">
+              <td class="sm:sticky sm:right-0 sm:z-10 bg-white px-1 sm:px-3 py-2.5 text-center border-l-2 border-dark tabular-nums">
                 <p class="font-mono font-bold text-[13px] text-dark">
                   {{ row.earnedTotal }}<span class="text-[11px] text-gray font-normal">/{{ row.totalMaxScore }}</span>
                 </p>
@@ -272,14 +276,14 @@ function handleExportCsv() {
           <!-- แถวสรุปค่าเฉลี่ยทั้งห้อง -->
           <tfoot>
             <tr class="bg-gray-light border-t-3 border-dark font-bold text-dark">
-              <td class="sticky left-0 z-10 bg-gray-light px-3.5 py-2.5 border-r-2 border-dark text-[12.5px]">
+              <td class="sticky left-0 z-10 bg-gray-light px-2 sm:px-3.5 py-2.5 border-r-2 border-dark text-[12.5px]">
                 ค่าเฉลี่ยทั้งห้อง
               </td>
               <td v-for="(avg, ci) in gradebook.summary.columnAverages" :key="gradebook.columns[ci].key"
                 class="px-2.5 py-2.5 text-center border-r border-dark/15 font-mono tabular-nums text-[12px]">
                 {{ avg !== null ? avg : '-' }}
               </td>
-              <td class="sticky right-0 z-10 bg-gray-light px-3 py-2.5 text-center border-l-2 border-dark font-mono tabular-nums text-[12px]">
+              <td class="sm:sticky sm:right-0 sm:z-10 bg-gray-light px-1 sm:px-3 py-2.5 text-center border-l-2 border-dark font-mono tabular-nums text-[12px]">
                 {{ gradebook.summary.classAvgPercent !== null ? `${gradebook.summary.classAvgPercent}%` : '-' }}
               </td>
             </tr>

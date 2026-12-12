@@ -147,7 +147,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-    <div class="bg-gray-light min-h-screen font-mitr">
+    <div class="bg-gray-light min-h-screen supports-[height:100dvh]:min-h-dvh font-mitr">
         <AppNavbar :show-search="false" :breadcrumb="[
             { label: homeLabel, to: homePath },
             { label: 'โปรไฟล์ของฉัน' },
@@ -173,12 +173,12 @@ onBeforeUnmount(() => {
                         </div>
 
                         <div class="min-w-0 lg:mt-3">
-                            <p class="font-mali font-bold text-[17px] truncate">
+                            <p class="font-mali font-bold text-[17px] [overflow-wrap:anywhere]">
                                 {{ formatFullName(profile?.name, profile?.lastname) }}
                             </p>
-                            <p class="mt-1.5 lg:mt-2.5 inline-flex items-center gap-1.5 text-[12px] text-gray-300 truncate max-w-full">
+                            <p class="mt-1.5 lg:mt-2.5 inline-flex items-center gap-1.5 text-[12px] text-gray-300 max-w-full">
                                 <Mail :size="12" :stroke-width="2.5" aria-hidden="true" class="shrink-0" />
-                                <span class="truncate">{{ profile?.email }}</span>
+                                <span class="[overflow-wrap:anywhere]">{{ profile?.email }}</span>
                             </p>
                         </div>
                     </div>
@@ -196,7 +196,7 @@ onBeforeUnmount(() => {
                         <router-link :to="{ path: '/settings', query: { from: 'profile' } }"
                             aria-label="แก้ไขโปรไฟล์"
                             title="แก้ไขโปรไฟล์"
-                            class="inline-flex items-center justify-center gap-1 px-3 py-1.5 rounded-full border-2 border-white/40 bg-white/10 text-white text-[12px] font-semibold hover:bg-white/20 transition">
+                            class="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-11 lg:min-h-0 rounded-full border-2 border-white/40 bg-white/10 text-white text-[12px] font-semibold hover:bg-white/20 transition">
                             <Pencil :size="13" :stroke-width="2.5" aria-hidden="true" />
                             <span>แก้ไข</span>
                         </router-link>
@@ -218,12 +218,12 @@ onBeforeUnmount(() => {
                     </a>
                     <div v-if="!isAdmin" class="hidden lg:block h-0.5 bg-dark/10 my-1 mx-2" aria-hidden="true"></div>
                     <router-link :to="{ path: '/settings', query: { from: 'profile' } }"
-                        class="flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-dark font-semibold text-[13.5px] hover:bg-dark/15 transition">
+                        class="flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-1.5 sm:gap-2.5 px-2 sm:px-3.5 py-2.5 min-h-[44px] rounded-xl text-dark font-semibold text-[13.5px] hover:bg-dark/15 transition">
                         <Settings :size="16" :stroke-width="2.5" aria-hidden="true" />
                         ตั้งค่า
                     </router-link>
                     <button type="button" @click="showLogoutModal = true"
-                        class="flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-xl text-danger-text font-semibold text-[13.5px] hover:bg-red-100 transition text-left">
+                        class="flex-1 lg:flex-none flex items-center justify-center lg:justify-start gap-1.5 sm:gap-2.5 px-2 sm:px-3.5 py-2.5 min-h-[44px] rounded-xl text-danger-text font-semibold text-[13.5px] hover:bg-red-100 transition text-left">
                         <LogOut :size="16" :stroke-width="2.5" aria-hidden="true" />
                         ออกจากระบบ
                     </button>
@@ -236,7 +236,7 @@ onBeforeUnmount(() => {
                 <!-- คำทักทาย + ปุ่มหลัก -->
                 <div class="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
                     <div>
-                        <h1 class="font-mali font-bold text-[22px] sm:text-2xl text-dark">
+                        <h1 class="font-mali font-bold text-[22px] sm:text-2xl text-dark [overflow-wrap:anywhere]">
                             {{ greeting }}{{ profile?.name ? ` คุณ${stripNamePrefix(profile.name)}` : '' }}
                         </h1>
                         <p class="text-[12.5px] sm:text-[13px] text-gray mt-1">{{ todayLabel }} · นี่คือภาพรวมบัญชีของคุณ</p>
@@ -278,7 +278,7 @@ onBeforeUnmount(() => {
                 <template v-else>
                     <!-- Stat cards -->
                     <div class="grid grid-cols-2 gap-3 sm:gap-4">
-                        <div class="bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5 flex items-center gap-3">
+                        <div class="bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5 flex flex-col items-start min-[480px]:flex-row min-[480px]:items-center gap-3">
                             <div
                                 class="w-11 h-11 shrink-0 rounded-xl border-2 border-dark bg-purple-light flex items-center justify-center">
                                 <School :size="20" :stroke-width="2.5" class="text-dark" aria-hidden="true" />
@@ -295,7 +295,7 @@ onBeforeUnmount(() => {
                             </div>
                         </div>
 
-                        <div class="bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5 flex items-center gap-3">
+                        <div class="bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5 flex flex-col items-start min-[480px]:flex-row min-[480px]:items-center gap-3">
                             <div
                                 class="w-11 h-11 shrink-0 rounded-xl border-2 border-dark bg-orange flex items-center justify-center">
                                 <Layers :size="20" :stroke-width="2.5" class="text-dark" aria-hidden="true" />
@@ -331,10 +331,10 @@ onBeforeUnmount(() => {
                                     class="absolute left-3 top-1/2 -translate-y-1/2 text-gray pointer-events-none" />
                                 <input v-model="searchQuery" type="search" aria-label="ค้นหาห้องเรียน"
                                     placeholder="ค้นหาห้องเรียน..."
-                                    class="w-full pl-9 pr-10 py-2 rounded-lg border-2 border-dark bg-white text-[13px] text-dark
+                                    class="w-full min-h-11 pl-9 pr-11 py-2 rounded-lg border-2 border-dark bg-white text-[13px] text-dark
                                            placeholder:text-gray outline-none focus:bg-gray-light transition" />
                                 <button v-if="searchQuery" type="button" @click="searchQuery = ''" aria-label="ล้างคำค้นหา"
-                                    class="absolute right-1 top-1/2 -translate-y-1/2 w-8 h-8 rounded-lg flex items-center justify-center hover:bg-orange transition">
+                                    class="absolute right-0 top-0 w-11 h-full rounded-lg flex items-center justify-center hover:bg-orange transition">
                                     <X :size="14" :stroke-width="3" aria-hidden="true" />
                                 </button>
                             </div>
@@ -359,7 +359,7 @@ onBeforeUnmount(() => {
                             <AlertTriangle :size="24" :stroke-width="2.5" class="text-danger-text" aria-hidden="true" />
                             <p class="text-[13.5px] font-semibold text-danger-text">{{ loadError }}</p>
                             <button type="button" @click="loadClassrooms"
-                                class="inline-flex items-center gap-2 px-4 py-2 min-h-[40px] rounded-xl border-2 border-dark bg-white text-dark text-[13px] font-bold shadow-offset-xs hover:-translate-y-0.5 transition">
+                                class="inline-flex items-center gap-2 px-4 py-2 min-h-[44px] rounded-xl border-2 border-dark bg-white text-dark text-[13px] font-bold shadow-offset-xs hover:-translate-y-0.5 transition">
                                 <RefreshCw :size="14" :stroke-width="2.5" aria-hidden="true" />
                                 ลองใหม่
                             </button>
@@ -380,13 +380,13 @@ onBeforeUnmount(() => {
                                 </p>
                             </div>
                             <router-link :to="homePath"
-                                class="inline-flex items-center gap-1.5 px-4 py-2 min-h-[40px] rounded-xl border-2 border-dark bg-orange text-dark text-[13px] font-bold shadow-offset-xs hover:-translate-y-0.5 transition">
+                                class="inline-flex items-center gap-1.5 px-4 py-2 min-h-[44px] rounded-xl border-2 border-dark bg-orange text-dark text-[13px] font-bold shadow-offset-xs hover:-translate-y-0.5 transition">
                                 {{ isTeacher ? 'สร้างห้องเรียน' : 'ไปเข้าร่วมห้องเรียน' }}
                             </router-link>
                         </div>
 
                         <p v-else-if="filteredClassrooms.length === 0"
-                            class="border-2 border-dashed border-dark/30 rounded-xl p-8 mt-3 text-center text-gray text-[13px]">
+                            class="border-2 border-dashed border-dark/30 rounded-xl p-8 mt-3 text-center text-gray text-[13px] [overflow-wrap:anywhere]">
                             ไม่พบห้องเรียนที่ตรงกับ "{{ searchQuery }}"
                         </p>
 
@@ -399,13 +399,13 @@ onBeforeUnmount(() => {
                                         class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark bg-purple-light flex items-center justify-center">
                                         <School :size="16" :stroke-width="2.5" class="text-dark" aria-hidden="true" />
                                     </div>
-                                    <div class="flex-1 min-w-0">
-                                        <p class="text-[13.5px] font-semibold text-dark truncate">{{ c.name }}</p>
+                                    <div class="flex-1 min-w-0 flex flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3 [overflow-wrap:anywhere]">
+                                        <p class="text-[13.5px] font-semibold text-dark sm:truncate">{{ c.name }}</p>
+                                        <span v-if="c.grade_level"
+                                            class="max-w-full sm:max-w-[45%] shrink-0 border-2 border-dark rounded-lg px-2 py-0.5 bg-white font-mono text-[11px] font-bold text-dark">
+                                            {{ c.grade_level }}
+                                        </span>
                                     </div>
-                                    <span v-if="c.grade_level"
-                                        class="shrink-0 border-2 border-dark rounded-lg px-2 py-0.5 bg-white font-mono text-[11px] font-bold text-dark">
-                                        {{ c.grade_level }}
-                                    </span>
                                     <ChevronRight :size="16" :stroke-width="2.5" aria-hidden="true"
                                         class="shrink-0 text-gray group-hover:translate-x-0.5 transition-transform" />
                                 </router-link>

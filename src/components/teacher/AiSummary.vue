@@ -184,7 +184,7 @@ async function copyText() {
 
 <template>
   <div class="max-w-[1000px] mx-auto px-4 sm:px-6 pb-8">
-    <section class="bg-white border-3 border-dark rounded-2xl shadow-offset p-5 sm:p-6 flex flex-col gap-5">
+    <section class="bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-6 flex flex-col gap-5">
 
       <!-- หัวการ์ด -->
       <div class="flex items-start gap-3 flex-wrap">
@@ -201,15 +201,15 @@ async function copyText() {
           </p>
         </div>
 
-        <div class="flex items-center gap-2">
+        <div class="flex w-full flex-wrap sm:w-auto items-center gap-2">
           <button v-if="result && !loading" type="button" @click="copyText"
-            class="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border-2 border-dark bg-white text-[12.5px] font-bold hover:bg-gray-light transition">
+            class="inline-flex min-h-[44px] sm:min-h-0 items-center gap-1.5 px-3 py-2 rounded-xl border-2 border-dark bg-white text-[12.5px] font-bold hover:bg-gray-light transition">
             <Check v-if="copied" :size="13" :stroke-width="3" />
             <Copy v-else :size="13" :stroke-width="2.5" />
             {{ copied ? 'คัดลอกแล้ว' : 'คัดลอก' }}
           </button>
           <button type="button" @click="generate" :disabled="loading || loadingCache"
-            class="inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[13px]
+            class="inline-flex min-h-[44px] sm:min-h-0 items-center gap-2 px-4 py-2 rounded-xl border-2 border-dark bg-orange text-dark font-bold text-[13px]
                    shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-60 disabled:pointer-events-none">
             <RefreshCw :size="14" :stroke-width="2.5" :class="loading ? 'animate-spin' : ''" />
             {{ loading ? 'กำลังสรุป...' : result ? 'สรุปใหม่' : 'สรุปด้วย AI' }}
@@ -262,7 +262,7 @@ async function copyText() {
       </p>
 
       <!-- ผลสรุป -->
-      <div v-if="!loadingCache && result" class="flex flex-col gap-4 transition-opacity" :class="loading ? 'opacity-40' : ''">
+      <div v-if="!loadingCache && result" class="flex flex-col gap-4 [overflow-wrap:anywhere] transition-opacity" :class="loading ? 'opacity-40' : ''">
         <div v-if="result.source === 'local_analytics'"
           class="self-start inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border-2 border-dark bg-[#fff0d6] text-[11px] font-bold text-dark">
           โหมดวิเคราะห์สถิติสำรอง (AI ภายนอกไม่พร้อมชั่วคราว)

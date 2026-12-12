@@ -367,7 +367,7 @@ watch([classroomId, assignmentId], loadPageData)
     <div class="max-w-[1000px] mx-auto px-4 sm:px-6 py-6 sm:py-8">
       <!-- Skeleton body while loading -->
       <div v-if="assignmentDetailLoading" class="space-y-6 animate-pulse">
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4">
           <div v-for="n in 4" :key="n" class="h-[72px] bg-white border-3 border-dark rounded-2xl" />
         </div>
         <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -391,7 +391,7 @@ watch([classroomId, assignmentId], loadPageData)
           class="bg-white border-3 border-dark rounded-2xl shadow-offset p-5 sm:p-6 mb-8">
           <template v-if="assignmentDetail.description">
             <h2 class="font-mali font-bold text-[16px] text-dark mb-2">รายละเอียดงาน</h2>
-            <p class="text-[14px] text-dark leading-relaxed whitespace-pre-wrap">{{ assignmentDetail.description }}</p>
+            <p class="text-[14px] text-dark leading-relaxed whitespace-pre-wrap [overflow-wrap:anywhere]">{{ assignmentDetail.description }}</p>
           </template>
 
           <div v-if="teacherAttachments.length > 0"
@@ -426,50 +426,50 @@ watch([classroomId, assignmentId], loadPageData)
         </div>
 
         <!-- ===== การ์ดสรุป ===== -->
-        <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 sm:gap-4 mb-8">
+        <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-8">
           <button type="button" @click="statusFilter = 'all'"
-            class="bg-white border-3 border-dark rounded-2xl px-3.5 py-3 flex items-center gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition">
+            class="bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#bbdefb] flex items-center justify-center">
               <Users :size="18" :stroke-width="2.5" />
             </div>
             <div class="min-w-0">
               <p class="text-[20px] sm:text-[22px] leading-none font-bold tabular-nums">{{ submissions.length }}</p>
-              <p class="text-[12px] text-gray mt-1 truncate">ส่งแล้ว</p>
+              <p class="text-[12px] text-gray mt-1">ส่งแล้ว</p>
             </div>
           </button>
 
           <button type="button" @click="statusFilter = 'pending'"
-            class="border-3 border-dark rounded-2xl px-3.5 py-3 flex items-center gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition"
+            class="border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition"
             :class="pendingCount > 0 ? 'bg-[#ffd699]' : 'bg-white'">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-white flex items-center justify-center">
               <Clock :size="18" :stroke-width="2.5" />
             </div>
             <div class="min-w-0">
               <p class="text-[20px] sm:text-[22px] leading-none font-bold tabular-nums">{{ pendingCount }}</p>
-              <p class="text-[12px] text-dark/75 mt-1 truncate">รอตรวจ</p>
+              <p class="text-[12px] text-dark/75 mt-1">รอตรวจ</p>
             </div>
           </button>
 
           <button type="button" @click="statusFilter = 'graded'"
-            class="bg-white border-3 border-dark rounded-2xl px-3.5 py-3 flex items-center gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition">
+            class="bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#c8e6c9] flex items-center justify-center">
               <CheckCircle2 :size="18" :stroke-width="2.5" />
             </div>
             <div class="min-w-0">
               <p class="text-[20px] sm:text-[22px] leading-none font-bold tabular-nums">{{ gradedCount }}</p>
-              <p class="text-[12px] text-gray mt-1 truncate">ตรวจแล้ว</p>
+              <p class="text-[12px] text-gray mt-1">ตรวจแล้ว</p>
             </div>
           </button>
 
           <button type="button" @click="statusFilter = 'missing'"
-            class="border-3 border-dark rounded-2xl px-3.5 py-3 flex items-center gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition"
+            class="border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition"
             :class="missingStudents.length > 0 ? 'bg-red-50' : 'bg-white'">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#ffcdd2] flex items-center justify-center">
               <UserX :size="18" :stroke-width="2.5" class="text-danger-text" />
             </div>
             <div class="min-w-0">
               <p class="text-[20px] sm:text-[22px] leading-none font-bold tabular-nums">{{ missingStudents.length }}</p>
-              <p class="text-[12px] text-dark/75 mt-1 truncate">ยังไม่ส่ง</p>
+              <p class="text-[12px] text-dark/75 mt-1">ยังไม่ส่ง</p>
             </div>
           </button>
         </div>
@@ -488,7 +488,7 @@ watch([classroomId, assignmentId], loadPageData)
               <Search :size="15" :stroke-width="2.5"
                 class="absolute left-3 top-1/2 -translate-y-1/2 text-gray pointer-events-none" />
               <input v-model="search" type="text" placeholder="ค้นหาชื่อนักเรียน..." aria-label="ค้นหาชื่อนักเรียน"
-                class="w-full pl-9 pr-9 py-2 rounded-xl border-2 border-dark bg-white text-[13px] text-dark
+                class="w-full min-h-[44px] sm:min-h-0 pl-9 pr-9 py-2 rounded-xl border-2 border-dark bg-white text-[13px] text-dark
                        placeholder:text-gray outline-none focus:bg-purple-light/20 transition" />
               <button v-if="search" type="button" @click="search = ''" aria-label="ล้างคำค้นหา"
                 class="absolute right-2 top-1/2 -translate-y-1/2 w-6 h-6 rounded-full flex items-center justify-center hover:bg-orange transition">
@@ -497,9 +497,9 @@ watch([classroomId, assignmentId], loadPageData)
             </div>
           </div>
 
-          <div class="flex flex-wrap gap-1.5">
+          <div class="grid grid-cols-2 sm:flex sm:flex-wrap gap-1.5">
             <button v-for="f in STATUS_FILTERS" :key="f.key" type="button" @click="statusFilter = f.key"
-              class="px-3.5 py-1.5 rounded-xl border-2 border-dark text-[12.5px] font-bold tabular-nums transition"
+              class="px-2 sm:px-3.5 min-h-[44px] sm:min-h-0 py-1.5 rounded-xl border-2 border-dark text-[12.5px] font-bold tabular-nums transition"
               :class="statusFilter === f.key ? 'bg-dark text-white shadow-offset-xs' : 'bg-white text-dark hover:bg-gray-light'">
               {{ f.label }}
             </button>
@@ -516,7 +516,7 @@ watch([classroomId, assignmentId], loadPageData)
             นักเรียนทุกคนส่งงานชิ้นนี้ครบแล้ว!
           </p>
           <p v-else-if="filteredMissingStudents.length === 0"
-            class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 text-center text-gray text-[13.5px]">
+            class="bg-white border-3 border-dashed border-dark/30 rounded-2xl p-8 [overflow-wrap:anywhere] text-center text-gray text-[13.5px]">
             ไม่พบนักเรียนที่ตรงกับ "{{ search }}"
           </p>
           <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -528,7 +528,7 @@ watch([classroomId, assignmentId], loadPageData)
                 <span v-else>{{ getNameInitials(m.profiles?.name, m.profiles?.lastname) }}</span>
               </div>
               <div class="min-w-0 flex-1">
-                <p class="font-semibold text-[13.5px] text-dark truncate">{{ formatFullName(m.profiles?.name, m.profiles?.lastname) }}</p>
+                <p class="font-semibold text-[13.5px] text-dark line-clamp-2 [overflow-wrap:anywhere]">{{ formatFullName(m.profiles?.name, m.profiles?.lastname) }}</p>
                 <p class="text-[11px] text-danger-text font-semibold">ยังไม่ส่งงาน</p>
               </div>
               <ChevronRight :size="16" :stroke-width="2.5" class="shrink-0 text-gray group-hover:translate-x-0.5 transition" />
@@ -565,7 +565,7 @@ watch([classroomId, assignmentId], loadPageData)
                 </div>
 
                 <div class="min-w-0 flex-1">
-                  <p class="font-semibold text-[13.5px] text-dark truncate">
+                  <p class="font-semibold text-[13.5px] text-dark line-clamp-2 [overflow-wrap:anywhere]">
                     {{ formatFullName(sub.profiles?.name, sub.profiles?.lastname) }}
                   </p>
                   <p v-if="isLate(assignmentDetail.due_date, sub.submitted_at)" class="text-[11px] font-bold text-danger-text">
@@ -596,14 +596,14 @@ watch([classroomId, assignmentId], loadPageData)
     <BaseModal v-model="showModal" :busy="!!(modalSub && grading[modalSub.id]?.saving)"
       max-width="max-w-lg" :aria-label="modalSub ? `ตรวจงานของ ${modalSub.profiles?.name ?? ''}` : 'ตรวจงาน'">
       <template #header="{ titleId, close }">
-        <div v-if="modalSub" class="shrink-0 flex items-center gap-3 px-5 py-4 border-b-3 border-dark bg-purple-light">
+        <div v-if="modalSub" class="shrink-0 flex items-center gap-2 sm:gap-3 px-3 py-3 sm:px-5 sm:py-4 border-b-3 border-dark bg-purple-light">
           <div class="w-11 h-11 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-white
                       flex items-center justify-center font-mali font-bold text-[14px]">
             <img v-if="modalSub.profiles?.img" :src="modalSub.profiles.img" class="w-full h-full object-cover" alt="" />
             <span v-else>{{ getNameInitials(modalSub.profiles?.name, modalSub.profiles?.lastname) }}</span>
           </div>
           <div class="min-w-0 flex-1">
-            <h2 :id="titleId" class="font-mali font-bold text-[16px] text-dark truncate">
+            <h2 :id="titleId" class="font-mali font-bold text-[16px] text-dark line-clamp-2 [overflow-wrap:anywhere]">
               {{ formatFullName(modalSub.profiles?.name, modalSub.profiles?.lastname) }}
             </h2>
             <p class="text-[11.5px]"
@@ -612,7 +612,7 @@ watch([classroomId, assignmentId], loadPageData)
             </p>
           </div>
           <button type="button" @click="close" :disabled="grading[modalSub.id]?.saving" aria-label="ปิดหน้าต่าง"
-            class="shrink-0 w-10 h-10 rounded-full border-2 border-dark bg-white flex items-center justify-center text-dark hover:bg-orange disabled:opacity-40 transition">
+            class="shrink-0 w-11 h-11 sm:w-10 sm:h-10 rounded-full border-2 border-dark bg-white flex items-center justify-center text-dark hover:bg-orange disabled:opacity-40 transition">
             <X :size="16" :stroke-width="3" />
           </button>
         </div>
@@ -662,7 +662,7 @@ watch([classroomId, assignmentId], loadPageData)
         <div class="pt-4 border-t-3 border-dashed border-dark/20">
           <template v-if="!grading[modalSub.id]?.open">
             <div v-if="hasScore(modalSub)"
-              class="rounded-xl border-3 border-dark bg-[#c8e6c9] p-4 flex items-start justify-between gap-2">
+              class="rounded-xl border-3 border-dark bg-[#c8e6c9] p-3 sm:p-4 flex flex-col min-[480px]:flex-row items-start justify-between gap-2">
               <div class="min-w-0 flex-1">
                 <p class="inline-flex items-center gap-1.5 text-[15px] font-bold text-dark tabular-nums">
                   <Check :size="16" :stroke-width="3" />
@@ -674,7 +674,7 @@ watch([classroomId, assignmentId], loadPageData)
                 </p>
               </div>
               <button type="button" @click="openGrading(modalSub)"
-                class="shrink-0 inline-flex items-center gap-1 text-[12px] font-bold border-2 border-dark rounded-lg px-2.5 py-1.5 bg-white hover:-translate-y-0.5 transition">
+                class="shrink-0 min-h-[44px] sm:min-h-0 inline-flex items-center gap-1 text-[12px] font-bold border-2 border-dark rounded-lg px-2.5 py-1.5 bg-white hover:-translate-y-0.5 transition">
                 <Pencil :size="12" :stroke-width="2.5" />
                 แก้ไข
               </button>
@@ -686,11 +686,11 @@ watch([classroomId, assignmentId], loadPageData)
           </template>
 
           <div v-else class="flex flex-col gap-3">
-            <div class="flex items-center gap-2">
+            <div class="flex flex-wrap items-center gap-2">
               <label for="grade-score-input" class="text-[13px] font-bold text-dark">คะแนน</label>
               <input id="grade-score-input" data-autofocus type="number" v-model="grading[modalSub.id].score"
                 min="0" :max="assignmentDetail.max_score" placeholder="0"
-                class="w-24 border-2 border-dark rounded-lg px-2.5 py-2 text-[14px] font-mono font-bold tabular-nums outline-none focus:bg-purple-light/20" />
+                class="w-24 min-h-[44px] sm:min-h-0 border-2 border-dark rounded-lg px-2.5 py-2 text-[14px] font-mono font-bold tabular-nums outline-none focus:bg-purple-light/20" />
               <span class="text-[13px] text-gray tabular-nums">/ {{ assignmentDetail.max_score }}</span>
             </div>
 
@@ -699,7 +699,7 @@ watch([classroomId, assignmentId], loadPageData)
               class="w-full border-2 border-dark rounded-xl px-3 py-2 text-[13px] resize-none outline-none focus:bg-purple-light/20" />
 
             <p v-if="grading[modalSub.id].error" role="alert"
-              class="text-[12.5px] text-danger-text font-semibold bg-red-50 border-2 border-danger rounded-lg px-3 py-2">
+              class="[overflow-wrap:anywhere] text-[12.5px] text-danger-text font-semibold bg-red-50 border-2 border-danger rounded-lg px-3 py-2">
               {{ grading[modalSub.id].error }}
             </p>
           </div>
@@ -707,7 +707,7 @@ watch([classroomId, assignmentId], loadPageData)
       </div>
 
       <template #footer>
-        <div v-if="modalSub" class="flex flex-wrap items-center justify-end gap-2">
+        <div v-if="modalSub" class="flex flex-wrap items-center justify-end gap-2 [&>button]:min-h-[44px] sm:[&>button]:min-h-0">
           <template v-if="grading[modalSub.id]?.open">
             <button v-if="hasScore(modalSub)" type="button" @click="cancelGrading(modalSub.id)"
               :disabled="grading[modalSub.id].saving"
@@ -721,7 +721,7 @@ watch([classroomId, assignmentId], loadPageData)
             </button>
             <button v-if="nextSubmission" type="button" @click="saveGrading(modalSub, { advance: true })"
               :disabled="grading[modalSub.id].saving"
-              class="inline-flex items-center gap-1 border-2 border-dark rounded-xl px-4 py-2 text-[13px] font-bold bg-orange text-dark shadow-offset-xs hover:-translate-y-0.5 transition disabled:opacity-50">
+              class="inline-flex w-full sm:w-auto justify-center items-center gap-1 border-2 border-dark rounded-xl px-4 py-2 text-[13px] font-bold bg-orange text-dark shadow-offset-xs hover:-translate-y-0.5 transition disabled:opacity-50">
               บันทึกและไปคนถัดไป
               <ChevronRight :size="15" :stroke-width="3" />
             </button>
