@@ -99,8 +99,7 @@ const urgencyClass = (a) => {
         <!-- การ์ดความคืบหน้า -->
         <button
           type="button"
-          class="sm:col-span-2 text-left bg-[#c8e6c9] border-3 border-dark rounded-2xl p-5
-                 shadow-offset hover:-translate-y-1 hover:shadow-offset-lg transition"
+          class="interactive-card sm:col-span-2 text-left bg-[#c8e6c9] border-3 border-dark rounded-2xl p-5"
           @click="emit('go-tab', 'assignments')"
         >
           <div class="flex items-center justify-between gap-2 mb-3">
@@ -136,8 +135,7 @@ const urgencyClass = (a) => {
         <div class="grid grid-cols-2 sm:grid-cols-1 gap-4">
           <button
             type="button"
-            class="bg-white border-3 border-dark rounded-2xl px-2.5 sm:px-4 py-3 flex items-center gap-2 sm:gap-3 text-left
-                   shadow-offset hover:-translate-y-1 hover:shadow-offset-lg transition"
+            class="interactive-card bg-white border-3 border-dark rounded-2xl px-2.5 sm:px-4 py-3 flex items-center gap-2 sm:gap-3 text-left"
             @click="emit('go-tab', 'assignments')"
           >
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#bbdefb] flex items-center justify-center">
@@ -152,8 +150,7 @@ const urgencyClass = (a) => {
 
           <button
             type="button"
-            class="bg-white border-3 border-dark rounded-2xl px-2.5 sm:px-4 py-3 flex items-center gap-2 sm:gap-3 text-left
-                   shadow-offset hover:-translate-y-1 hover:shadow-offset-lg transition"
+            class="interactive-card bg-white border-3 border-dark rounded-2xl px-2.5 sm:px-4 py-3 flex items-center gap-2 sm:gap-3 text-left"
             @click="emit('go-tab', 'members')"
           >
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#f8bbd0] flex items-center justify-center">
@@ -221,8 +218,7 @@ const urgencyClass = (a) => {
               <li v-for="a in pagedOverdue" :key="`${a.kind}-${a.id}`">
                 <router-link
                   :to="linkFor(a)"
-                  class="group grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex items-center gap-x-3 gap-y-2 border-3 border-dark rounded-2xl px-3.5 py-3
-                         shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
+                  class="interactive-card group grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex items-center gap-x-3 gap-y-2 border-3 border-dark rounded-2xl px-3.5 py-3"
                   :class="urgencyClass(a).card"
                 >
                   <div
@@ -311,8 +307,7 @@ const urgencyClass = (a) => {
               <li v-for="a in pagedUpcoming" :key="`${a.kind}-${a.id}`">
                 <router-link
                   :to="linkFor(a)"
-                  class="group grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex items-center gap-x-3 gap-y-2 border-3 border-dark rounded-2xl px-3.5 py-3
-                         shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
+                  class="interactive-card group grid grid-cols-[auto_minmax(0,1fr)_auto] lg:flex items-center gap-x-3 gap-y-2 border-3 border-dark rounded-2xl px-3.5 py-3"
                   :class="urgencyClass(a).card"
                 >
                   <div

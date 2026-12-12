@@ -669,7 +669,7 @@ onBeforeUnmount(() => {
                       </p>
                       <div v-if="questionContent(q).imagePath && imageSrc(questionContent(q).imagePath)" class="mt-3">
                         <button type="button" @click="lightboxSrc = imageSrc(questionContent(q).imagePath)" title="คลิกเพื่อขยายรูป"
-                          class="group relative inline-block max-w-full rounded-xl border-2 border-dark bg-gray-light/40 p-2 hover:shadow-offset-xs transition">
+                          class="interactive-card group relative inline-block max-w-full rounded-xl border-2 border-dark bg-gray-light/40 p-2">
                           <img :src="imageSrc(questionContent(q).imagePath)" :alt="`ภาพประกอบข้อที่ ${startIndex + i + 1}`"
                             class="max-h-72 max-w-full object-contain rounded-lg bg-white" />
                           <span class="absolute bottom-3 right-3 inline-flex items-center gap-1 px-2 py-1 rounded-lg border-2 border-dark bg-white/95
@@ -691,11 +691,8 @@ onBeforeUnmount(() => {
                         :disabled="answersLocked" />
                       <!-- การ์ดตัวเลือกเมื่อมีรูปภาพประกอบตัวเลือก -->
                       <div v-if="questionHasChoiceImages(q)"
-                        class="flex flex-col gap-2.5 h-full border-3 border-dark rounded-xl p-3.5 text-[14px] text-dark transition
-                               peer-focus-visible:ring-2 peer-focus-visible:ring-purple-dark peer-focus-visible:ring-offset-2"
-                        :class="answers[q.id] === c.originalIndex
-                          ? 'bg-purple-light shadow-offset-sm -translate-y-0.5'
-                          : 'bg-white hover:bg-gray-light hover:-translate-y-0.5'">
+                        class="interactive-card flex flex-col gap-2.5 h-full border-3 border-dark rounded-xl p-3.5 text-[14px] text-dark"
+                        :class="answers[q.id] === c.originalIndex ? 'bg-purple-light' : 'bg-white'">
                         <div class="flex items-center gap-2.5">
                           <span
                             class="w-8 h-8 shrink-0 rounded-full border-2 border-dark flex items-center justify-center font-mali font-bold text-[14px] transition"
@@ -721,11 +718,8 @@ onBeforeUnmount(() => {
                       </div>
 
                       <!-- การ์ดตัวเลือกข้อความล้วน -->
-                      <div v-else class="flex items-center gap-3 border-3 border-dark rounded-xl px-4 py-2.5 text-[14px] text-dark transition
-                                  peer-focus-visible:ring-2 peer-focus-visible:ring-purple-dark peer-focus-visible:ring-offset-2"
-                        :class="answers[q.id] === c.originalIndex
-                          ? 'bg-purple-light shadow-offset-sm -translate-y-0.5'
-                          : 'bg-white hover:bg-gray-light hover:-translate-y-0.5'">
+                      <div v-else class="interactive-card flex items-center gap-3 border-3 border-dark rounded-xl px-4 py-2.5 text-[14px] text-dark"
+                        :class="answers[q.id] === c.originalIndex ? 'bg-purple-light' : 'bg-white'">
                         <span
                           class="w-8 h-8 shrink-0 rounded-full border-2 border-dark flex items-center justify-center font-mali font-bold text-[14px] transition"
                           :class="answers[q.id] === c.originalIndex ? 'bg-dark text-white' : 'bg-white text-dark'">
@@ -761,7 +755,7 @@ onBeforeUnmount(() => {
                     </p>
                     <button v-if="questionContent(q).imagePath && imageSrc(questionContent(q).imagePath)"
                       type="button" @click="lightboxSrc = imageSrc(questionContent(q).imagePath)"
-                      class="mt-2 inline-block max-w-full rounded-lg border-2 border-dark/40 bg-gray-light/40 p-1 hover:border-dark transition">
+                      class="interactive-card mt-2 inline-block max-w-full rounded-lg border-2 border-dark bg-gray-light/40 p-1">
                       <img :src="imageSrc(questionContent(q).imagePath)" :alt="`ภาพประกอบข้อที่ ${startIndex + i + 1}`"
                         class="max-h-40 max-w-full object-contain rounded bg-white" />
                     </button>
@@ -790,7 +784,7 @@ onBeforeUnmount(() => {
                     </p>
                     <button v-if="submittedMcAnswer(q).imagePath && imageSrc(submittedMcAnswer(q).imagePath)"
                       type="button" @click="lightboxSrc = imageSrc(submittedMcAnswer(q).imagePath)"
-                      class="self-start max-w-full rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
+                      class="interactive-card self-start max-w-full rounded-lg border-2 border-dark bg-white p-1">
                       <img :src="imageSrc(submittedMcAnswer(q).imagePath)" alt="รูปคำตอบของคุณ"
                         class="max-h-28 max-w-[min(100%,220px)] object-contain rounded" />
                     </button>

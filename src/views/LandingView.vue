@@ -381,7 +381,7 @@ onUnmounted(() => {
                     <div class="relative max-w-[400px] w-full mx-auto md:mx-0 md:ml-auto">
                         <button type="button" @click="playReport"
                             aria-label="เล่นตัวอย่างกราฟรายงาน AI รายบุคคลอีกครั้ง"
-                            class="w-full bg-white border-3 border-dark rounded-2xl shadow-offset p-5 text-left cursor-pointer select-none hover:-translate-y-0.5 transition">
+                            class="interactive-card w-full bg-white border-3 border-dark rounded-2xl p-5 text-left cursor-pointer select-none">
                             <div class="flex items-center justify-between gap-2">
                                 <span class="font-mali font-bold text-[15px] text-dark">รายงาน AI รายบุคคล</span>
                                 <span

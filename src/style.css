@@ -351,6 +351,62 @@ html[data-theme="midnight"] textarea::placeholder {
   }
 }
 
+/* One interaction for links, action buttons and selectable cards.
+   Move the surface and shorten its shadow by the same amount. */
+.interactive-card {
+  --card-shift: 0px;
+  --card-depth: calc(3px - var(--card-shift));
+  --card-ink: var(--shadow-color);
+  box-shadow: var(--card-depth) var(--card-depth) 0 var(--card-ink);
+  translate: var(--card-shift) var(--card-shift);
+  transition: translate 140ms ease-out, box-shadow 140ms ease-out,
+              border-color 140ms ease-out, background-color 140ms ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .interactive-card:where(:hover) {
+    --card-shift: -2px;
+  }
+}
+
+/* Nested actions such as Edit and Zoom have their own feedback. */
+.interactive-card:where([data-touch-pressed], :active:not(:has(button:active))),
+input[type="radio"]:active + .interactive-card {
+  --card-shift: 2px;
+  transition-duration: 60ms;
+}
+
+.interactive-card:is(:disabled, [aria-disabled="true"]),
+input[type="radio"]:disabled + .interactive-card {
+  --card-shift: 0px;
+}
+
+/* Selection persists after release. Focus stays a separate keyboard outline. */
+.interactive-card:is([aria-pressed="true"], [aria-checked="true"]),
+label.interactive-card:has(> input:checked),
+input[type="radio"]:checked + .interactive-card {
+  --card-ink: var(--purple-dark);
+  border-color: var(--card-ink);
+}
+
+.interactive-card:focus-visible,
+label.interactive-card:has(> input:focus-visible),
+input[type="radio"]:focus-visible + .interactive-card {
+  outline: 3px solid var(--purple-dark);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .interactive-card {
+    translate: none;
+    transition: none;
+  }
+}
+
+html[data-reduce-motion="true"] .interactive-card {
+  translate: none;
+}
+
 @layer utilities {
   .no-scrollbar {
     scrollbar-width: none;

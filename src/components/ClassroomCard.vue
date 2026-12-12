@@ -36,7 +36,7 @@ function formatCount(n) {
 
 <template>
   <div
-    class="bg-white border-3 border-dark rounded-2xl shadow-offset overflow-hidden transition-all duration-150 hover:-translate-y-1 hover:shadow-offset-lg flex flex-col h-full"
+    class="bg-white border-3 border-dark rounded-2xl overflow-hidden flex flex-col h-full"
   >
     <!-- Banner -->
     <div

@@ -960,10 +960,7 @@ const inputBaseClass = `w-full min-w-0 px-3.5 py-2.5 rounded-xl border-2 bg-whit
                             <button v-for="t in themes" :key="t.id" type="button"
                                 role="radio" :aria-checked="themeId === t.id && !showCustomEditor"
                                 @click="handleSelectTheme(t.id)"
-                                class="group text-left rounded-2xl border-3 bg-white p-3.5 flex flex-col gap-3 transition"
-                                :class="themeId === t.id && !showCustomEditor
-                                    ? 'border-dark shadow-offset -translate-y-0.5 ring-2 ring-purple-dark ring-offset-2'
-                                    : 'border-dark/35 hover:border-dark hover:shadow-offset-sm hover:-translate-y-0.5'">
+                                class="interactive-card group text-left rounded-2xl border-3 border-dark bg-white p-3.5 flex flex-col gap-3">
 
                                 <!-- พรีวิวหน้าตาจิ๋วของแต่ละธีม -->
                                 <div class="w-full rounded-xl border-2 overflow-hidden flex flex-col"
@@ -1072,12 +1069,9 @@ const inputBaseClass = `w-full min-w-0 px-3.5 py-2.5 rounded-xl border-2 bg-whit
                                 role="radio" :aria-checked="themeId === CUSTOM_THEME_ID || showCustomEditor"
                                 tabindex="0"
                                 @click="handleClickCustomCard"
-                                @keydown.enter.prevent="handleClickCustomCard"
-                                @keydown.space.prevent="handleClickCustomCard"
-                                class="group cursor-pointer text-left rounded-2xl border-3 bg-white p-3.5 flex flex-col gap-3 transition"
-                                :class="(themeId === CUSTOM_THEME_ID || showCustomEditor)
-                                    ? 'border-dark shadow-offset -translate-y-0.5 ring-2 ring-purple-dark ring-offset-2'
-                                    : 'border-dark/35 hover:border-dark hover:shadow-offset-sm hover:-translate-y-0.5'">
+                                @keydown.enter.self.prevent="handleClickCustomCard"
+                                @keydown.space.self.prevent="handleClickCustomCard"
+                                class="interactive-card group cursor-pointer text-left rounded-2xl border-3 border-dark bg-white p-3.5 flex flex-col gap-3">
 
                                 <!-- พรีวิวหน้าตาจิ๋วของธีมกำหนดเอง (อัปเดตสดขณะแต่งสี) -->
                                 <div class="w-full rounded-xl border-2 overflow-hidden flex flex-col"
@@ -1205,18 +1199,16 @@ const inputBaseClass = `w-full min-w-0 px-3.5 py-2.5 rounded-xl border-2 bg-whit
                                 <span class="text-[12.5px] font-bold text-dark">โหมดความสว่าง</span>
                                 <div class="grid grid-cols-2 gap-2.5 max-w-sm">
                                     <button type="button" @click="setCustomMode('light')"
-                                        class="min-h-[42px] px-3.5 py-2 rounded-xl border-2 font-bold text-[13px] inline-flex items-center justify-center gap-2 transition"
-                                        :class="customDraft.mode === 'light'
-                                            ? 'border-dark bg-orange text-dark shadow-offset-xs'
-                                            : 'border-dark/30 bg-white text-dark hover:border-dark'">
+                                        :aria-pressed="customDraft.mode === 'light'"
+                                        class="interactive-card min-h-[42px] px-3.5 py-2 rounded-xl border-2 border-dark font-bold text-[13px] text-dark inline-flex items-center justify-center gap-2"
+                                        :class="customDraft.mode === 'light' ? 'bg-orange' : 'bg-white'">
                                         <Sun :size="15" :stroke-width="2.5" aria-hidden="true" />
                                         โหมดสว่าง
                                     </button>
                                     <button type="button" @click="setCustomMode('dark')"
-                                        class="min-h-[42px] px-3.5 py-2 rounded-xl border-2 font-bold text-[13px] inline-flex items-center justify-center gap-2 transition"
-                                        :class="customDraft.mode === 'dark'
-                                            ? 'border-dark bg-orange text-dark shadow-offset-xs'
-                                            : 'border-dark/30 bg-white text-dark hover:border-dark'">
+                                        :aria-pressed="customDraft.mode === 'dark'"
+                                        class="interactive-card min-h-[42px] px-3.5 py-2 rounded-xl border-2 border-dark font-bold text-[13px] text-dark inline-flex items-center justify-center gap-2"
+                                        :class="customDraft.mode === 'dark' ? 'bg-orange' : 'bg-white'">
                                         <Moon :size="15" :stroke-width="2.5" aria-hidden="true" />
                                         โหมดมืด
                                     </button>
@@ -1309,10 +1301,8 @@ const inputBaseClass = `w-full min-w-0 px-3.5 py-2.5 rounded-xl border-2 bg-whit
                                     <button v-for="opt in FONT_SCALE_OPTIONS" :key="opt.id" type="button"
                                         role="radio" :aria-checked="displayPrefs.fontScale === opt.id"
                                         @click="handleSelectFontScale(opt.id)"
-                                        class="text-left rounded-xl border-2 p-3 flex flex-col gap-1 transition"
-                                        :class="displayPrefs.fontScale === opt.id
-                                            ? 'border-dark bg-accent-soft shadow-offset-xs'
-                                            : 'border-dark/30 bg-white hover:border-dark hover:bg-gray-light'">
+                                        class="interactive-card text-left rounded-xl border-2 border-dark p-3 flex flex-col gap-1"
+                                        :class="displayPrefs.fontScale === opt.id ? 'bg-accent-soft' : 'bg-white'">
                                         <div class="flex items-center justify-between gap-2">
                                             <span class="font-bold text-dark" :style="{ fontSize: opt.sampleSize }">
                                                 กขค · {{ opt.label }}

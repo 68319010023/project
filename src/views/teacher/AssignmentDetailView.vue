@@ -403,8 +403,7 @@ watch([classroomId, assignmentId], loadPageData)
             <ul class="flex flex-col gap-2.5">
               <li v-for="att in teacherAttachments" :key="att.id">
                 <button type="button" @click="openTeacherAttachment(att)" :disabled="openingAttachmentId === att.id"
-                  class="w-full flex items-center gap-3 border-3 border-dark rounded-xl px-4 py-3 bg-purple-light
-                         shadow-offset-sm hover:-translate-y-0.5 hover:bg-purple transition disabled:opacity-50">
+                  class="interactive-card w-full flex items-center gap-3 border-3 border-dark rounded-xl px-4 py-3 bg-purple-light disabled:opacity-50">
                   <div class="w-11 h-11 shrink-0 rounded-lg border-2 border-dark bg-white overflow-hidden flex items-center justify-center">
                     <img v-if="teacherPreviewUrls[att.id]" :src="teacherPreviewUrls[att.id]"
                       class="w-full h-full object-cover" :alt="att.label || 'เอกสารประกอบ'" />
@@ -427,8 +426,8 @@ watch([classroomId, assignmentId], loadPageData)
 
         <!-- ===== การ์ดสรุป ===== -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-8">
-          <button type="button" @click="statusFilter = 'all'"
-            class="bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition">
+          <button type="button" @click="statusFilter = 'all'" :aria-pressed="statusFilter === 'all'"
+            class="interactive-card bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#bbdefb] flex items-center justify-center">
               <Users :size="18" :stroke-width="2.5" />
             </div>
@@ -438,8 +437,8 @@ watch([classroomId, assignmentId], loadPageData)
             </div>
           </button>
 
-          <button type="button" @click="statusFilter = 'pending'"
-            class="border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition"
+          <button type="button" @click="statusFilter = 'pending'" :aria-pressed="statusFilter === 'pending'"
+            class="interactive-card border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left"
             :class="pendingCount > 0 ? 'bg-[#ffd699]' : 'bg-white'">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-white flex items-center justify-center">
               <Clock :size="18" :stroke-width="2.5" />
@@ -450,8 +449,8 @@ watch([classroomId, assignmentId], loadPageData)
             </div>
           </button>
 
-          <button type="button" @click="statusFilter = 'graded'"
-            class="bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition">
+          <button type="button" @click="statusFilter = 'graded'" :aria-pressed="statusFilter === 'graded'"
+            class="interactive-card bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#c8e6c9] flex items-center justify-center">
               <CheckCircle2 :size="18" :stroke-width="2.5" />
             </div>
@@ -461,8 +460,8 @@ watch([classroomId, assignmentId], loadPageData)
             </div>
           </button>
 
-          <button type="button" @click="statusFilter = 'missing'"
-            class="border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition"
+          <button type="button" @click="statusFilter = 'missing'" :aria-pressed="statusFilter === 'missing'"
+            class="interactive-card border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left"
             :class="missingStudents.length > 0 ? 'bg-red-50' : 'bg-white'">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#ffcdd2] flex items-center justify-center">
               <UserX :size="18" :stroke-width="2.5" class="text-danger-text" />
@@ -522,7 +521,7 @@ watch([classroomId, assignmentId], loadPageData)
           <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <router-link v-for="m in filteredMissingStudents" :key="m.student_id"
               :to="{ name: 'teacher-student-overview', params: { id: classroomId, studentId: m.student_id } }"
-              class="group bg-white border-3 border-dark rounded-2xl shadow-offset-sm px-3.5 py-3 flex items-center gap-3 hover:-translate-y-1 hover:shadow-offset transition">
+              class="interactive-card group bg-white border-3 border-dark rounded-2xl px-3.5 py-3 flex items-center gap-3">
               <div class="w-9 h-9 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-red-50 flex items-center justify-center font-mali font-bold text-[12px]">
                 <img v-if="m.profiles?.img" :src="m.profiles.img" class="w-full h-full object-cover" alt="" />
                 <span v-else>{{ getNameInitials(m.profiles?.name, m.profiles?.lastname) }}</span>
@@ -554,8 +553,7 @@ watch([classroomId, assignmentId], loadPageData)
 
           <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <button type="button" v-for="sub in filteredSubmissions" :key="sub.id" @click="openModal(sub)"
-              class="w-full border-3 border-dark rounded-2xl shadow-offset-sm overflow-hidden transition
-                     hover:-translate-y-1 hover:shadow-offset text-left"
+              class="interactive-card w-full border-3 border-dark rounded-2xl overflow-hidden text-left"
               :class="hasScore(sub) ? 'bg-white' : 'bg-[#fff0d6]'">
               <div class="flex items-center gap-2.5 px-3.5 py-3">
                 <div class="w-9 h-9 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-purple-light
@@ -630,7 +628,7 @@ watch([classroomId, assignmentId], loadPageData)
             <!-- พรีวิวรูปภาพ inline -->
             <div v-if="modalImageItems.length > 0" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
               <button v-for="item in modalImageItems" :key="item.id" type="button" @click="openItem(item)"
-                class="group relative aspect-square rounded-xl overflow-hidden border-2 border-dark bg-gray-light hover:-translate-y-0.5 transition">
+                class="interactive-card group relative aspect-square rounded-xl overflow-hidden border-2 border-dark bg-gray-light">
                 <img v-if="itemPreviewUrls[item.id]" :src="itemPreviewUrls[item.id]" :alt="item.label"
                   class="w-full h-full object-cover" />
                 <div v-else class="w-full h-full flex items-center justify-center">
@@ -646,8 +644,7 @@ watch([classroomId, assignmentId], loadPageData)
             <ul v-if="modalOtherItems.length > 0" class="flex flex-col gap-2">
               <li v-for="item in modalOtherItems" :key="item.id">
                 <button type="button" @click="openItem(item)"
-                  class="w-full flex items-center gap-2 border-2 border-dark rounded-xl px-3 py-2.5 bg-white
-                         hover:bg-gray-light hover:-translate-y-0.5 transition">
+                  class="interactive-card w-full flex items-center gap-2 border-2 border-dark rounded-xl px-3 py-2.5 bg-white">
                   <Link2 v-if="item.type === 'link'" :size="14" :stroke-width="2.5" class="shrink-0 text-purple-dark" />
                   <Paperclip v-else :size="14" :stroke-width="2.5" class="shrink-0 text-gray" />
                   <span class="flex-1 min-w-0 text-left text-[13px] text-dark truncate">{{ item.label }}</span>

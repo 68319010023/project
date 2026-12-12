@@ -166,10 +166,9 @@ async function confirmRemoveMember() {
         role="link" tabindex="0"
         :aria-label="`ดูภาพรวมของ ${formatFullName(member.profiles?.name, member.profiles?.lastname)}`"
         @click="openStudent(member.student_id)"
-        @keydown.enter="openStudent(member.student_id)"
-        @keydown.space.prevent="openStudent(member.student_id)"
-        class="group bg-white border-3 border-dark rounded-xl shadow-offset-sm p-3 cursor-pointer
-               flex items-center gap-2.5 hover:-translate-y-1 hover:shadow-offset transition">
+        @keydown.enter.self="openStudent(member.student_id)"
+        @keydown.space.self.prevent="openStudent(member.student_id)"
+        class="interactive-card group bg-white border-3 border-dark rounded-xl p-3 cursor-pointer flex items-center gap-2.5">
         <div class="w-9 h-9 shrink-0 rounded-full border-2 border-dark bg-purple-light overflow-hidden
                     flex items-center justify-center font-mali font-bold text-[13px] text-dark">
           <img v-if="member.profiles?.img" :src="member.profiles.img"

@@ -4,6 +4,7 @@ import { computed, ref, watch, onMounted, onBeforeUnmount, onErrorCaptured } fro
 import { Plus, AlertTriangle, RefreshCw, Home } from 'lucide-vue-next'
 import { useAuth } from './composables/useAuth'
 import { useClassroomModals } from './composables/useModals'
+import { useCardPress } from './composables/useCardPress'
 import { useToast } from './composables/useToast'
 import CreateClassroomModal from './components/CreateClassroomModal.vue'
 import JoinClassroomModal from './components/JoinClassroomModal.vue'
@@ -14,6 +15,7 @@ const router = useRouter()
 const { profile, user } = useAuth()
 const { showCreate, showJoin, refreshTrigger } = useClassroomModals()
 const { toast } = useToast()
+useCardPress()
 
 const isDashboard = computed(
   () => route.name === 'student-home' || route.name === 'teacher-home'

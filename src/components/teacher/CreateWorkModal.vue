@@ -37,7 +37,7 @@ function handleCreated() {
 
     <div class="flex flex-col gap-3">
       <button type="button" @click="chooseAssignment"
-        class="flex items-center gap-3 border-2 border-dark rounded-xl px-4 py-4 text-left bg-white shadow-offset-xs hover:bg-purple-light/40 hover:-translate-y-0.5 transition">
+        class="interactive-card flex items-center gap-3 border-2 border-dark rounded-xl px-4 py-4 text-left bg-white">
         <div class="w-11 h-11 shrink-0 rounded-lg border-2 border-dark bg-orange flex items-center justify-center">
           <ClipboardList :size="20" :stroke-width="2.5" class="text-dark" />
         </div>
@@ -48,7 +48,7 @@ function handleCreated() {
       </button>
 
       <button type="button" @click="chooseQuiz"
-        class="flex items-center gap-3 border-2 border-dark rounded-xl px-4 py-4 text-left bg-white shadow-offset-xs hover:bg-purple-light/40 hover:-translate-y-0.5 transition">
+        class="interactive-card flex items-center gap-3 border-2 border-dark rounded-xl px-4 py-4 text-left bg-white">
         <div class="w-11 h-11 shrink-0 rounded-lg border-2 border-dark bg-purple-light flex items-center justify-center">
           <FileQuestion :size="20" :stroke-width="2.5" class="text-dark" />
         </div>

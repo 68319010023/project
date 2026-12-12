@@ -508,9 +508,9 @@ onMounted(() => {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <button v-for="a in visibleAssignments" :key="`a-${a.id}`" type="button"
                     @click="pickCard('assignment', a.id)"
-                    class="group text-left p-4 rounded-2xl border-2 border-dark bg-white shadow-offset-xs
-                           hover:-translate-y-0.5 hover:bg-accent-soft transition flex flex-col gap-2"
-                    :class="isCardSelected('assignment', a.id) ? 'ring-2 ring-purple-dark bg-accent-soft' : ''">
+                    :aria-pressed="isCardSelected('assignment', a.id)"
+                    class="interactive-card group text-left p-4 rounded-2xl border-2 border-dark bg-white
+                           aria-pressed:bg-accent-soft flex flex-col gap-2">
                     <div class="flex items-center justify-between gap-2">
                       <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-dark/30 bg-accent-soft text-[11px] font-bold text-dark">
                         <ClipboardList :size="11" :stroke-width="2.5" />
@@ -556,9 +556,9 @@ onMounted(() => {
                 <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   <button v-for="ann in visibleAnnouncements" :key="`ann-${ann.id}`" type="button"
                     @click="pickCard('announcement', ann.id)"
-                    class="group text-left p-4 rounded-2xl border-2 border-dark bg-white shadow-offset-xs
-                           hover:-translate-y-0.5 hover:bg-purple-light/40 transition flex flex-col gap-2"
-                    :class="isCardSelected('announcement', ann.id) ? 'ring-2 ring-purple-dark bg-purple-light/40' : ''">
+                    :aria-pressed="isCardSelected('announcement', ann.id)"
+                    class="interactive-card group text-left p-4 rounded-2xl border-2 border-dark bg-white
+                           aria-pressed:bg-purple-light/40 flex flex-col gap-2">
                     <div class="flex items-center justify-between gap-2">
                       <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full border border-dark/30 bg-purple-light text-[11px] font-bold text-dark">
                         <Pin v-if="ann.is_pinned" :size="10.5" :stroke-width="2.5" />
@@ -716,9 +716,7 @@ onMounted(() => {
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-left">
                 <button v-for="act in cardActions" :key="act.id" type="button"
                   @click="runCardAction(act)" :disabled="sending"
-                  class="group p-4 rounded-2xl border-2 border-dark bg-white shadow-offset-sm
-                         hover:-translate-y-0.5 transition flex items-start gap-3 disabled:opacity-50"
-                  :class="act.tone === 'orange' ? 'hover:bg-accent-soft' : 'hover:bg-purple-light/40'">
+                  class="interactive-card group p-4 rounded-2xl border-2 border-dark bg-white flex items-start gap-3 disabled:opacity-50">
                   <span class="w-10 h-10 rounded-xl border-2 border-dark flex items-center justify-center shrink-0"
                     :class="act.tone === 'orange' ? 'bg-orange text-dark' : 'bg-purple-light text-dark'">
                     <component :is="act.icon" :size="18" :stroke-width="2.5" />
@@ -897,9 +895,8 @@ onMounted(() => {
               </div>
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                 <button v-for="act in cardActions" :key="act.id" type="button"
-                  @click="runCardAction(act)"
-                  class="px-3.5 py-2.5 rounded-xl border-2 border-dark bg-white text-left flex items-center gap-2.5 transition"
-                  :class="act.tone === 'orange' ? 'hover:bg-accent-soft' : 'hover:bg-purple-light/40'">
+                  @click="runCardAction(act)" :disabled="sending"
+                  class="interactive-card px-3.5 py-2.5 rounded-xl border-2 border-dark bg-white text-left flex items-center gap-2.5 disabled:opacity-50">
                   <span class="w-8 h-8 rounded-lg border-2 border-dark flex items-center justify-center shrink-0"
                     :class="act.tone === 'orange' ? 'bg-orange text-dark' : 'bg-purple-light text-dark'">
                     <component :is="act.icon" :size="15" :stroke-width="2.5" />

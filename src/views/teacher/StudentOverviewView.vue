@@ -483,8 +483,7 @@ watch([classroomId, studentId], initPage)
               :to="r.kind === 'assignment'
                 ? { name: 'teacher-assignment-detail', params: { id: classroomId, assignmentId: r.id } }
                 : { name: 'teacher-quiz-detail', params: { id: classroomId, quizId: r.id } }"
-              class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 bg-white border-3 border-dark rounded-xl px-4 py-3 shadow-offset-sm
-                     hover:-translate-y-0.5 hover:shadow-offset transition">
+              class="interactive-card flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 bg-white border-3 border-dark rounded-xl px-4 py-3">
               <div class="flex items-center gap-3 min-w-0 flex-1">
                 <div class="w-9 h-9 shrink-0 rounded-lg border-2 border-dark flex items-center justify-center"
                   :class="r.kind === 'assignment' ? 'bg-orange' : 'bg-purple-light'">

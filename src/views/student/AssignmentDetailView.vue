@@ -515,8 +515,7 @@ onBeforeUnmount(() => {
             <ul class="flex flex-col gap-2.5">
               <li v-for="att in teacherAttachments" :key="att.id">
                 <button type="button" @click="openTeacherAttachment(att)" :disabled="openingAttachmentId === att.id"
-                  class="w-full flex items-center gap-3 border-3 border-dark rounded-xl px-4 py-3 bg-purple-light
-                         shadow-offset-sm hover:-translate-y-0.5 hover:bg-purple transition disabled:opacity-50">
+                  class="interactive-card w-full flex items-center gap-3 border-3 border-dark rounded-xl px-4 py-3 bg-purple-light disabled:opacity-50">
                   <div
                     class="w-11 h-11 shrink-0 rounded-lg border-2 border-dark bg-white overflow-hidden flex items-center justify-center">
                     <img v-if="teacherPreviewUrls[att.id]" :src="teacherPreviewUrls[att.id]"
@@ -641,7 +640,7 @@ onBeforeUnmount(() => {
               <div v-if="imageItems.length > 0" class="grid grid-cols-4 gap-2">
                 <button v-for="item in imageItems" :key="item.id" type="button" @click="openItem(item)"
                   :aria-label="`เปิดรูปภาพ ${item.label}`"
-                  class="aspect-square rounded-lg overflow-hidden border-2 border-dark hover:-translate-y-0.5 transition">
+                  class="interactive-card aspect-square rounded-lg overflow-hidden border-2 border-dark">
                   <img v-if="itemPreviewUrls[item.id]" :src="itemPreviewUrls[item.id]" :alt="item.label"
                     class="w-full h-full object-cover" />
                   <div v-else class="w-full h-full flex items-center justify-center bg-gray-light">
@@ -654,8 +653,7 @@ onBeforeUnmount(() => {
               <ul v-if="otherItems.length > 0" class="flex flex-col gap-2">
                 <li v-for="item in otherItems" :key="item.id">
                   <button type="button" @click="openItem(item)"
-                    class="w-full flex items-center gap-2 border-2 border-dark rounded-lg px-3 py-2 bg-white
-                           hover:bg-gray-light hover:-translate-y-0.5 transition">
+                    class="interactive-card w-full flex items-center gap-2 border-2 border-dark rounded-lg px-3 py-2 bg-white">
                     <Link2 v-if="item.type === 'link'" :size="14" :stroke-width="2.5" class="shrink-0 text-purple-dark" />
                     <Paperclip v-else :size="14" :stroke-width="2.5" class="shrink-0 text-gray" />
                     <span class="flex-1 min-w-0 text-left text-[13px] text-dark truncate">{{ item.label }}</span>

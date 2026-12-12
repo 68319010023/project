@@ -292,8 +292,7 @@ async function confirmDelete() {
         <!-- การ์ดการบ้าน -->
         <router-link v-if="item.kind === 'assignment'"
           :to="{ name: 'teacher-assignment-detail', params: { id: classroomId, assignmentId: item.id } }"
-          class="flex items-start gap-2 sm:gap-3 border-3 border-dark rounded-2xl shadow-offset p-3 sm:p-5
-                 hover:-translate-y-1 hover:shadow-offset-lg transition"
+          class="interactive-card flex items-start gap-2 sm:gap-3 border-3 border-dark rounded-2xl p-3 sm:p-5"
           :class="item.publishStatus !== 'published' ? 'bg-[#faf6ee] border-dashed' : 'bg-white'">
           <div class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark flex items-center justify-center"
             :class="item.publishStatus !== 'published' ? 'bg-gray-200' : 'bg-orange'">
@@ -370,8 +369,7 @@ async function confirmDelete() {
         <!-- การ์ด Quiz -->
         <router-link v-else
           :to="{ name: 'teacher-quiz-detail', params: { id: classroomId, quizId: item.id } }"
-          class="flex items-start gap-2 sm:gap-3 border-3 border-dark rounded-2xl shadow-offset p-3 sm:p-5
-                 hover:-translate-y-1 hover:shadow-offset-lg transition"
+          class="interactive-card flex items-start gap-2 sm:gap-3 border-3 border-dark rounded-2xl p-3 sm:p-5"
           :class="item.publishStatus !== 'published' ? 'bg-[#faf6ee] border-dashed' : 'bg-white'">
           <div class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark flex items-center justify-center"
             :class="item.publishStatus !== 'published' ? 'bg-gray-200' : 'bg-purple-light'">

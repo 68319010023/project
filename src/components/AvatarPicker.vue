@@ -29,8 +29,7 @@ function onImageError(path) {
       @click="select(avatar)"
       :aria-pressed="modelValue === avatar"
       :aria-label="`อวตาร ${i + 1}`"
-      class="relative aspect-square rounded-xl border-2 overflow-hidden transition hover:-translate-y-0.5 bg-purple-light/40 flex items-center justify-center focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-purple-dark"
-      :class="modelValue === avatar ? 'border-dark ring-4 ring-orange' : 'border-dark/30 hover:border-dark'"
+      class="interactive-card relative aspect-square rounded-xl border-2 border-dark overflow-hidden bg-purple-light/40 flex items-center justify-center"
     >
       <img
         v-if="!failedImages[avatar]"

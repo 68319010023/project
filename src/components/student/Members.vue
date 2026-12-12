@@ -84,7 +84,7 @@ function initialsOf(profile) {
 
     <div v-else class="grid grid-cols-1 min-[420px]:grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
       <div v-for="member in filteredMembers" :key="member.student_id"
-        class="relative bg-white border-3 border-dark rounded-xl p-3 flex items-center gap-3 hover:-translate-y-0.5 transition"
+        class="relative bg-white border-3 border-dark rounded-xl p-3 flex items-center gap-3"
         :class="isMe(member) ? 'shadow-offset bg-purple-light/20' : 'shadow-offset-sm'">
         <span v-if="isMe(member)"
           class="absolute -top-2.5 right-3 font-mono text-[12px] font-bold bg-orange text-dark border-2 border-dark rounded-md px-1.5 py-px rotate-2">

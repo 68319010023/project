@@ -125,8 +125,7 @@ const quizTotal = computed(() => props.quizzes.length)
         <!-- การ์ดใหญ่: รอตรวจ -->
         <button
           type="button"
-          class="sm:col-span-2 text-left border-3 border-dark rounded-2xl p-5
-                 shadow-offset hover:-translate-y-1 hover:shadow-offset-lg transition"
+          class="interactive-card sm:col-span-2 text-left border-3 border-dark rounded-2xl p-5"
           :class="totalPending > 0 ? 'bg-[#ffd699]' : 'bg-[#c8e6c9]'"
           @click="emit('go-tab', 'assignments')"
         >
@@ -157,8 +156,7 @@ const quizTotal = computed(() => props.quizzes.length)
         <div class="grid grid-cols-3 sm:grid-cols-1 gap-2 sm:gap-3.5">
           <button
             type="button"
-            class="bg-white border-3 border-dark rounded-2xl px-1 sm:px-3.5 py-3 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left
-                   shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
+            class="interactive-card bg-white border-3 border-dark rounded-2xl px-1 sm:px-3.5 py-3 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left"
             @click="emit('go-tab', 'members')"
           >
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#f8bbd0] flex items-center justify-center">
@@ -173,8 +171,7 @@ const quizTotal = computed(() => props.quizzes.length)
 
           <button
             type="button"
-            class="bg-white border-3 border-dark rounded-2xl px-1 sm:px-3.5 py-3 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left
-                   shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
+            class="interactive-card bg-white border-3 border-dark rounded-2xl px-1 sm:px-3.5 py-3 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left"
             @click="emit('go-tab', 'assignments')"
           >
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#bbdefb] flex items-center justify-center">
@@ -189,8 +186,7 @@ const quizTotal = computed(() => props.quizzes.length)
 
           <button
             type="button"
-            class="bg-white border-3 border-dark rounded-2xl px-1 sm:px-3.5 py-3 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left
-                   shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
+            class="interactive-card bg-white border-3 border-dark rounded-2xl px-1 sm:px-3.5 py-3 flex flex-col sm:flex-row items-center gap-2 sm:gap-3 text-center sm:text-left"
             @click="emit('go-tab', 'assignments')"
           >
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-purple-light flex items-center justify-center">
@@ -249,8 +245,7 @@ const quizTotal = computed(() => props.quizzes.length)
               <li v-for="i in pagedPending" :key="i.kind + i.id">
                 <router-link
                   :to="linkFor(i)"
-                  class="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:gap-3 border-3 border-dark rounded-2xl px-3.5 py-3 bg-white
-                         shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
+                  class="interactive-card group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:gap-3 border-3 border-dark rounded-2xl px-3.5 py-3 bg-white"
                 >
                   <div
                     class="row-span-2 w-10 h-10 shrink-0 rounded-xl border-3 border-dark flex items-center justify-center"
@@ -330,8 +325,7 @@ const quizTotal = computed(() => props.quizzes.length)
             <li v-for="i in dueSoonMissing" :key="i.kind + i.id">
               <router-link
                 :to="linkFor(i)"
-                class="group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:gap-3 border-3 border-dark rounded-2xl px-3.5 py-3 bg-[#fff0d6]
-                       shadow-offset-sm hover:-translate-y-1 hover:shadow-offset transition"
+                class="interactive-card group grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1 sm:flex sm:gap-3 border-3 border-dark rounded-2xl px-3.5 py-3 bg-[#fff0d6]"
               >
                 <div class="row-span-2 w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#ffd699] flex items-center justify-center">
                   <FileQuestion v-if="i.kind === 'quiz'" :size="20" :stroke-width="2.5" />

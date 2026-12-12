@@ -117,8 +117,7 @@ function resetFilters() {
         <!-- การ์ดการบ้าน -->
         <router-link v-if="item.kind === 'assignment'"
           :to="{ name: 'student-assignment-detail', params: { id: classroomId, assignmentId: item.id } }"
-          class="flex items-start gap-3 bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5
-                 hover:-translate-y-1 hover:shadow-offset-lg transition">
+          class="interactive-card flex items-start gap-3 bg-white border-3 border-dark rounded-2xl p-4 sm:p-5">
           <div class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark bg-orange flex items-center justify-center">
             <ClipboardList :size="18" :stroke-width="2.5" class="text-dark" />
           </div>
@@ -168,8 +167,7 @@ function resetFilters() {
         <!-- การ์ด Quiz -->
         <router-link v-else
           :to="{ name: 'student-quiz-detail', params: { id: classroomId, quizId: item.id } }"
-          class="flex items-start gap-3 bg-white border-3 border-dark rounded-2xl shadow-offset p-4 sm:p-5
-                 hover:-translate-y-1 hover:shadow-offset-lg transition">
+          class="interactive-card flex items-start gap-3 bg-white border-3 border-dark rounded-2xl p-4 sm:p-5">
           <div class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark bg-purple-light flex items-center justify-center">
             <FileQuestion :size="18" :stroke-width="2.5" class="text-dark" />
           </div>

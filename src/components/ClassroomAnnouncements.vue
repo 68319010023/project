@@ -502,7 +502,7 @@ watch(() => props.classroomId, loadAnnouncements)
             class="flex flex-wrap gap-2.5">
             <button v-for="(att, idx) in ann.attachments.filter((a) => a.type === 'file' && previewUrls[a.url])"
               :key="`img-${idx}`" type="button" @click="lightboxSrc = previewUrls[att.url]"
-              class="group relative max-w-full rounded-xl border-2 border-dark bg-white p-1.5 shadow-offset-xs hover:-translate-y-0.5 transition">
+              class="interactive-card group relative max-w-full rounded-xl border-2 border-dark bg-white p-1.5">
               <img :src="previewUrls[att.url]" :alt="att.label || 'ภาพประกอบ'"
                 class="max-h-44 max-w-[min(100%,260px)] object-contain rounded-lg" />
               <span class="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full border-2 border-dark bg-white/95 text-dark flex items-center justify-center opacity-0 group-hover:opacity-100 transition">
@@ -515,7 +515,7 @@ watch(() => props.classroomId, loadAnnouncements)
           <div class="flex flex-wrap gap-2">
             <button v-for="(att, idx) in ann.attachments" :key="`att-${idx}`" type="button"
               @click="openAttachment(att)" :disabled="openingUrl === att.url"
-              class="inline-flex items-center gap-2 max-w-full px-3 py-2 rounded-xl border-2 border-dark bg-white hover:bg-purple-light/40 text-[12.5px] font-semibold text-dark transition disabled:opacity-50">
+              class="interactive-card inline-flex items-center gap-2 max-w-full px-3 py-2 rounded-xl border-2 border-dark bg-white text-[12.5px] font-semibold text-dark disabled:opacity-50">
               <Link2 v-if="att.type === 'link'" :size="14" :stroke-width="2.5" class="shrink-0 text-purple-dark" />
               <FileText v-else :size="14" :stroke-width="2.5" class="shrink-0 text-orange-dark" />
               <span class="truncate max-w-[260px]">{{ att.label || att.url }}</span>

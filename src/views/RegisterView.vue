@@ -505,16 +505,16 @@ async function handleRegister() {
                             <legend class="text-[13px] font-semibold text-dark">บทบาท</legend>
                             <div class="flex gap-3 mt-1.5">
                                 <label
-                                    class="flex-1 flex items-center justify-center gap-2 border-2 border-dark rounded-xl py-2.5 min-h-[44px] cursor-pointer font-semibold text-[14px] transition focus-within:ring-2 focus-within:ring-purple-dark"
-                                    :class="form.role === 'student' ? 'bg-purple-light shadow-offset-xs' : 'bg-white hover:bg-gray-light'">
+                                    class="interactive-card flex-1 flex items-center justify-center gap-2 border-2 border-dark rounded-xl py-2.5 min-h-[44px] cursor-pointer font-semibold text-[14px]"
+                                    :class="form.role === 'student' ? 'bg-purple-light' : 'bg-white'">
                                     <input type="radio" name="role" value="student" v-model="form.role" class="sr-only" />
                                     <GraduationCap :size="18" :stroke-width="2.5" aria-hidden="true" />
                                     นักเรียน
                                     <Check v-if="form.role === 'student'" :size="14" :stroke-width="3" aria-hidden="true" />
                                 </label>
                                 <label
-                                    class="flex-1 flex items-center justify-center gap-2 border-2 border-dark rounded-xl py-2.5 min-h-[44px] cursor-pointer font-semibold text-[14px] transition focus-within:ring-2 focus-within:ring-purple-dark"
-                                    :class="form.role === 'teacher' ? 'bg-purple-light shadow-offset-xs' : 'bg-white hover:bg-gray-light'">
+                                    class="interactive-card flex-1 flex items-center justify-center gap-2 border-2 border-dark rounded-xl py-2.5 min-h-[44px] cursor-pointer font-semibold text-[14px]"
+                                    :class="form.role === 'teacher' ? 'bg-purple-light' : 'bg-white'">
                                     <input type="radio" name="role" value="teacher" v-model="form.role" class="sr-only" />
                                     <Presentation :size="18" :stroke-width="2.5" aria-hidden="true" />
                                     ครู

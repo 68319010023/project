@@ -393,8 +393,7 @@ onBeforeUnmount(() => {
                         <ul v-else class="flex flex-col gap-3">
                             <li v-for="c in pagedClassrooms" :key="c.id">
                                 <router-link :to="{ name: 'classroom-detail', params: { id: c.id } }"
-                                    class="group flex items-center gap-3 px-3 py-3 sm:px-3.5 rounded-xl border-2 border-dark
-                                           hover:bg-gray-light hover:-translate-y-0.5 transition">
+                                    class="interactive-card group flex items-center gap-3 px-3 py-3 sm:px-3.5 rounded-xl border-2 border-dark">
                                     <div
                                         class="w-10 h-10 shrink-0 rounded-lg border-2 border-dark bg-purple-light flex items-center justify-center">
                                         <School :size="16" :stroke-width="2.5" class="text-dark" aria-hidden="true" />

@@ -475,8 +475,8 @@ watch([classroomId, quizId], loadPageData)
       <template v-else>
         <!-- ===== การ์ดสรุป ===== -->
         <div class="grid grid-cols-2 md:grid-cols-4 gap-2 sm:gap-4 mb-8">
-          <button type="button" @click="statusFilter = 'all'"
-            class="bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition">
+          <button type="button" @click="statusFilter = 'all'" :aria-pressed="statusFilter === 'all'"
+            class="interactive-card bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#bbdefb] flex items-center justify-center">
               <Users :size="18" :stroke-width="2.5" />
             </div>
@@ -486,8 +486,8 @@ watch([classroomId, quizId], loadPageData)
             </div>
           </button>
 
-          <button type="button" @click="statusFilter = 'pending'"
-            class="border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition"
+          <button type="button" @click="statusFilter = 'pending'" :aria-pressed="statusFilter === 'pending'"
+            class="interactive-card border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left"
             :class="pendingCount > 0 ? 'bg-[#ffd699]' : 'bg-white'">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-white flex items-center justify-center">
               <Clock :size="18" :stroke-width="2.5" />
@@ -498,8 +498,8 @@ watch([classroomId, quizId], loadPageData)
             </div>
           </button>
 
-          <button type="button" @click="statusFilter = 'graded'"
-            class="bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition">
+          <button type="button" @click="statusFilter = 'graded'" :aria-pressed="statusFilter === 'graded'"
+            class="interactive-card bg-white border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#c8e6c9] flex items-center justify-center">
               <CheckCircle2 :size="18" :stroke-width="2.5" />
             </div>
@@ -509,8 +509,8 @@ watch([classroomId, quizId], loadPageData)
             </div>
           </button>
 
-          <button type="button" @click="statusFilter = 'missing'"
-            class="border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left shadow-offset-sm hover:-translate-y-0.5 transition"
+          <button type="button" @click="statusFilter = 'missing'" :aria-pressed="statusFilter === 'missing'"
+            class="interactive-card border-3 border-dark rounded-2xl px-2 min-[400px]:px-3.5 py-3 flex items-center gap-2 sm:gap-3 text-left"
             :class="missingStudents.length > 0 ? 'bg-red-50' : 'bg-white'">
             <div class="w-10 h-10 shrink-0 rounded-xl border-3 border-dark bg-[#ffcdd2] flex items-center justify-center">
               <UserX :size="18" :stroke-width="2.5" class="text-danger-text" />
@@ -653,7 +653,7 @@ watch([classroomId, quizId], loadPageData)
           <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <router-link v-for="m in filteredMissingStudents" :key="m.student_id"
               :to="{ name: 'teacher-student-overview', params: { id: classroomId, studentId: m.student_id } }"
-              class="group bg-white border-3 border-dark rounded-2xl shadow-offset-sm px-3.5 py-3 flex items-center gap-3 hover:-translate-y-1 hover:shadow-offset transition">
+              class="interactive-card group bg-white border-3 border-dark rounded-2xl px-3.5 py-3 flex items-center gap-3">
               <div class="w-9 h-9 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-red-50 flex items-center justify-center font-mali font-bold text-[12px]">
                 <img v-if="m.profiles?.img" :src="m.profiles.img" class="w-full h-full object-cover" alt="" />
                 <span v-else>{{ getNameInitials(m.profiles?.name, m.profiles?.lastname) }}</span>
@@ -693,8 +693,7 @@ watch([classroomId, quizId], loadPageData)
 
           <div v-else class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             <button type="button" v-for="sub in filteredSubmissions" :key="sub.id" @click="openModal(sub)"
-              class="w-full border-3 border-dark rounded-2xl shadow-offset-sm overflow-hidden transition
-                     hover:-translate-y-1 hover:shadow-offset text-left"
+              class="interactive-card w-full border-3 border-dark rounded-2xl overflow-hidden text-left"
               :class="sub.is_graded ? 'bg-white' : 'bg-[#fff0d6]'">
               <div class="flex items-center gap-2.5 px-3.5 py-3">
                 <div class="w-9 h-9 shrink-0 rounded-full border-2 border-dark overflow-hidden bg-purple-light
@@ -824,7 +823,7 @@ watch([classroomId, quizId], loadPageData)
               </p>
               <button v-if="questionContent(q).imagePath && imageSrc(questionContent(q).imagePath)"
                 type="button" @click="lightboxSrc = imageSrc(questionContent(q).imagePath)"
-                class="mt-2 max-w-full inline-block rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
+                class="interactive-card mt-2 max-w-full inline-block rounded-lg border-2 border-dark bg-white p-1">
                 <img :src="imageSrc(questionContent(q).imagePath)" :alt="`ภาพประกอบข้อที่ ${index + 1}`"
                   class="max-h-36 max-w-full object-contain rounded" />
               </button>
@@ -852,7 +851,7 @@ watch([classroomId, quizId], loadPageData)
               </p>
               <button v-if="submittedMcAnswer(modalSub, q).imagePath && imageSrc(submittedMcAnswer(modalSub, q).imagePath)"
                 type="button" @click="lightboxSrc = imageSrc(submittedMcAnswer(modalSub, q).imagePath)"
-                class="self-start max-w-full rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
+                class="interactive-card self-start max-w-full rounded-lg border-2 border-dark bg-white p-1">
                 <img :src="imageSrc(submittedMcAnswer(modalSub, q).imagePath)" alt="รูปคำตอบที่นักเรียนเลือก"
                   class="max-h-24 max-w-full sm:max-w-[200px] object-contain rounded" />
               </button>
@@ -867,7 +866,7 @@ watch([classroomId, quizId], loadPageData)
                 </p>
                 <button v-if="correctContent(q).imagePath && imageSrc(correctContent(q).imagePath)"
                   type="button" @click="lightboxSrc = imageSrc(correctContent(q).imagePath)"
-                  class="self-start max-w-full rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
+                  class="interactive-card self-start max-w-full rounded-lg border-2 border-dark bg-white p-1">
                   <img :src="imageSrc(correctContent(q).imagePath)" alt="รูปเฉลย"
                     class="max-h-24 max-w-full sm:max-w-[200px] object-contain rounded" />
                 </button>

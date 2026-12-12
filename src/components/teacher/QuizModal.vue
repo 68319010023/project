@@ -1161,7 +1161,7 @@ async function handleSubmit() {
           </div>
           <p v-if="q.question" class="text-[13.5px] whitespace-pre-wrap break-words">{{ q.question }}</p>
           <button v-if="q.previewUrl" type="button" @click="lightboxSrc = q.previewUrl"
-            class="max-w-full self-start rounded-xl border-2 border-dark bg-white p-1.5 hover:shadow-offset-xs transition">
+            class="interactive-card max-w-full self-start rounded-xl border-2 border-dark bg-white p-1.5">
             <img :src="q.previewUrl" :alt="`ภาพประกอบข้อที่ ${qIndex + 1}`" class="max-h-40 max-w-full object-contain rounded-lg" />
           </button>
           <ul v-if="q.type === 'mc'" class="flex flex-col gap-1.5">
@@ -1171,7 +1171,7 @@ async function handleSubmit() {
               <div class="flex flex-col gap-1 min-w-0">
                 <span v-if="c.text" class="[overflow-wrap:anywhere]">{{ c.text }}</span>
                 <button v-if="c.previewUrl" type="button" @click="lightboxSrc = c.previewUrl"
-                  class="max-w-full self-start rounded-lg border-2 border-dark/40 bg-white p-1 hover:border-dark transition">
+                  class="interactive-card max-w-full self-start rounded-lg border-2 border-dark bg-white p-1">
                   <img :src="c.previewUrl" :alt="`รูปตัวเลือกที่ ${ci + 1}`" class="max-h-24 max-w-full sm:max-w-[200px] object-contain rounded" />
                 </button>
               </div>
@@ -1361,7 +1361,7 @@ async function handleSubmit() {
           <div class="flex flex-col gap-2">
             <div v-if="q.previewUrl" class="relative max-w-full self-start group">
               <button type="button" @click="lightboxSrc = q.previewUrl" title="คลิกเพื่อดูรูปขนาดใหญ่"
-                class="block max-w-full rounded-xl border-2 border-dark bg-white p-1.5 shadow-offset-xs hover:-translate-y-0.5 transition">
+                class="interactive-card block max-w-full rounded-xl border-2 border-dark bg-white p-1.5">
                 <img :src="q.previewUrl" :alt="`ภาพประกอบข้อที่ ${qIndex + 1}`"
                   class="max-h-44 max-w-full object-contain rounded-lg" />
                 <span class="absolute bottom-2.5 right-2.5 w-7 h-7 rounded-full border-2 border-dark bg-white/95 text-dark
@@ -1422,7 +1422,7 @@ async function handleSubmit() {
               <div v-if="choice.previewUrl" class="sm:pl-11 flex items-start gap-2">
                 <div class="relative min-w-0 max-w-full group">
                   <button type="button" @click="lightboxSrc = choice.previewUrl" title="คลิกเพื่อดูรูปขนาดใหญ่"
-                    class="block max-w-full rounded-lg border-2 border-dark bg-white p-1 shadow-offset-xs hover:-translate-y-0.5 transition">
+                    class="interactive-card block max-w-full rounded-lg border-2 border-dark bg-white p-1">
                     <img :src="choice.previewUrl" :alt="`รูปตัวเลือกที่ ${cIndex + 1}`"
                       class="max-h-24 max-w-full sm:max-w-[220px] object-contain rounded" />
                   </button>

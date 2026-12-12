@@ -11,9 +11,6 @@ import DeleteModal from './teacher/DeleteModal.vue'
 import EditClassroomModal from './teacher/EditModal.vue'
 import { deleteClassroom } from '../composables/classroomActions.js'
 
-const hoveredDeleteId = ref(null)
-const hoveredEditId = ref(null)
-
 const emit = defineEmits(['open-create', 'open-join'])
 const { profile } = useAuth()
 const { toast } = useToast()
@@ -51,7 +48,6 @@ const showEditModal = ref(false)
 const classroomToEdit = ref(null)
 
 function openEditModal(room) {
-  hoveredEditId.value = null
   classroomToEdit.value = room
   showEditModal.value = true
 }
@@ -156,7 +152,6 @@ const deleting = ref(false)
 const deleteError = ref('')
 
 function openDeleteModal(room) {
-  hoveredDeleteId.value = null
   classroomToDelete.value = room
   deleteError.value = ''
   showDeleteModal.value = true
@@ -251,24 +246,11 @@ async function handleDeleteConfirm() {
       <div
         v-for="room in filteredClassrooms"
         :key="room.id"
-        class="relative group transition-transform duration-200"
-        :class="(hoveredDeleteId === room.id || hoveredEditId === room.id) ? '-translate-x-0.5 -translate-y-0.5' : ''"
+        class="relative group"
       >
-        <router-link :to="`/classroom/${room.id}`" class="block h-full rounded-2xl">
+        <router-link :to="`/classroom/${room.id}`" class="interactive-card block h-full rounded-2xl">
           <ClassroomCard v-bind="room" :has-actions="profile?.role === 'teacher'" />
         </router-link>
-
-        <div
-          aria-hidden="true"
-          class="pointer-events-none absolute inset-0 z-[5] rounded-2xl border-4 border-danger bg-danger/10 shadow-[6px_6px_0_0_#dc2626] transition-opacity duration-200"
-          :class="hoveredDeleteId === room.id ? 'opacity-100' : 'opacity-0'"
-        />
-
-        <div
-          aria-hidden="true"
-          class="pointer-events-none absolute inset-0 z-[5] rounded-2xl border-4 border-purple-dark bg-purple-light/30 transition-opacity duration-200"
-          :class="hoveredEditId === room.id ? 'opacity-100' : 'opacity-0'"
-        />
 
         <div v-if="profile?.role === 'teacher'" class="classroom-actions absolute top-2.5 right-2.5 z-10 flex gap-1.5 transition-opacity">
           <button
@@ -276,19 +258,9 @@ async function handleDeleteConfirm() {
             :aria-label="`แก้ไขห้องเรียน ${room.name}`"
             title="แก้ไขห้องเรียน"
             @click="openEditModal(room)"
-            @mouseenter="hoveredEditId = room.id"
-            @mouseleave="hoveredEditId = null"
-            @focus="hoveredEditId = room.id"
-            @blur="hoveredEditId = null"
-            class="w-11 h-11 lg:w-10 lg:h-10 rounded-full border-2 border-dark flex items-center justify-center shadow-offset-xs transition"
-            :class="hoveredEditId === room.id ? 'bg-purple text-dark scale-105' : 'bg-white/90 text-dark'"
+            class="w-11 h-11 lg:w-10 lg:h-10 rounded-full border-2 border-dark flex items-center justify-center shadow-offset-xs transition bg-white/90 text-dark hover:bg-purple focus-visible:bg-purple"
           >
-            <Pencil
-              :size="15"
-              :stroke-width="2.5"
-              class="transition-transform duration-200"
-              :class="hoveredEditId === room.id ? '-rotate-12' : ''"
-            />
+            <Pencil :size="15" :stroke-width="2.5" />
           </button>
 
           <button
@@ -296,12 +268,7 @@ async function handleDeleteConfirm() {
             :aria-label="`ลบห้องเรียน ${room.name}`"
             title="ลบห้องเรียน"
             @click="openDeleteModal(room)"
-            @mouseenter="hoveredDeleteId = room.id"
-            @mouseleave="hoveredDeleteId = null"
-            @focus="hoveredDeleteId = room.id"
-            @blur="hoveredDeleteId = null"
-            class="w-11 h-11 lg:w-10 lg:h-10 rounded-full border-2 border-dark flex items-center justify-center shadow-offset-xs transition"
-            :class="hoveredDeleteId === room.id ? 'bg-danger text-white scale-105' : 'bg-white/90 text-danger-text'"
+            class="w-11 h-11 lg:w-10 lg:h-10 rounded-full border-2 border-dark flex items-center justify-center shadow-offset-xs transition bg-white/90 text-danger-text hover:bg-danger hover:text-white focus-visible:bg-danger focus-visible:text-white"
           >
             <Trash2 :size="15" :stroke-width="2.5" />
           </button>
@@ -312,7 +279,7 @@ async function handleDeleteConfirm() {
         v-if="classrooms.length === 0"
         type="button"
         @click="emit(profile?.role === 'teacher' ? 'open-create' : 'open-join')"
-        class="border-3 border-dashed border-dark rounded-2xl min-h-[208px] flex flex-col items-center justify-center gap-2.5 text-dark/80 bg-white/60 hover:bg-purple-light/60 hover:-translate-y-0.5 transition p-6"
+        class="interactive-card border-3 border-dashed border-dark rounded-2xl min-h-[208px] flex flex-col items-center justify-center gap-2.5 text-dark/80 bg-white/60 p-6"
       >
         <span class="w-12 h-12 rounded-full border-2 border-dark bg-orange flex items-center justify-center text-dark shadow-offset-xs">
           <Plus :size="24" :stroke-width="2.75" />
