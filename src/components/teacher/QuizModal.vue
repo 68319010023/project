@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { supabase } from '../../lib/supabase.js'
+import { quizWriteWasRejected, saveQuizEdit } from '../../lib/quizEdit.js'
 import { toast } from '../../composables/useToast.js'
 import {
   parseQuizCsv, parseQuizText, extractPdfText, normalizeImportedQuestions,
@@ -726,11 +727,12 @@ async function handleSubmit() {
   errorMsg.value = ''
   confirmDiscard.value = false
   confirmClearAll.value = false
-  if (!(await validate())) return
+  if (!(await validate()) || saving.value) return
 
   saving.value = true
   savingLabel.value = 'กำลังบันทึก...'
   const newlyUploadedPaths = []
+  let keepUploads = false
 
   try {
     // อัปโหลดรูปภาพใหม่ทั้งหมดก่อนบันทึก (ทั้งรูปโจทย์และรูปตัวเลือก)
@@ -836,29 +838,16 @@ async function handleSubmit() {
         params.p_questions = serializedRows
       }
 
-      const { error } = await supabase.rpc('update_quiz', params)
-      if (error) throw error
-
+      const requestedState = { mode: publishMode.value, date: publishDate.value, time: publishTime.value }
       const publishChanged =
         !questionsLocked.value &&
-        (publishMode.value !== initialPublishState.value.mode ||
-          publishDate.value !== initialPublishState.value.date ||
-          publishTime.value !== initialPublishState.value.time)
-
-      if (publishChanged) {
-        const { error: pubErr } = await supabase.rpc('set_work_publish_state', {
-          p_kind: 'quiz',
-          p_work_id: props.quizId,
-          p_is_published: publishPayload.is_published,
-          p_publish_at: publishPayload.publish_at,
-        })
-        if (pubErr) {
-          if (pubErr.code === '42883' || pubErr.code === 'PGRST202') {
-            throw new Error('กรุณารันไฟล์ SQL work_publish_schedule.sql ใน Supabase ก่อนใช้ระบบฉบับร่าง/ตั้งเวลาปล่อย')
-          }
-          throw pubErr
-        }
-      }
+        (requestedState.mode !== initialPublishState.value?.mode ||
+          requestedState.date !== initialPublishState.value?.date ||
+          requestedState.time !== initialPublishState.value?.time)
+      const edit = await saveQuizEdit(supabase, params, publishChanged ? publishPayload : null)
+      if (publishChanged) initialPublishState.value = edit.visibilitySaved ? requestedState : null
+      keepUploads = edit.keepUploads
+      if (edit.error) throw edit.error
 
       const optionsChanged =
         !questionsLocked.value &&
@@ -875,9 +864,9 @@ async function handleSubmit() {
         })
         if (optErr) {
           if (optErr.code === '42883' || optErr.code === 'PGRST202') {
-            throw new Error('กรุณารันไฟล์ SQL quiz_timer_and_announcements.sql ใน Supabase ก่อนใช้ระบบจับเวลา/สุ่มข้อ')
+            throw new Error('บันทึกเนื้อหาข้อสอบแล้ว กรุณารันไฟล์ SQL quiz_timer_and_announcements.sql ก่อนบันทึกตัวเลือกการสอบ')
           }
-          throw optErr
+          throw new Error(`บันทึกเนื้อหาข้อสอบแล้ว แต่ยังยืนยันการบันทึกตัวเลือกการสอบไม่ได้ · ${optErr.message}`)
         }
       }
 
@@ -956,11 +945,12 @@ async function handleSubmit() {
       ...buildSerializedQuestion(q),
     }))
 
-    const { error: questionsError } = await supabase
-      .from('quiz_questions')
-      .insert(questionRows)
-
-    if (questionsError) throw questionsError
+    keepUploads = true
+    const questionWrite = await supabase.from('quiz_questions').insert(questionRows)
+    if (questionWrite.error) {
+      keepUploads = !quizWriteWasRejected(questionWrite)
+      throw questionWrite.error
+    }
 
     const createdMsg =
       publishMode.value === 'draft'
@@ -972,7 +962,7 @@ async function handleSubmit() {
     emit('created')
   } catch (err) {
     // Rollback รูปที่เพิ่งอัปโหลดไปเพื่อไม่ให้เหลือไฟล์ค้างใน Storage
-    if (newlyUploadedPaths.length > 0) {
+    if (!keepUploads && newlyUploadedPaths.length > 0) {
       await removeQuizImages(supabase, newlyUploadedPaths)
     }
     console.error('save quiz error:', err)
