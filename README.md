@@ -1,5 +1,123 @@
-# Vue 3 + Vite
+# ห้องเรียนของฉัน
 
-This template should help get you started developing with Vue 3 in Vite. The template uses Vue 3 `<script setup>` SFCs, check out the [script setup docs](https://v3.vuejs.org/api/sfc-script-setup.html#sfc-script-setup) to learn more.
+เว็บจัดการห้องเรียนภาษาไทยสำหรับครูและนักเรียน ครูสร้างห้องแล้วแชร์รหัส 6 ตัว เช่น `A3F9K2` ให้นักเรียนเข้าร่วมได้ทันที ทั้งสองฝ่ายติดตามงานที่ส่งแล้ว งานที่ยังค้าง คะแนน และคำแนะนำได้ในห้องเดียวกัน
 
-Learn more about IDE Support for Vue in the [Vue Docs Scaling up Guide](https://vuejs.org/guide/scaling-up/tooling.html#ide-support).
+พัฒนาด้วย **Vue 3**, **Vue Router**, **Vite** และ **Tailwind CSS** ใช้ **Supabase** สำหรับบัญชีผู้ใช้ ฐานข้อมูล PostgreSQL ไฟล์แนบ การแจ้งเตือนแบบเรียลไทม์ และ Edge Functions
+
+## ใครทำอะไรได้บ้าง
+
+| บทบาท | สิ่งที่ทำได้ |
+| --- | --- |
+| ครู | สร้างห้อง ปักหมุดประกาศ แนบสื่อการสอน ตั้งเวลาเผยแพร่การบ้านและแบบทดสอบ ให้คะแนนพร้อมคำแนะนำ และส่งออกสมุดคะแนนเป็น CSV |
+| นักเรียน | เข้าห้องด้วยรหัส ส่งการบ้านเป็นไฟล์หรือลิงก์ ทำแบบทดสอบ ดูงานค้างและคำแนะนำจากครู และทบทวนบทเรียนกับ AI ติวเตอร์ |
+| ผู้ดูแลระบบ | อนุมัติหรือปฏิเสธคำขอเป็นครู ค้นหาผู้ใช้ จัดการห้องเรียน ดูสถิติการใช้ AI และตรวจสอบประวัติการดำเนินการ |
+
+ผู้ดูแลระบบต้องอนุมัติคำขอเป็นครูก่อน ครูจึงจะสร้างห้องได้ ระหว่างรอตรวจสอบสถานะได้ที่ `/teacher/pending`
+
+เว็บรองรับมือถือและคอมพิวเตอร์ เลือกได้จาก 8 ธีม หรือกำหนดสีเอง ปรับขนาดตัวอักษรและลดการเคลื่อนไหวได้ใน **ตั้งค่า → ธีมและการแสดงผล**
+
+## ลองนำเข้าข้อสอบ
+
+คัดลอกตัวอย่างนี้ไปบันทึกเป็นไฟล์ `quiz.csv` ด้วย UTF-8 จากนั้นเปิดหน้าสร้างแบบทดสอบแล้วเลือก **นำเข้าข้อสอบจากไฟล์**
+
+```csv
+ประเภท,คำถาม,ก,ข,ค,ง,เฉลย,คะแนน
+ปรนัย,จำนวนใดเป็นจำนวนเฉพาะ,9,11,15,21,ข,1
+อัตนัย,ยกตัวอย่างจำนวนเฉพาะที่มากกว่า 20 พร้อมอธิบายเหตุผล,,,,,,3
+```
+
+เมื่อนำเข้าสำเร็จ จะเห็นข้อปรนัย 1 คะแนนที่มีเฉลย **ข. 11** และข้อเขียน 3 คะแนน ครูเลือกจำกัดเวลาทำข้อสอบ สุ่มลำดับข้อและตัวเลือก แล้วตรวจข้อเขียนภายหลังได้
+
+[ตัวนำเข้าข้อสอบ](src/lib/quizImport.js) รองรับสูงสุด 50 ข้อต่อไฟล์ ใช้ PDF ได้ถึง 6 MB หรือ CSV และ TXT ได้ถึง 2 MB ต่อไฟล์ ระบบอ่านไฟล์ในเบราว์เซอร์ก่อน และครูเลือกให้ AI ช่วยอ่าน PDF หรือ TXT เพิ่มเติมได้
+
+## รันในเครื่อง
+
+ใช้ **Node.js 22.13 ขึ้นไป** และ **npm** ตามข้อกำหนดของแพ็กเกจใน [package-lock.json](package-lock.json)
+
+> [!IMPORTANT]
+> หากต้องการเข้าสู่ระบบและใช้งานห้องเรียน ให้เชื่อมต่อกับโปรเจกต์ Supabase ที่มีโครงสร้างฐานข้อมูลและฟังก์ชันหลักของแอปอยู่แล้ว ไฟล์ใน [supabase/sql](supabase/sql) เพิ่มความสามารถให้ฐานข้อมูลเดิม และยังไม่ครอบคลุมการสร้างระบบทั้งหมดจากฐานข้อมูลว่าง
+
+### 1. ดาวน์โหลดโค้ดและติดตั้งแพ็กเกจ
+
+```sh
+git clone https://github.com/68319010023/project.git
+cd project
+npm ci
+```
+
+### 2. ตั้งค่าการเชื่อมต่อ
+
+คัดลอก [.env.example](.env.example) เป็น `.env` ที่โฟลเดอร์หลัก แล้วใส่ค่าของโปรเจกต์ Supabase ที่ใช้พัฒนา
+
+```dotenv
+VITE_SUPABASE_URL=https://your-project-ref.supabase.co
+VITE_SUPABASE_ANON_KEY=your-anon-public-key-here
+```
+
+[โค้ดฝั่งเว็บ](src/lib/supabase.js) อ่านสองค่านี้โดยตรง เก็บคีย์ `service_role` และคีย์ของผู้ให้บริการ AI ไว้ฝั่งเซิร์ฟเวอร์เท่านั้น
+
+### 3. เตรียมรูปภาพ
+
+[.gitignore](.gitignore) เว้นโฟลเดอร์ `img/` และ `avatars/` ไว้ หลัง clone ให้เตรียมไฟล์เหล่านี้เอง
+
+| ตำแหน่ง | ใช้สำหรับ |
+| --- | --- |
+| `public/img/logo.png` | โลโก้บนแถบเมนู หน้าเข้าสู่ระบบ และไอคอนเว็บไซต์ |
+| `public/img/bg.png` | ภาพพื้นหลังหน้าแรก |
+| `public/avatars/avatar1.jpg` ถึง `avatar8.jpg` | รูปโปรไฟล์สำเร็จรูปให้ผู้ใช้เลือก |
+
+หากต้องการลองรันก่อนมีรูปจริง ให้สร้างโฟลเดอร์ `public/img` แล้วคัดลอก [src/assets/hero.png](src/assets/hero.png) ไปเป็น `logo.png` และ `bg.png` ชั่วคราว
+
+### 4. เปิดเว็บ
+
+```sh
+npm run dev
+```
+
+เปิด URL ที่ Vite แสดงในเทอร์มินัล โดยปกติคือ [http://localhost:5173](http://localhost:5173) หากแก้ `.env` ให้เริ่มเซิร์ฟเวอร์ใหม่
+
+## การตั้งค่า Supabase
+
+- **Auth** ใช้อีเมลและรหัสผ่าน หากทดสอบการรีเซ็ตรหัสผ่าน ให้เพิ่ม URL ของเว็บที่ลงท้ายด้วย `/reset-password` ในรายการ Redirect URLs เช่น `http://localhost:5173/reset-password`
+- **ฐานข้อมูล** แอปอาศัยตารางหลัก เช่น `profiles`, `classrooms`, `classroom_enrollments`, `assignments` และ `quizzes` รวมถึงฟังก์ชันที่หน้าเว็บเรียกผ่าน RPC เช่น `get_teacher_classrooms`, `get_student_classrooms` และ `find_classroom_by_code`
+- **Storage** ใช้ `assignment-files` สำหรับไฟล์ที่ครูแนบและรูปข้อสอบ ใช้ `submission-files` สำหรับงานที่นักเรียนส่ง และ `profile-images` สำหรับรูปโปรไฟล์ที่เปิดผ่าน URL สาธารณะ
+
+### สคริปต์ SQL ที่เกี่ยวข้อง
+
+ตรวจสอบโครงสร้างฐานข้อมูลเดิมก่อนเลือกใช้สคริปต์ตามฟีเจอร์
+
+- [การส่งการบ้าน](supabase/sql/submit_assignment.sql) เพิ่มฟังก์ชัน `submit_assignment` สำหรับบันทึกงานและรายการแนบ
+- [แบบทดสอบและประกาศ](supabase/sql/quiz_timer_and_announcements.sql) เพิ่มการจับเวลา การสุ่มข้อและตัวเลือก รวมถึงประกาศประจำห้อง
+- [ประวัติการออกจากหน้าข้อสอบ](supabase/sql/quiz_focus_logs.sql) เก็บจำนวนครั้งและเวลาที่นักเรียนออกจากหน้าข้อสอบ
+- [ธีมและการแสดงผล](supabase/sql/user_theme_config.sql) เพิ่มคอลัมน์ `profiles.theme_config` สำหรับเก็บการตั้งค่าตามบัญชี
+- [ประวัติแชท](supabase/sql/ai_chat_messages.sql) เพิ่มตารางเก็บบทสนทนากับ AI ติวเตอร์
+- หากใช้ `assignment-files` แบบส่วนตัว ให้รัน [สคริปต์ตั้งเวลาเผยแพร่](supabase/sql/work_publish_schedule.sql) ก่อน [สคริปต์สิทธิ์ไฟล์ประกาศและรูปข้อสอบ](supabase/sql/fix_storage_ann_quiz_rls.sql)
+
+### ฟีเจอร์ AI
+
+| Edge Function | หน้าที่ |
+| --- | --- |
+| [tutor-chat](supabase/functions/tutor-chat/index.ts) | ตอบคำถามของนักเรียนตามบริบทห้องเรียน |
+| [analyze-weakness](supabase/functions/analyze-weakness/index.ts) | วิเคราะห์หัวข้อที่นักเรียนแต่ละคนควรทบทวน |
+| [summarize-classroom](supabase/functions/summarize-classroom/index.ts) | สรุปผลการเรียนและการส่งงานในภาพรวมของห้อง |
+| [parse-quiz-file](supabase/functions/parse-quiz-file/index.ts) | อ่านข้อสอบจาก PDF หรือ TXT เมื่อครูเลือกใช้ AI |
+
+ตั้งค่าคีย์ผู้ให้บริการใน **Edge Function Secrets** ตาม [ตัวเชื่อมต่อ AI](supabase/functions/_shared/gemini.ts) ซึ่งรองรับ `GEMINI_API_KEY`, `GROQ_API_KEY`, `OPENROUTER_API_KEY` และ `TYPHOON_API_KEY` การส่ง PDF ให้ AI อ่านต้องใช้ `GEMINI_API_KEY` ส่วนการนำเข้า CSV ทำได้โดยไม่ใช้คีย์ AI
+
+## ทดสอบและสร้างไฟล์เว็บ
+
+| คำสั่ง | ผลลัพธ์ |
+| --- | --- |
+| `npm test` | รันชุดทดสอบด้วย Node.js เช่น การส่งงาน การจับเวลาข้อสอบ การกู้คำตอบฉบับร่าง และสีของธีม |
+| `npm run build` | สร้างไฟล์เว็บใน `dist/` |
+| `npm run preview` | เปิดดูผลจาก `dist/` ในเครื่องหลัง build |
+
+ชุดทดสอบใน [tests/sql](tests/sql) แยกจาก `npm test` แต่ละไฟล์สร้างตารางและบทบาทจำลอง ให้ใช้ฐานข้อมูล PostgreSQL ว่างสำหรับทดสอบโดยเฉพาะตามคำสั่งที่หัวไฟล์
+
+## โครงสร้างโปรเจกต์
+
+- [src/views](src/views) และ [src/router](src/router) รวมหน้าจอ เส้นทาง และเงื่อนไขการเข้าถึงตามบทบาท
+- [src/components](src/components) รวมส่วนประกอบที่ใช้ร่วมกันและส่วนเฉพาะของครู นักเรียน และผู้ดูแลระบบ
+- [src/composables](src/composables) จัดการสถานะและพฤติกรรมที่หลายหน้าใช้ร่วมกัน เช่น การเข้าสู่ระบบและการทำข้อสอบ
+- [src/lib](src/lib) รวมฟังก์ชันสำหรับคำนวณคะแนน อ่านไฟล์ข้อสอบ และจัดการธีม
+- [supabase/functions](supabase/functions) เก็บ Edge Functions และโค้ดที่ใช้ร่วมกันฝั่งเซิร์ฟเวอร์
