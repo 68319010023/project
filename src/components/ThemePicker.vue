@@ -1,6 +1,6 @@
 <script setup>
 import { computed } from 'vue'
-import { BookOpen, Check, ClipboardList, Moon, Palette, RotateCcw, SlidersHorizontal, Sun } from 'lucide-vue-next'
+import { Check, Moon, Palette, RotateCcw, SlidersHorizontal, Sun } from 'lucide-vue-next'
 import { APP_THEMES, CUSTOM_THEME_ID } from '../lib/themes'
 
 const props = defineProps({
@@ -30,7 +30,7 @@ const status = computed(() => {
 <template>
   <div class="theme-picker">
     <div class="picker-layout">
-      <div class="flex min-w-0 flex-col gap-3">
+      <div class="flex min-w-0 flex-col justify-center gap-3">
         <div class="flex items-center justify-between flex-wrap gap-x-2">
           <h2 class="font-mali text-[16px] font-bold">ตัวอย่างธีม</h2>
           <button type="button" @click="$emit('reset')" :disabled="current.isDefault"
@@ -40,36 +40,29 @@ const status = computed(() => {
           </button>
         </div>
 
-        <!-- A single sample uses the same theme variables as the classroom. -->
-        <div class="sample" aria-hidden="true">
-          <div class="sample-nav">
-            <BookOpen :size="17" :stroke-width="2.5" />
-            <span class="font-mali text-[13px] font-bold">ห้องเรียนของฉัน</span>
-            <span class="ml-auto size-5 rounded-full bg-purple border-2 border-white" />
+        <div class="sample overflow-hidden rounded-2xl border-2 border-dark bg-gray-light text-dark shadow-offset-sm" aria-hidden="true">
+          <div class="flex items-center gap-[2cqi] bg-nav px-[4cqi] text-white">
+            <span class="size-[3.2cqi] bg-orange" />
+            <span class="h-[2.4cqi] w-[13cqi] bg-current opacity-85" />
+            <span class="ml-auto h-[2.4cqi] w-[6cqi] bg-current opacity-40" />
+            <span class="size-[4cqi] border border-white/60 bg-purple-light" />
           </div>
-          <div class="sample-hero">
-            <div class="relative z-10">
-              <div class="font-mali text-[20px] font-bold">วิทยาศาสตร์</div>
-              <div class="text-[12.5px] mt-1">มัธยมศึกษาปีที่ 2</div>
+          <div class="flex items-center justify-between border-b-2 border-dark bg-gradient-hero px-[4cqi]">
+            <span class="h-[3.4cqi] w-[26cqi] bg-current opacity-80" />
+            <span class="h-[4.8cqi] w-[13cqi] border border-dark bg-white" />
+          </div>
+          <div class="sample-body">
+            <div class="sample-card bg-white">
+              <span class="h-[2.5cqi] w-3/4 bg-current opacity-80" />
+              <span class="h-[2.5cqi] w-1/2 bg-purple-dark opacity-65" />
+              <div class="flex h-[5cqi] gap-[4%]">
+                <span class="w-[30%] border border-dark bg-orange" />
+                <span class="w-1/5 border border-dark bg-purple-light" />
+              </div>
             </div>
-            <svg class="planet" viewBox="0 0 166 114" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round">
-              <g transform="rotate(-25 85 57)">
-                <ellipse cx="85" cy="57" rx="70" ry="15" fill="var(--orange)" />
-                <circle cx="85" cy="57" r="41" fill="var(--purple)" />
-                <path d="M51 34q29 14 68 0M45 50q24 12 80 1M55 85q30 8 60 0" opacity=".3" />
-                <path d="M15 57a70 15 0 0 0 140 0q-20 8-70 8T15 57Z" fill="var(--orange)" />
-                <path d="M62 33q5-6 15-7" stroke="white" stroke-width="5" stroke-linecap="round" />
-              </g>
-              <path d="m25 8 3 9 9 3-9 3-3 9-3-9-9-3 9-3Zm113 68 3 7 7 3-7 3-3 7-3-7-7-3 7-3Z" fill="var(--orange)" stroke-width="2.5" />
-              <circle cx="35" cy="49" r="3" fill="currentColor" stroke="none" />
-              <circle cx="151" cy="63" r="3" fill="currentColor" stroke="none" />
-            </svg>
-          </div>
-          <div class="sample-content">
-            <div class="sample-task">
-              <ClipboardList :size="18" :stroke-width="2.5" />
-              <span class="text-[13px] font-semibold">การบ้านวันนี้</span>
-              <span class="ml-auto px-2 py-0.5 rounded-full border-2 border-dark bg-orange text-[12px] font-bold">2 งาน</span>
+            <div class="sample-card bg-purple-light">
+              <span class="h-[2.5cqi] w-full bg-current opacity-65" />
+              <span class="size-[6.5cqi] self-end border border-dark bg-orange" />
             </div>
           </div>
         </div>
@@ -142,39 +135,29 @@ const status = computed(() => {
 <style scoped>
 .theme-picker { container-type: inline-size; }
 .picker-layout { display: grid; gap: 1.5rem; }
+/* Keep the mini page proportional to its own width, including in the stacked layout. */
 .sample {
+  container-type: inline-size;
+  display: grid;
+  grid-template-rows: 16% 21% 1fr;
+  aspect-ratio: 2.05;
+  width: 100%;
+}
+.sample span { border-radius: 999px; }
+.sample-body {
+  display: grid;
+  grid-template-columns: 2.1fr 1fr;
+  gap: 3.4cqi;
+  padding: 4cqi;
+}
+.sample-card {
   display: flex;
   flex-direction: column;
-  flex: 1;
-  overflow: hidden;
-  background: var(--gray-light);
-  border: 3px solid rgb(var(--border-rgb));
-  border-radius: 1rem;
-  box-shadow: 4px 4px 0 var(--shadow-color);
-}
-.sample-nav, .sample-task, .sample-hero {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-}
-.sample-nav { background: rgb(var(--nav-bg-rgb)); color: white; padding: 0.6rem 1rem; }
-.sample-hero {
-  position: relative;
   justify-content: space-between;
-  flex: 1;
-  min-height: 6rem;
-  padding-inline: 1rem 0.5rem;
-  background: var(--purple-light);
-  border-bottom: 2px solid rgb(var(--border-rgb));
-}
-.planet { width: 43%; max-width: 164px; }
-.sample-content { padding: 0.875rem; }
-.sample-task {
-  background: var(--surface);
-  border: 2px solid rgb(var(--border-rgb));
-  border-radius: 0.75rem;
-  padding: 0.65rem;
-  box-shadow: 2px 2px 0 var(--shadow-color);
+  padding: 3cqi;
+  border: clamp(1px, 0.55cqi, 2px) solid rgb(var(--border-rgb));
+  border-radius: 3cqi;
+  box-shadow: 0.8cqi 0.8cqi 0 var(--shadow-color);
 }
 .palette-options { display: flex; flex-direction: column; gap: 1rem; }
 .palette-section { display: grid; gap: 0.75rem; }
@@ -210,11 +193,5 @@ const status = computed(() => {
 @container (min-width: 610px) {
   .picker-layout { grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: clamp(24px, 5cqi, 56px); }
   .palette-options { justify-content: center; }
-  .sample-hero { min-height: 8rem; }
-}
-@container (max-width: 349px) {
-  .sample-content { padding: 0.625rem; }
-  .sample-hero { padding-inline: 0.75rem 0.25rem; }
-  .planet { width: 38%; }
 }
 </style>
