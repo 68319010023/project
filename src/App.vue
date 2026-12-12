@@ -11,7 +11,7 @@ import ToastContainer from './components/ToastContainer.vue'
 
 const route = useRoute()
 const router = useRouter()
-const { profile } = useAuth()
+const { profile, user } = useAuth()
 const { showCreate, showJoin, refreshTrigger } = useClassroomModals()
 const { toast } = useToast()
 
@@ -33,6 +33,12 @@ const homeRoute = computed(() => {
 
 const fatalError = ref(null)
 const viewKey = ref(0)
+const routerViewKey = computed(() => {
+  if (route.name === 'student-quiz-detail') {
+    return `${viewKey.value}:${route.path}:${user.value?.id ?? ''}`
+  }
+  return viewKey.value
+})
 
 function recoverView() {
   fatalError.value = null
@@ -159,7 +165,7 @@ function onJoined() {
       </div>
     </div>
 
-    <RouterView v-else :key="viewKey" />
+    <RouterView v-else :key="routerViewKey" />
   </div>
 
   <div

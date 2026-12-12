@@ -638,7 +638,7 @@ export function useClassroomDetail(classroomId) {
     }
   }
 
-  async function loadMyQuizSubmission(quizId, studentId) {
+  async function loadMyQuizSubmission(quizId, studentId, signal) {
     myQuizSubmissionLoading.value = true
     try {
       const { data, error } = await supabase
@@ -646,6 +646,7 @@ export function useClassroomDetail(classroomId) {
         .select('id, answers, score, is_graded, submitted_at')
         .eq('quiz_id', quizId)
         .eq('student_id', studentId)
+        .abortSignal(signal)
         .maybeSingle()
 
       if (error) {
@@ -663,10 +664,11 @@ export function useClassroomDetail(classroomId) {
   }
 
   // ตรวจ + บันทึกคะแนนทั้งหมดเกิดขึ้นฝั่งเซิร์ฟเวอร์ผ่าน RPC — เฉลยไม่มีวันหลุดมาที่ frontend
-  async function submitQuiz(quizId, answers) {
+  async function submitQuiz(quizId, answers, signal) {
     try {
       const { data, error } = await supabase
         .rpc('submit_quiz', { p_quiz_id: quizId, p_answers: answers })
+        .abortSignal(signal)
         .single()
 
       if (error) {

@@ -1,5 +1,5 @@
 <script setup>
-import { ref, computed, watch, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
 import { useRoute, useRouter, onBeforeRouteLeave } from 'vue-router'
 import {
   Calendar, Star, FileQuestion, Send, Clock, Check, X, Lock, AlertTriangle,
@@ -9,6 +9,8 @@ import { supabase } from '../../lib/supabase.js'
 import { useClassroomDetail } from '../../composables/useClassroomDetail.js'
 import { useAuth } from '../../composables/useAuth.js'
 import { useQuizFocusGuard } from '../../composables/useQuizFocusGuard.js'
+import { useQuizAttemptTimer } from '../../composables/useQuizAttemptTimer.js'
+import { useQuizDraft } from '../../composables/useQuizDraft.js'
 import { toast } from '../../composables/useToast.js'
 import { getClassroomColorById } from '../../lib/classroomColors'
 import { formatFullName, getNameInitials } from '../../lib/formatName'
@@ -17,7 +19,7 @@ import {
   resolveSubmittedChoiceContent, buildQuizSubmissionAnswers,
 } from '../../lib/quizMedia.js'
 import {
-  prepareQuizQuestionsForStudent, computeRemainingSeconds, formatCountdown,
+  prepareQuizQuestionsForStudent, formatCountdown,
 } from '../../lib/quizShuffle.js'
 import AppNavbar from '../../components/AppNavbar.vue'
 import BaseModal from '../../components/BaseModal.vue'
@@ -25,8 +27,8 @@ import ImageLightbox from '../../components/ImageLightbox.vue'
 
 const route = useRoute()
 const router = useRouter()
-const classroomId = computed(() => String(route.params.id || ''))
-const quizId = computed(() => String(route.params.quizId || ''))
+const classroomId = ref(String(route.params.id || ''))
+const quizId = ref(String(route.params.quizId || ''))
 
 const { user } = useAuth()
 const roomColor = computed(() => getClassroomColorById(classroomId.value))
@@ -38,25 +40,19 @@ const {
   submitQuiz, formatDate, isLate,
 } = useClassroomDetail(classroomId)
 
-const answers = ref({})
-const submitting = ref(false)
 const submitError = ref('')
-const draftRestored = ref(false)
+const serverClosedSubmission = ref(false)
+let pageActive = true
 
 const nowTick = ref(Date.now())
 let dueCheckTimer = null
 
-// จับเวลาทำข้อสอบ (ซิงก์ started_at จากเซิร์ฟเวอร์)
-const attemptStartedAt = ref(null)
-const serverClockOffsetMs = ref(0)
-const countdownNowMs = ref(Date.now())
-let countdownTimer = null
-let autoSubmittedOnce = false
+const { remainingSeconds, submitting, submit, start, dispose } = useQuizAttemptTimer(sendAnswers)
 
 const hasSubmitted = computed(() => !!myQuizSubmission.value)
 const isOverdueLocked = computed(() => {
   void nowTick.value
-  return !hasSubmitted.value && isLate(quizDetail.value?.due_date)
+  return !hasSubmitted.value && (serverClosedSubmission.value || isLate(quizDetail.value?.due_date))
 })
 const displayQuestions = computed(() =>
   prepareQuizQuestionsForStudent(quizQuestions.value, {
@@ -71,63 +67,53 @@ const activeQuestionCount = computed(() => (quizQuestionsLoading.value ? 0 : dis
 const userId = computed(() => user.value?.id ?? null)
 
 const hasTimeLimit = computed(() => Number(quizDetail.value?.time_limit_minutes) > 0)
-const remainingSeconds = computed(() => {
-  if (!hasTimeLimit.value || hasSubmitted.value || isOverdueLocked.value) return null
-  return computeRemainingSeconds({
-    startedAt: attemptStartedAt.value,
-    timeLimitMinutes: quizDetail.value?.time_limit_minutes,
-    dueDate: quizDetail.value?.due_date,
-    nowMs: countdownNowMs.value + serverClockOffsetMs.value,
-  })
-})
+const answersLocked = computed(() => isOverdueLocked.value || submitting.value ||
+  (hasTimeLimit.value && (remainingSeconds.value === null || remainingSeconds.value === 0)))
 
 async function initQuizAttemptTimer() {
-  clearInterval(countdownTimer)
-  countdownTimer = null
-  attemptStartedAt.value = null
-  autoSubmittedOnce = false
-
-  if (!hasTimeLimit.value || hasSubmitted.value || isOverdueLocked.value || totalQuestions.value === 0) return
+  if (!pageActive || !hasTimeLimit.value || hasSubmitted.value || isOverdueLocked.value || totalQuestions.value === 0) return
 
   const localKey = user.value?.id && quizId.value ? `quiz-started-${quizId.value}-${user.value.id}` : null
-
+  let startedAt
+  let serverNow
+  const request = new AbortController()
+  const timeout = setTimeout(() => request.abort(), 30_000)
   try {
     const { data, error } = await supabase.rpc('start_quiz_attempt', { p_quiz_id: quizId.value })
+      .abortSignal(request.signal)
+    if (!pageActive) return
+    if (data?.reason === 'expired') {
+      serverClosedSubmission.value = true
+      return
+    }
     if (!error && data?.ok && data?.started_at) {
-      attemptStartedAt.value = data.started_at
-      if (data.server_now) {
-        serverClockOffsetMs.value = new Date(data.server_now).getTime() - Date.now()
+      startedAt = data.started_at
+      serverNow = data.server_now
+      if (localKey) {
+        try { localStorage.setItem(localKey, startedAt) } catch { /* optional cache */ }
       }
     } else {
       throw error || new Error('fallback')
     }
   } catch {
+    if (!pageActive) return
     // Fallback เมื่อยังไม่ได้รัน SQL quiz_timer_and_announcements.sql
-    serverClockOffsetMs.value = 0
-    const saved = localKey ? localStorage.getItem(localKey) : null
-    const started = saved || new Date().toISOString()
-    if (localKey && !saved) {
-      try { localStorage.setItem(localKey, started) } catch { /* ignore */ }
+    startedAt = new Date().toISOString()
+    if (localKey) {
+      try {
+        const cached = localStorage.getItem(localKey)
+        if (Number.isFinite(Date.parse(cached))) startedAt = cached
+        localStorage.setItem(localKey, startedAt)
+      } catch { /* storage unavailable */ }
     }
-    attemptStartedAt.value = started
+  } finally {
+    clearTimeout(timeout)
   }
-
-  countdownNowMs.value = Date.now()
-  countdownTimer = setInterval(() => {
-    countdownNowMs.value = Date.now()
-    if (
-      remainingSeconds.value !== null &&
-      remainingSeconds.value <= 0 &&
-      !autoSubmittedOnce &&
-      !hasSubmitted.value &&
-      !submitting.value
-    ) {
-      autoSubmittedOnce = true
-      clearInterval(countdownTimer)
-      countdownTimer = null
-      confirmSubmit({ auto: true })
-    }
-  }, 1000)
+  start({
+    startedAt, serverNow,
+    timeLimitMinutes: quizDetail.value?.time_limit_minutes,
+    dueDate: quizDetail.value?.due_date,
+  })
 }
 
 // ตรวจจับการสลับแท็บ/หน้าต่างแบบเงียบ (แจ้งเฉพาะฝั่งครู ไม่แสดงเตือนนักเรียน)
@@ -142,49 +128,11 @@ const { syncExistingLog } = useQuizFocusGuard({
   },
 })
 
-const draftKey = computed(() =>
-  user.value?.id && quizId.value ? `quiz-draft-${quizId.value}-${user.value.id}` : null
-)
-
-function loadDraft() {
-  draftRestored.value = false
-  if (!draftKey.value) return
-  try {
-    const raw = sessionStorage.getItem(draftKey.value)
-    if (!raw) return
-    const parsed = JSON.parse(raw)
-    if (parsed && typeof parsed === 'object' && Object.keys(parsed).length > 0) {
-      answers.value = parsed
-      draftRestored.value = true
-    }
-  } catch (e) {
-    console.warn('loadDraft failed:', e)
-  }
-}
-
-function saveDraft() {
-  if (!draftKey.value || hasSubmitted.value || isOverdueLocked.value) return
-  try {
-    if (Object.keys(answers.value).length === 0) {
-      sessionStorage.removeItem(draftKey.value)
-    } else {
-      sessionStorage.setItem(draftKey.value, JSON.stringify(answers.value))
-    }
-  } catch (e) {
-    console.warn('saveDraft failed:', e)
-  }
-}
-
-function clearDraft() {
-  if (!draftKey.value) return
-  try {
-    sessionStorage.removeItem(draftKey.value)
-  } catch {
-    // ignore
-  }
-}
-
-watch(answers, saveDraft, { deep: true })
+const { answers, draftRestored, restoreDraft, clearDraft } = useQuizDraft({
+  quizId: quizId.value,
+  studentId: userId.value,
+  canSave: () => !hasSubmitted.value && !isOverdueLocked.value,
+})
 
 function isAnswered(q) {
   const v = answers.value[q.id]
@@ -317,34 +265,46 @@ function handleSubmit() {
   showConfirm.value = true
 }
 
-async function confirmSubmit({ auto = false } = {}) {
-  clearInterval(countdownTimer)
-  countdownTimer = null
-  submitting.value = true
-  const { error } = await submitQuiz(quizId.value, buildAnswers())
-  submitting.value = false
+async function sendAnswers(auto, signal) {
+  if (serverClosedSubmission.value) return false
+  submitError.value = ''
+  const studentId = user.value?.id
+  if (!studentId) {
+    submitError.value = 'เซสชันหมดอายุ กรุณาเข้าสู่ระบบใหม่อีกครั้ง'
+    showConfirm.value = false
+    return false
+  }
+  const { error } = await submitQuiz(quizId.value, buildAnswers(), signal)
+  if (!pageActive) return false
   showConfirm.value = false
 
-  if (error) {
-    if (error.code === '23505') {
-      submitError.value = 'คุณส่งข้อสอบนี้ไปแล้ว'
-      await loadMyQuizSubmission(quizId.value, user.value.id)
+  if (error && error.code !== '23505') {
+    if (signal.aborted) {
+      submitError.value = 'เซิร์ฟเวอร์ยังไม่ยืนยันการส่ง กรุณาลองอีกครั้ง'
     } else if (error.message?.includes('เลยกำหนดส่ง')) {
+      serverClosedSubmission.value = true
       submitError.value = 'เลยกำหนดส่งแบบทดสอบนี้แล้ว ไม่สามารถส่งได้'
     } else {
       submitError.value = error.message || 'ส่งข้อสอบไม่สำเร็จ ลองใหม่อีกครั้ง'
     }
-    return
+    return false
   }
 
+  // Keep the RPC receipt if the follow-up read fails. A duplicate still needs a confirmed result.
+  const receipt = myQuizSubmission.value
+  await loadMyQuizSubmission(quizId.value, studentId, signal)
+  if (!pageActive) return false
+  if (!myQuizSubmission.value) myQuizSubmission.value = receipt
+  if (!myQuizSubmission.value) {
+    submitError.value = 'ส่งข้อสอบไปแล้ว แต่ยังโหลดผลไม่ได้ กรุณาลองอีกครั้ง'
+    return false
+  }
   clearDraft()
-  draftRestored.value = false
-  // โหลด submission เต็มจาก DB เพื่อให้ผลรายข้อ (answers, is_correct, points_awarded) แสดงทันที
-  await loadMyQuizSubmission(quizId.value, user.value.id)
-  await loadQuizImages()
+  void loadQuizImages()
   toast.success(auto ? 'หมดเวลาทำข้อสอบ ระบบส่งคำตอบให้อัตโนมัติแล้ว' : 'ส่งข้อสอบเรียบร้อยแล้ว!')
   currentPage.value = 1
   window.scrollTo({ top: 0, behavior: 'smooth' })
+  return true
 }
 
 // --- เตือนเมื่อจะออกจากหน้าขณะยังทำข้อสอบค้างไว้ ---
@@ -386,24 +346,25 @@ async function loadPageData() {
     router.push('/login')
     return
   }
-  answers.value = {}
-  currentPage.value = 1
-  submitError.value = ''
-  showConfirm.value = false
-
   await Promise.all([
     loadQuizDetail(quizId.value),
     loadMyQuizSubmission(quizId.value, user.value.id),
   ])
 
-  if (quizDetail.value) {
-    await loadQuizQuestions(quizId.value)
+  if (!pageActive) return
+  if (hasSubmitted.value) {
+    clearDraft()
+  } else if (quizDetail.value && !isLate(quizDetail.value.due_date)) {
+    restoreDraft()
+  }
+  if (!quizDetail.value) return
+  await loadQuizQuestions(quizId.value)
+  if (!pageActive) return
+  if (!hasSubmitted.value && !isLate(quizDetail.value.due_date)) {
+    syncExistingLog()
+    await Promise.all([initQuizAttemptTimer(), loadQuizImages()])
+  } else {
     await loadQuizImages()
-    if (!myQuizSubmission.value && !isLate(quizDetail.value.due_date)) {
-      loadDraft()
-      syncExistingLog()
-      await initQuizAttemptTimer()
-    }
   }
 }
 
@@ -416,12 +377,11 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  pageActive = false
   window.removeEventListener('beforeunload', handleBeforeUnload)
   clearInterval(dueCheckTimer)
-  clearInterval(countdownTimer)
+  dispose()
 })
-
-watch([classroomId, quizId], loadPageData)
 </script>
 
 <template>
@@ -543,7 +503,7 @@ watch([classroomId, quizId], loadPageData)
           <div class="min-w-0 flex-1">
             <h2 class="font-mali font-bold text-[16px] text-danger-text">เลยกำหนดส่งแบบทดสอบนี้แล้ว</h2>
             <p class="text-[13px] text-dark mt-1 leading-relaxed">
-              ระบบปิดรับคำตอบแล้ว (กำหนดส่ง {{ formatDate(quizDetail.due_date) }}) คุณจึงไม่สามารถทำหรือส่งแบบทดสอบนี้ได้ หากมีเหตุจำเป็นกรุณาติดต่อครูประจำวิชา
+              ระบบปิดรับคำตอบแล้ว<span v-if="quizDetail.due_date"> (กำหนดส่ง {{ formatDate(quizDetail.due_date) }})</span> หากมีเหตุจำเป็นกรุณาติดต่อครูประจำวิชา
             </p>
             <router-link :to="{ name: 'classroom-detail', params: { id: classroomId }, query: { tab: 'assignments' } }"
               class="inline-flex items-center gap-1.5 mt-3 px-4 py-2 rounded-xl border-2 border-dark bg-white text-dark font-bold text-[12.5px] shadow-offset-xs hover:-translate-y-0.5 transition">
@@ -609,6 +569,17 @@ watch([classroomId, quizId], loadPageData)
         <!-- ยังไม่ส่ง (และยังไม่เลยกำหนด): แถบความคืบหน้าติดใต้ navbar + ตัวนำทางข้อ -->
         <!-- ============================================================ -->
         <template v-if="!hasSubmitted && !isOverdueLocked && !quizQuestionsLoading && totalQuestions > 0">
+          <div v-if="remainingSeconds === 0" role="status"
+            class="bg-white border-3 border-dark rounded-xl px-4 py-3 text-[13px]">
+            <p>{{ submitting ? 'หมดเวลาทำข้อสอบ กำลังส่งคำตอบ...' : 'หมดเวลาทำข้อสอบแล้ว' }}</p>
+            <template v-if="submitError && !submitting">
+              <p class="mt-1 text-danger-text">{{ submitError }}</p>
+              <button type="button" @click="submit()"
+                class="mt-2 rounded-lg border-2 border-dark bg-orange px-3 py-1.5 font-bold">
+                ลองส่งคำตอบเดิมอีกครั้ง
+              </button>
+            </template>
+          </div>
           <div
             class="sticky top-[calc(var(--navbar-height)+12px)] z-10 bg-white border-3 border-dark rounded-2xl shadow-offset-sm px-4 py-3">
             <div class="flex items-center justify-between gap-2 flex-wrap text-[13px] mb-2">
@@ -674,7 +645,7 @@ watch([classroomId, quizId], loadPageData)
           <template v-else>
             <!-- ---------- โหมดทำข้อสอบ (ปิดการโต้ตอบถ้าเลยกำหนดส่ง) ---------- -->
             <template v-if="!hasSubmitted">
-              <fieldset :disabled="isOverdueLocked" class="flex flex-col gap-6" :class="isOverdueLocked ? 'opacity-60' : ''">
+              <fieldset :disabled="answersLocked" class="flex flex-col gap-6" :class="answersLocked ? 'opacity-60' : ''">
                 <div v-for="(q, i) in pagedQuestions" :key="q.id" :id="`q-${q.id}`"
                   class="scroll-mt-[calc(var(--navbar-height)+96px)] bg-white border-3 border-dark rounded-2xl shadow-offset p-5 sm:p-6 flex flex-col gap-4">
                   <div class="flex items-start gap-3">
@@ -715,9 +686,9 @@ watch([classroomId, quizId], loadPageData)
                   <div v-if="q.type !== 'essay'"
                     :class="questionHasChoiceImages(q) ? 'grid grid-cols-1 sm:grid-cols-2 gap-3' : 'flex flex-col gap-2.5'">
                     <label v-for="(c, ci) in q.displayChoices" :key="c.originalIndex" class="block h-full"
-                      :class="isOverdueLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
+                      :class="answersLocked ? 'cursor-not-allowed' : 'cursor-pointer'">
                       <input type="radio" class="sr-only peer" :name="`q-${q.id}`" :value="c.originalIndex" v-model="answers[q.id]"
-                        :disabled="isOverdueLocked" />
+                        :disabled="answersLocked" />
                       <!-- การ์ดตัวเลือกเมื่อมีรูปภาพประกอบตัวเลือก -->
                       <div v-if="questionHasChoiceImages(q)"
                         class="flex flex-col gap-2.5 h-full border-3 border-dark rounded-xl p-3.5 text-[14px] text-dark transition
@@ -768,7 +739,7 @@ watch([classroomId, quizId], loadPageData)
 
                   <!-- อัตนัย -->
                   <div v-else class="flex flex-col gap-1.5">
-                    <textarea v-model="answers[q.id]" rows="6" :disabled="isOverdueLocked"
+                    <textarea v-model="answers[q.id]" rows="6" :disabled="answersLocked"
                       placeholder="พิมพ์คำตอบของคุณที่นี่..."
                       class="w-full px-4 py-3 rounded-xl border-3 border-dark text-[14px] leading-relaxed resize-y outline-none focus:bg-gray-light transition disabled:bg-gray-light" />
                     <p class="text-right text-[11.5px] text-gray font-mono tabular-nums">
@@ -879,7 +850,7 @@ watch([classroomId, quizId], loadPageData)
             </button>
 
             <!-- ส่งข้อสอบ (หน้าสุดท้ายเท่านั้น และยังไม่เลยกำหนด) -->
-            <div v-if="!hasSubmitted && !isOverdueLocked && isLastPage"
+            <div v-if="!hasSubmitted && !isOverdueLocked && remainingSeconds !== 0 && isLastPage"
               class="bg-white border-3 border-dark rounded-2xl shadow-offset p-5 flex flex-col gap-3">
               <div class="flex items-center justify-between text-[13px]">
                 <span class="text-gray">ตอบแล้ว</span>
@@ -896,7 +867,7 @@ watch([classroomId, quizId], loadPageData)
                 {{ submitError }}
               </p>
 
-              <button type="button" @click="handleSubmit" :disabled="submitting"
+              <button type="button" @click="handleSubmit" :disabled="answersLocked"
                 class="w-full flex items-center justify-center gap-2 text-center border-dark border-3 bg-orange p-3 text-[14px] text-dark rounded-xl font-bold
                        shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50 disabled:pointer-events-none">
                 <Send :size="15" :stroke-width="2.5" />
@@ -934,7 +905,7 @@ watch([classroomId, quizId], loadPageData)
             class="px-4 py-2.5 border-2 border-dark rounded-xl bg-white font-semibold text-[13px] hover:bg-gray-light transition disabled:opacity-50">
             กลับไปตรวจ
           </button>
-          <button type="button" @click="confirmSubmit" :disabled="submitting"
+          <button type="button" @click="submit()" :disabled="submitting"
             class="inline-flex items-center gap-2 px-5 py-2.5 border-2 border-dark bg-orange text-dark rounded-xl font-bold text-[13px] shadow-offset-sm hover:-translate-y-0.5 transition disabled:opacity-50">
             <Send :size="14" :stroke-width="2.5" />
             {{ submitting ? 'กำลังส่ง...' : 'ยืนยันส่งข้อสอบ' }}
